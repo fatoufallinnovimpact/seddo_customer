@@ -169,6 +169,15 @@ class _RideRatingPageState extends State<RideRatingPage>
       RideService.lastCompletedRideId = initialRideId;
       SharedPreferences.getInstance().then((prefs) {
         prefs.setString('seddo_last_completed_ride_id', initialRideId);
+        final preRating = prefs.getInt('seddo_pre_rating_$initialRideId');
+        if (preRating != null && preRating >= 1 && preRating <= 5) {
+          prefs.remove('seddo_pre_rating_$initialRideId');
+          if (mounted) {
+            setState(() {
+              _selectedStars = preRating;
+            });
+          }
+        }
       });
     }
 

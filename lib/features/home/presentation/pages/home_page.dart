@@ -19,9 +19,13 @@ import 'package:seddo/features/home/presentation/widgets/destination_search_bott
 import 'package:seddo/features/home/presentation/widgets/ou_allons_nous_card.dart';
 import 'package:seddo/features/home/presentation/widgets/user_position_bottom_sheet.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_booking_page.dart';
+import 'package:seddo/features/ride/data/models/driver_model.dart';
+import 'package:seddo/features/ride/data/models/ride_option_model.dart';
 import 'package:seddo/features/ride/data/services/active_ride_offline_storage.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/ride/presentation/utils/active_ride_navigation_helper.dart';
+import 'package:seddo/features/ride/presentation/utils/vehicle_color_helper.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:seddo/features/ride/presentation/widgets/offline_modal_sheet.dart';
 import 'package:seddo/services/network_connectivity_service.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
@@ -69,6 +73,8 @@ class _HomePageContentState extends State<_HomePageContent>
   StreamSubscription<RealtimeRideStatusEvent>? _realtimeRideStatusSub;
 
   Map<String, dynamic>? _activeRideData;
+  int _activeRideRating = 0;
+  String? _ratedRideId;
 
   LatLng? _lastNearbyFetchPos;
   HomeSuggestionsModel? _suggestions;
@@ -605,6 +611,7 @@ class _HomePageContentState extends State<_HomePageContent>
           setState(() {
             _activeRideData = ride;
           });
+          unawaited(_restorePreRating(ride));
           return;
         } else {
           ActiveRideOfflineStorage.clearActiveRide();
@@ -625,6 +632,7 @@ class _HomePageContentState extends State<_HomePageContent>
           setState(() {
             _activeRideData = cached;
           });
+          unawaited(_restorePreRating(cached));
         }
       } catch (_) {}
     }
@@ -833,22 +841,113 @@ class _HomePageContentState extends State<_HomePageContent>
   }
 
 
+  /// Restaure la pré-notation locale enregistrée pendant la course
+  Future<void> _restorePreRating(Map<String, dynamic> ride) async {
+    final rideId = (ride['id'] ?? ride['rideId'] ?? '').toString();
+    if (rideId.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getInt('seddo_pre_rating_$rideId');
+      if (saved != null && saved >= 1 && saved <= 5 && mounted) {
+        setState(() {
+          _ratedRideId = rideId;
+          _activeRideRating = saved;
+        });
+      }
+    } catch (_) {}
+  }
+
+  /// Conserve la note (1 à 5 étoiles) localement pour pré-remplir la page de notation en fin de course
+  Future<void> _submitActiveRideRating(String rideId, int stars) async {
+    setState(() {
+      _ratedRideId = rideId;
+      _activeRideRating = stars;
+    });
+    if (rideId.isNotEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt('seddo_pre_rating_$rideId', stars);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Note de $stars/5 enregistrée pour la fin de la course',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   /// Carte d'accès direct bien visible au sommet de l'accueil lorsqu'une course ou recherche est en cours
   Widget _buildActiveRideInlineCard() {
     if (_activeRideData == null) return const SizedBox.shrink();
 
-    final status = (_activeRideData!['status'] as String? ?? '').toUpperCase();
+    final ride = _activeRideData!;
+    final rideId = (ride['id'] ?? ride['rideId'] ?? '').toString();
+    final status = (ride['status'] as String? ?? '').toUpperCase();
     final isSearching = status == 'SEARCHING' || status == 'PAYMENT_PENDING';
-    final title = isSearching
-        ? 'Recherche d\'un chauffeur en cours...'
-        : (status.contains('ARRIV')
-            ? 'Votre chauffeur est arrivé sur place'
-            : (status.contains('PROGRESS') || status.contains('TRIP')
-                ? 'Course en cours vers votre destination'
-                : 'Chauffeur en approche'));
-    final subtitle = isSearching
-        ? 'Commande active. Appuyez pour suivre la recherche en direct'
-        : 'Appuyez pour revenir sur la carte et voir votre chauffeur';
+
+    final isConfort =
+        (ride['category'] as String? ?? '').toUpperCase() == 'CONFORT';
+    final driver = DriverModel.fromRideJson(
+      ride,
+      defaultRideType: isConfort ? RideType.confort : RideType.eco,
+    );
+
+    final routeMap = ride['route'] is Map<String, dynamic>
+        ? ride['route'] as Map<String, dynamic>
+        : null;
+    final rawDurationS = (routeMap?['durationSeconds'] ??
+            routeMap?['durationS'] ??
+            routeMap?['remainingDurationS'] ??
+            ride['durationSeconds'] ??
+            ride['etaSeconds']) as num?;
+    final rawEtaMin = (ride['etaMinutes'] ??
+            ride['eta'] ??
+            routeMap?['etaMinutes']) as num?;
+    final int? etaMin = rawEtaMin != null && rawEtaMin > 0
+        ? rawEtaMin.round()
+        : (rawDurationS != null && rawDurationS > 0
+            ? (rawDurationS / 60).ceil()
+            : (driver.etaMinutes > 0 ? driver.etaMinutes : null));
+
+    final String title;
+    if (isSearching) {
+      title = 'Recherche en cours';
+    } else if (status.contains('ARRIV')) {
+      title = 'Chauffeur arrivé';
+    } else if (etaMin != null && etaMin > 0) {
+      title = '$etaMin min restant';
+    } else if (status.contains('PROGRESS') || status.contains('TRIP')) {
+      title = 'Course en cours';
+    } else {
+      title = 'Chauffeur en approche';
+    }
+
+    final carColor = driver.carColor.trim();
+    final carModel = driver.carModel.trim();
+    final String vehicleLabel;
+    if (isSearching) {
+      vehicleLabel = isConfort ? 'Seddo Confort' : 'Seddo Eco';
+    } else if (carColor.isNotEmpty &&
+        !carModel.toLowerCase().contains(carColor.toLowerCase())) {
+      vehicleLabel = '$carColor $carModel'.trim();
+    } else {
+      vehicleLabel = carModel.isNotEmpty ? carModel : 'Véhicule Seddo';
+    }
+
+    final plate = isSearching ? '' : driver.licensePlate.trim();
+
+    final serverRating = (ride['passengerRating'] ??
+            ride['userRating'] ??
+            ride['ratingByPassenger']) as num?;
+    final currentStars = (_ratedRideId == rideId && _activeRideRating > 0)
+        ? _activeRideRating
+        : (serverRating?.toInt() ?? 0);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingTwenty),
@@ -856,110 +955,144 @@ class _HomePageContentState extends State<_HomePageContent>
         color: Colors.transparent,
         child: InkWell(
           onTap: _navigateToActiveRide,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
             decoration: BoxDecoration(
-              color: AppColors.slateDark,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
+              color: const Color(0xFFF5F5F7),
+              borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isSearching ? Icons.radar_rounded : Icons.directions_car_rounded,
-                    color: AppColors.primary,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
+                          Flexible(
                             child: Text(
                               title,
                               style: GoogleFonts.inter(
-                                fontSize: 13.5,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: const Color(0xFF111827),
+                                letterSpacing: -0.3,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 19,
+                            height: 19,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF111827),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.chevron_right_rounded,
+                              color: Colors.white,
+                              size: 14,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        subtitle,
+                        vehicleLabel,
                         style: GoogleFonts.inter(
-                          fontSize: 11.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.75),
+                          color: const Color(0xFF374151),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (!isSearching) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: List.generate(5, (index) {
+                            final starValue = index + 1;
+                            final isSelected = starValue <= currentStars;
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  _submitActiveRideRating(rideId, starValue),
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: Icon(
+                                  Icons.star_rounded,
+                                  size: 30,
+                                  color: isSelected
+                                      ? const Color(0xFFF59E0B)
+                                      : const Color(0xFFE2E4E9),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
                     ],
                   ),
                 ),
                 const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Voir',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (plate.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECEEEF),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          plate,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF111827),
+                            letterSpacing: 0.4,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        color: Colors.white,
-                        size: 11,
-                      ),
-                    ],
-                  ),
+                    const SizedBox(height: 4),
+                    Builder(
+                      builder: (context) {
+                        final colorFilter =
+                            VehicleColorHelper.getColorFilter(driver.carColor);
+                        final carImg = Image.asset(
+                          'assets/images/carr.png',
+                          width: 96,
+                          height: 54,
+                          fit: BoxFit.contain,
+                        );
+                        return colorFilter != null
+                            ? ColorFiltered(
+                                colorFilter: colorFilter,
+                                child: carImg,
+                              )
+                            : carImg;
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),

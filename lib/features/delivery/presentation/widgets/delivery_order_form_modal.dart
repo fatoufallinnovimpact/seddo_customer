@@ -989,7 +989,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
               padding: const EdgeInsets.only(top: 18, bottom: 8),
               child: Image.asset(
                 isMoto
-                    ? 'assets/images/Unknown.webp'
+                    ? 'assets/images/motodim.webp'
                     : 'assets/images/livrcar.png',
                 height: 148,
                 fit: BoxFit.contain,

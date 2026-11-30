@@ -280,14 +280,14 @@ class _DeliveryVehicleDetailsSheetState
                         children: [
                           const SizedBox(height: 8),
 
-                          // Illustration Hero (express.png pour moto, cargo.png pour cargo)
+                          // Illustration Hero (express.png pour moto, livcarnodimensions.png pour voiture)
                           Center(
                             child: SizedBox(
                               height: 165,
                               child: Image.asset(
                                 isMoto
                                     ? 'assets/images/express.png'
-                                    : 'assets/images/expresscar.png',
+                                    : 'assets/images/livcarnodimensions.png',
                                 fit: BoxFit.contain,
                               ),
                             ),

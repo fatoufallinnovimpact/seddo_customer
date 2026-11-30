@@ -911,8 +911,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                     opacity: t,
                                     child: Image.asset(
                                       isMoto
-                                          ? 'assets/images/express.png'
-                                          : 'assets/images/expresscar.png',
+                                          ? 'assets/images/motosansdim.png'
+                                          : 'assets/images/livcarnodimensions.png',
                                       fit: BoxFit.contain,
                                     ),
                                   ),

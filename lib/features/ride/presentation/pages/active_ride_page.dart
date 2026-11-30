@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,7 @@ import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
+import 'package:seddo/features/home/presentation/pages/home_page.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
 import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
@@ -484,8 +486,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
         final s = event.status.toUpperCase();
         if (s == 'ARRIVED' ||
             s == 'DRIVER_ARRIVED' ||
-            s == 'DRIVER_AT_DESTINATION' ||
-            s.contains('DESTINATION')) {
+            s == 'DRIVER_AT_DESTINATION') {
           setState(() {
             _driverArrivedAtDestination = true;
           });
@@ -2076,15 +2077,28 @@ class _ActiveRidePageState extends State<ActiveRidePage>
 
 
 
+  void _handleBackNavigation() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushAndRemoveUntil(
+        SlideRightToLeftRoute(page: const HomePage()),
+        (route) => false,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final _ = context.locale;
     final systemBottom = MediaQuery.of(context).padding.bottom;
 
     return PopScope(
-      canPop: false,
+      canPop: Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        // La course est en cours : navigation retour désactivée
+        if (!didPop) {
+          _handleBackNavigation();
+        }
       },
       child: Scaffold(
         backgroundColor: AppColors.white,
@@ -2175,6 +2189,23 @@ class _ActiveRidePageState extends State<ActiveRidePage>
             onRetry: _onNetworkRestored,
           ),
 
+          // Sur iOS, si la page est racine (lancée depuis SplashPage), permettre le swipe bord gauche vers l'accueil
+          if (Platform.isIOS && !Navigator.of(context).canPop())
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 24,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: (details) {
+                  if ((details.primaryVelocity ?? 0) > 200) {
+                    _handleBackNavigation();
+                  }
+                },
+              ),
+            ),
+
           if (!_isOffline)
             // Floating Top Bar with Siren Button on right
             SafeArea(
@@ -2184,8 +2215,35 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                   vertical: AppConstants.spacingSm,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    // Bouton retour (Android uniquement)
+                    if (Platform.isAndroid)
+                      Container(
+                        width: AppConstants.circularButtonSize,
+                        height: AppConstants.circularButtonSize,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.shadowMarker,
+                              blurRadius: 10,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: Color(0xFF1E293B),
+                            size: 20,
+                          ),
+                          onPressed: _handleBackNavigation,
+                        ),
+                      )
+                    else
+                      const SizedBox(width: AppConstants.circularButtonSize),
                     // Bouton rouge flottant d'appel d'urgence / sécurité
                     Container(
                       width: AppConstants.circularButtonSize,
@@ -2524,6 +2582,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                                         : (_isStopped
                                             ? _stopReason
                                             : 'En direct'),
+
                                     style: GoogleFonts.inter(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
@@ -2558,6 +2617,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 3),
+                        if (!_driverArrivedAtDestination)
                         Text(
                           'Arrivée prévue ${widget.rideOption.estimatedArrival} · ${_remainingDistanceKm.toStringAsFixed(1)} km restants',
                           style: GoogleFonts.inter(

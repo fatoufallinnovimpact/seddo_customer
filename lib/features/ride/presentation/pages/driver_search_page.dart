@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,7 @@ import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
+import 'package:seddo/features/home/presentation/pages/home_page.dart';
 import 'package:seddo/features/ride/data/models/nearby_drivers_response_model.dart';
 import 'package:seddo/features/ride/data/models/ride_cancel_result_model.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
@@ -1210,6 +1212,17 @@ class _DriverSearchPageState extends State<DriverSearchPage>
     );
   }
 
+  void _handleBackNavigation() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushAndRemoveUntil(
+        SlideRightToLeftRoute(page: const HomePage()),
+        (route) => false,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final _ = context.locale;
@@ -1220,8 +1233,15 @@ class _DriverSearchPageState extends State<DriverSearchPage>
     final collapsedH = 112.0 + systemBottom;
     final expandedH = _bottomSheetHeight;
 
-    return Scaffold(
-      backgroundColor: AppColors.white,
+    return PopScope(
+      canPop: Navigator.of(context).canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleBackNavigation();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.white,
       body: AnimatedBuilder(
         animation: _sheetAnimationController,
         builder: (context, _) {
@@ -1312,38 +1332,56 @@ class _DriverSearchPageState extends State<DriverSearchPage>
                 ),
               ),
 
-              // 4. Floating Top Back Button
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingMd,
-                    vertical: AppConstants.spacingSm,
-                  ),
-                  child: Container(
-                    width: AppConstants.circularButtonSize,
-                    height: AppConstants.circularButtonSize,
-                    decoration: const BoxDecoration(
-                      color: AppColors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.shadowMarker,
-                          blurRadius: 10,
-                          offset: Offset(0, 3),
-                        ),
-                      ],
+              // 4. Floating Top Back Button (Android uniquement ; sur iOS, balayage bord gauche)
+              if (Platform.isAndroid)
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppConstants.spacingMd,
+                      vertical: AppConstants.spacingSm,
                     ),
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: AppColors.textPrimary,
-                        size: 22,
+                    child: Container(
+                      width: AppConstants.circularButtonSize,
+                      height: AppConstants.circularButtonSize,
+                      decoration: const BoxDecoration(
+                        color: AppColors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.shadowMarker,
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
                       ),
-                      onPressed: () => Navigator.of(context).pop(),
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: AppColors.textPrimary,
+                          size: 22,
+                        ),
+                        onPressed: _handleBackNavigation,
+                      ),
                     ),
                   ),
                 ),
-              ),
+
+              // Sur iOS, si la page est racine (lancée depuis SplashPage), permettre le swipe bord gauche vers l'accueil
+              if (Platform.isIOS && !Navigator.of(context).canPop())
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 24,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: (details) {
+                      if ((details.primaryVelocity ?? 0) > 200) {
+                        _handleBackNavigation();
+                      }
+                    },
+                  ),
+                ),
 
               // 5. Bouton flottant de caméra cyclique (Départ / Arrivée / Trajet complet)
               Positioned(
@@ -1812,6 +1850,7 @@ class _DriverSearchPageState extends State<DriverSearchPage>
             ],
           );
         },
+      ),
       ),
     );
   }
