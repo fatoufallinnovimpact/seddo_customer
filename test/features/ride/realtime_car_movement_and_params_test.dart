@@ -646,6 +646,64 @@ void main() {
       expect(activePoly.points.first.latitude, closeTo(14.6710, 0.0001));
       expect(activePoly.points.first.longitude, closeTo(-17.4310, 0.0001));
     });
+
+    testWidgets(
+      'Live Activity progress starts strictly at 0.0 before car moves even if first remainingM < initial planned distance',
+      (tester) async {
+        final polylinePoints = [
+          const LatLng(14.6698, -17.4326),
+          const LatLng(14.6850, -17.4500),
+          const LatLng(14.7431, -17.5195),
+        ];
+
+        await tester.pumpWidget(
+          wrapWithTestLocalization(
+            child: ActiveRidePage(
+              rideId: 'ride_live_zero_start',
+              departure: departure,
+              destination: destination,
+              driver: driver.copyWith(etaMinutes: 25, distanceKm: 14.0),
+              rideOption: rideOption.copyWith(distanceM: 16000),
+              polylinePoints: polylinePoints,
+              isOffline: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final dynamic state = tester.state(find.byType(ActiveRidePage));
+        // Avant tout paquet GPS : la barre horizontale Live Activity est strictement à 0.0
+        expect(state.liveNotificationProgress, equals(0.0));
+
+        // 1er paquet GPS WebSocket au démarrage (voiture encore immobile au point de départ),
+        // même si remainingM (6000m) est très inférieur au devis initial (16000m)
+        RealtimeService().emitMockEvent('driver.location', {
+          'rideId': 'ride_live_zero_start',
+          'lat': 14.6698,
+          'lng': -17.4326,
+          'remainingM': 6000.0,
+          'etaMinutes': 15,
+          'accuracy': 8.0,
+        });
+        await tester.pump();
+
+        // Ne doit PAS sauter à 62.5% : doit rester strictement à 0.0 avant mouvement réel
+        expect(state.liveNotificationProgress, equals(0.0));
+
+        // La voiture avance réellement de 1500m (reste 4500m sur 6000m => 25%)
+        RealtimeService().emitMockEvent('driver.location', {
+          'rideId': 'ride_live_zero_start',
+          'lat': 14.6800,
+          'lng': -17.4450,
+          'remainingM': 4500.0,
+          'etaMinutes': 11,
+          'accuracy': 8.0,
+        });
+        await tester.pump();
+
+        expect(state.liveNotificationProgress, closeTo(0.25, 0.01));
+      },
+    );
   });
 }
 

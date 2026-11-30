@@ -952,18 +952,18 @@ class _HomePageContentState extends State<_HomePageContent>
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingTwenty),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         child: InkWell(
           onTap: _navigateToActiveRide,
           borderRadius: BorderRadius.circular(18),
           child: Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF5F5F7),
+              color: AppColors.surfaceLightCool,
               borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
+                  color: AppColors.pureBlack.withValues(alpha: 0.04),
                   blurRadius: 10,
                   offset: const Offset(0, 3),
                 ),
@@ -986,7 +986,7 @@ class _HomePageContentState extends State<_HomePageContent>
                               style: GoogleFonts.inter(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF111827),
+                                color: AppColors.slateCharcoal,
                                 letterSpacing: -0.3,
                               ),
                               maxLines: 1,
@@ -998,12 +998,12 @@ class _HomePageContentState extends State<_HomePageContent>
                             width: 19,
                             height: 19,
                             decoration: const BoxDecoration(
-                              color: Color(0xFF111827),
+                              color: AppColors.slateCharcoal,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
                               Icons.chevron_right_rounded,
-                              color: Colors.white,
+                              color: AppColors.white,
                               size: 14,
                             ),
                           ),
@@ -1015,7 +1015,7 @@ class _HomePageContentState extends State<_HomePageContent>
                         style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF374151),
+                          color: AppColors.textBodyGrey,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1037,8 +1037,8 @@ class _HomePageContentState extends State<_HomePageContent>
                                   Icons.star_rounded,
                                   size: 30,
                                   color: isSelected
-                                      ? const Color(0xFFF59E0B)
-                                      : const Color(0xFFE2E4E9),
+                                      ? AppColors.amberWarning
+                                      : AppColors.borderCoolGrey,
                                 ),
                               ),
                             );
@@ -1060,7 +1060,7 @@ class _HomePageContentState extends State<_HomePageContent>
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFECEEEF),
+                          color: AppColors.surfaceCoolTint,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1068,7 +1068,7 @@ class _HomePageContentState extends State<_HomePageContent>
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF111827),
+                            color: AppColors.slateCharcoal,
                             letterSpacing: 0.4,
                           ),
                         ),
@@ -1079,7 +1079,7 @@ class _HomePageContentState extends State<_HomePageContent>
                         final colorFilter =
                             VehicleColorHelper.getColorFilter(driver.carColor);
                         final carImg = Image.asset(
-                          'assets/images/carr.png',
+                          AppConstants.assetCarSmall,
                           width: 96,
                           height: 54,
                           fit: BoxFit.contain,
@@ -1109,7 +1109,7 @@ class _HomePageContentState extends State<_HomePageContent>
     return Scaffold(
       endDrawer: const SeddoDrawerWidget(),
       endDrawerEnableOpenDragGesture: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.white,
       body: BlocConsumer<HomeBloc, HomeState>(
         listenWhen: (prev, curr) => prev.userLocation != curr.userLocation,
         listener: (context, state) {
@@ -1433,7 +1433,7 @@ class _HomePageContentState extends State<_HomePageContent>
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
+                  color: AppColors.grayBgLight,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
@@ -1448,7 +1448,7 @@ class _HomePageContentState extends State<_HomePageContent>
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
+                  color: AppColors.grayBgLight,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
@@ -1463,7 +1463,7 @@ class _HomePageContentState extends State<_HomePageContent>
                 width: 44,
                 height: 44,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFF3F4F6),
+                  color: AppColors.grayBgLight,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -1539,7 +1539,7 @@ class _HomePageContentState extends State<_HomePageContent>
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: AppColors.grayBgLight,
                 borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,
@@ -1608,7 +1608,7 @@ class _HomePageContentState extends State<_HomePageContent>
                       context: context,
                       key: const ValueKey('home_service_card_livraison'),
                       title: 'Livraison',
-                      imagePath: 'assets/images/livraison.png',
+                      imagePath: AppConstants.assetDeliveryBike,
                       fallbackIcon: Icons.two_wheeler_rounded,
                       isDeliveryMoto: true,
                       onTap: () {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
@@ -8,6 +9,7 @@ import 'package:seddo/features/ride/presentation/pages/active_ride_page.dart';
 import 'package:seddo/features/ride/presentation/pages/driver_chat_page.dart';
 import 'package:seddo/features/ride/presentation/pages/driver_search_page.dart';
 import 'package:dio/dio.dart';
+import 'package:seddo/features/ride/data/models/ride_share_result_model.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_booking_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_cancelled_page.dart';
@@ -18,6 +20,27 @@ import 'package:seddo/features/ride/presentation/widgets/no_driver_found_sheet.d
 import 'package:seddo/features/ride/presentation/widgets/orange_money_payment_sheet.dart';
 import 'package:seddo/features/safety/presentation/widgets/safety_modal_widget.dart';
 import '../../test_helpers/test_localization_helper.dart';
+
+class _MockShareRideService extends RideService {
+  bool shareCalled = false;
+  String? lastSharedContactName;
+  String? lastSharedContactPhone;
+
+  @override
+  Future<RideShareResultModel?> shareRide(
+    String rideId, {
+    String? contactName,
+    String? contactPhone,
+  }) async {
+    shareCalled = true;
+    if (contactName != null) lastSharedContactName = contactName;
+    if (contactPhone != null) lastSharedContactPhone = contactPhone;
+    return const RideShareResultModel(
+      url: 'https://suivi.seddo.sn/t/TEST99',
+      token: 'TEST99',
+    );
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -309,6 +332,17 @@ void main() {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
 
+      final mockShareService = _MockShareRideService();
+      const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(shareChannel, (call) async {
+        return 'com.apple.UIKit.activity.Message';
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(shareChannel, null);
+      });
+
       await tester.pumpWidget(
         wrapWithTestLocalization(
           child: ActiveRidePage(
@@ -316,6 +350,8 @@ void main() {
             destination: destination,
             rideOption: ecoOption,
             driver: driver,
+            rideId: 'ride_share_test_1',
+            rideService: mockShareService,
           ),
         ),
       );
@@ -327,18 +363,95 @@ void main() {
       expect(find.text('Moussa Diop'), findsOneWidget);
       expect(find.text('4.9'), findsOneWidget);
       expect(find.text('Payé'), findsNothing);
-      expect(find.text('Message'), findsOneWidget);
+      expect(find.text('Discussion'), findsOneWidget);
       expect(find.text('Appeler'), findsOneWidget);
+      expect(find.text('Partager'), findsOneWidget);
 
-      // Drag bottom sheet up to reveal route details and safety options
-      await tester.drag(find.text('En route vers Almadies'), const Offset(0, -400));
+      // Drag bottom sheet up to reveal route details and options
+      await tester.drag(find.text('En route vers Almadies'), const Offset(0, -450));
       await tester.pumpAndSettle();
 
-      expect(find.text('Partager mon trajet'), findsOneWidget);
-      expect(find.text('Sécurité'), findsOneWidget);
+      // Avant de partager le trajet, la carte Contacts de confiance ne doit PAS s'afficher
+      expect(find.text('Contacts de confiance'), findsNothing);
+      expect(find.text('Destination'), findsOneWidget);
+      expect(find.text("J'ai un problème avec cette course"), findsOneWidget);
+      expect(find.text('Montrer ma position au conducteur'), findsOneWidget);
+      expect(find.text('Transporteur et coordonnées'), findsOneWidget);
       expect(find.byIcon(Icons.notifications_active_rounded), findsOneWidget);
 
-      // Tap Sécurité tile
+      // Cliquer sur Partager -> appelle POST /v1/rides/{id}/share et ouvre le modal avec les contacts
+      await tester.ensureVisible(find.text('Partager'));
+      await tester.tap(find.text('Partager'));
+      await tester.pumpAndSettle();
+
+      expect(mockShareService.shareCalled, isTrue);
+      expect(find.text('Partager via les applications'), findsOneWidget);
+      expect(find.text('Envoyer à un contact'), findsOneWidget);
+      expect(find.text('Fatou Sow'), findsOneWidget);
+      expect(find.text('Aïda Top'), findsOneWidget);
+
+      // Sélectionner plusieurs contacts puis envoyer par message
+      await tester.tap(find.text('Fatou Sow'));
+      await tester.pump();
+      await tester.tap(find.text('Aïda Top'));
+      await tester.pump();
+
+      expect(find.text('Envoyer par message (2)'), findsOneWidget);
+      await tester.tap(find.text('Envoyer par message (2)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Contacts de confiance'), findsOneWidget);
+      expect(find.text('Partage de la course · Fatou Sow, Aïda Top'), findsOneWidget);
+      expect(find.text('Détails'), findsOneWidget);
+
+      // Rouvrir Partager et ajouter un autre contact SANS supprimer les précédents
+      await tester.ensureVisible(find.text('Partager'));
+      await tester.tap(find.text('Partager'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Partagé'), findsNWidgets(2));
+      await tester.tap(find.text('Moussa Diop').last);
+      await tester.pump();
+      expect(find.text('Envoyer par message (1)'), findsOneWidget);
+      await tester.tap(find.text('Envoyer par message (1)'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Partage de la course · Fatou Sow, Aïda Top, Moussa Diop'),
+        findsOneWidget,
+      );
+
+      // Cliquer sur Appeler -> doit proposer Appeler dans l'application ou par téléphone
+      await tester.ensureVisible(find.text('Appeler'));
+      await tester.tap(find.text('Appeler'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Appeler dans l'application"), findsOneWidget);
+      expect(find.text('Appeler par téléphone'), findsOneWidget);
+
+      // Fermer le modal de choix d'appel
+      Navigator.of(tester.element(find.byType(ActiveRidePage))).pop();
+      await tester.pumpAndSettle();
+
+      // Cliquer sur Transporteur et coordonnées -> photo circulaire + design moderne, sans bouton Appeler
+      await tester.ensureVisible(find.text('Transporteur et coordonnées'));
+      await tester.tap(find.text('Transporteur et coordonnées'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Transporteur partenaire · SEDDO'), findsOneWidget);
+      expect(find.text('Appeler le conducteur'), findsNothing);
+
+      // Fermer le modal transporteur
+      Navigator.of(tester.element(find.byType(ActiveRidePage))).pop();
+      await tester.pumpAndSettle();
+
+      // Scroll horizontal action row to reveal Sécurité pill and tap it
+      await tester.ensureVisible(find.text('Sécurité'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sécurité'), findsOneWidget);
+
+      // Tap Sécurité pill in horizontal action row
       await tester.tap(find.text('Sécurité'));
       await tester.pumpAndSettle();
 

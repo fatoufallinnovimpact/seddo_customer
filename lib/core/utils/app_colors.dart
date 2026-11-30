@@ -473,4 +473,101 @@ abstract class AppColors {
   static const Color vehicleBeige = Color(0xFFD6C7A1);
   static const Color vehicleMauve = Color(0xFF9333EA);
   static const Color vehiclePink = Color(0xFFEC4899);
+
+  // Additional Neutral, Slate & Surface Tokens (Centralized — no duplicate hexes)
+  static const Color slateCharcoal = Color(0xFF111827);
+  static const Color slateDarkSecondary = Color(0xFF334155);
+  static const Color slateTextSecondary = Color(0xFF475569);
+  static const Color slateBorderLight = Color(0xFFCBD5E1);
+  static const Color neutralCoolGrey = Color(0xFF8E929B);
+  static const Color surfaceOffWhite = Color(0xFFFAFAFA);
+  static const Color surfaceLightCool = Color(0xFFF5F5F7);
+  static const Color borderCoolGrey = Color(0xFFE2E4E9);
+  static const Color surfaceCoolTint = Color(0xFFECEEEF);
+  static const Color surfaceCoolDivider = Color(0xFFECEEF2);
+  static const Color surfaceLightBlueGrey = Color(0xFFEFF1F5);
+  static const Color borderLightCool = Color(0xFFEAEBED);
+  static const Color darkPillBg = Color(0xFF1E1F24);
+  static const Color charcoalSurface = Color(0xFF2A2A2A);
+  static const Color charcoalBorder = Color(0xFF444444);
+  static const Color darkGreyText = Color(0xFF555555);
+  static const Color lightGreyText = Color(0xFFCCCCCC);
+
+  // Additional Semantic, Status & Onboarding Tokens
+  static const Color greenVibrant = Color(0xFF22C55E);
+  static const Color callGreen = Color(0xFF28B446);
+  static const Color greenDarkSuccess = Color(0xFF15803D);
+  static const Color greenSoftBg = Color(0xFFDCFCE7);
+  static const Color greenTintBg = Color(0xFFF0FDF4);
+  static const Color greenSoftBorder = Color(0xFFA7F3D0);
+  static const Color amberSoftBorder = Color(0xFFFDE68A);
+  static const Color redSoftAccent = Color(0xFFF87171);
+  static const Color blueSkyLight = Color(0xFF93C5FD);
+  static const Color primaryGlow25 = Color(0x40FB5B00);
+  static const Color onboardingCreamBg = Color(0xFFFDF8F0);
+
+  // Additional TCU / Transit & Map Canvas Tokens
+  static const Color tcuSecondaryBlue = Color(0xFF0D47A1);
+  static const Color tcuPrimaryOrange = Color(0xFFD95C18);
+  static const Color tcuDeepOrange = Color(0xFFE65100);
+  static const Color mapTerrainBeige = Color(0xFFEBE6DC);
+  static const Color mapOceanBlue = Color(0xFFC7DEEB);
+  static const Color mapParkGreen = Color(0xFFD7E5D5);
+  static const Color mapRoadBeige = Color(0xFFDED9CD);
+  static const Color tcuMapDarkCard = Color(0xFF1B2330);
+  static const Color tcuNavBlue = Color(0xFF2B66FF);
+  static const Color tcuNavBlueHalo = Color(0x332B66FF);
+  static const Color tcuNavBlueStroke = Color(0xFF274C9E);
+
+  // In-App Call & Dark Card Tokens
+  static const Color callDarkBg = Color(0xFF14171A);
+  static const Color callDarkWarmGlow = Color(0xFF2A2018);
+  static const Color callDarkBottom = Color(0xFF0D0F12);
+  static const Color callControlDarkBg = Color(0xFF2C2F33);
+  static const Color callCardDarkBg = Color(0xFF1E2124);
+  static const Color darkBadgeGradientStart = Color(0xFF3D414D);
+  static const Color darkBadgeGradientEnd = Color(0xFF262830);
+  static const Color darkBadgeBorder = Color(0xFF1E2026);
+  static const Color claimsCardGradientStart = Color(0xFF222632);
+  static const Color claimsCardGradientEnd = Color(0xFF161822);
+  static const Color claimsCardOverlay = Color(0xE6262C38);
+  static const Color claimsCardBorder = Color(0xFF3B4455);
+  static const Color claimsCardIconBg = Color(0xFF1E2633);
+  static const Color claimsCardFooterBg = Color(0xFF1B1E28);
+  static const Color claimsCardGlowStart = Color(0x59333B4A);
+  static const Color claimsCardGlowEnd = Color(0x001E232E);
+
+  // Additional Translucent Black/White & Shadow Tokens
+  static const Color shadowUltraFaint = Color(0x04000000);
+  static const Color shadowMicroBlack = Color(0x05000000);
+  static const Color shadowVerySoftBlack = Color(0x0A000000);
+  static const Color shadowBlack10 = Color(0x1A000000);
+  static const Color shadowBlack15 = Color(0x25000000);
+  static const Color shadowBlack16 = Color(0x28000000);
+  static const Color black26 = Color(0x42000000);
+  static const Color modalBarrierDark = Color(0x73000000);
+  static const Color black54 = Color(0x8A000000);
+  static const Color black87 = Color(0xDD000000);
+  static const Color white24 = Color(0x3DFFFFFF);
+
+  // Standard Material Shades (only hexes not already defined above)
+  static const Color grey100 = Color(0xFFF5F5F5);
+  static const Color grey300 = Color(0xFFE0E0E0);
+  static const Color grey500 = Color(0xFF9E9E9E);
+  static const Color grey700 = Color(0xFF616161);
+  static const Color green50 = Color(0xFFE8F5E9);
+  static const Color green300 = Color(0xFF81C784);
+  static const Color green700 = Color(0xFF388E3C);
+  static const Color orange50 = Color(0xFFFFF3E0);
+  static const Color orange200 = Color(0xFFFFCC80);
+  static const Color orange300 = Color(0xFFFFB74D);
+  static const Color orange700 = Color(0xFFF57C00);
+  static const Color orange800 = Color(0xFFEF6C00);
+  static const Color materialBlue = Color(0xFF2196F3);
+  static const Color blue50 = Color(0xFFE3F2FD);
+  static const Color blue200 = Color(0xFF90CAF9);
+  static const Color blue700 = Color(0xFF1976D2);
+  static const Color materialRed = Color(0xFFF44336);
+  static const Color materialRedAccent = Color(0xFFFF5252);
+  static const Color materialAmber = Color(0xFFFFC107);
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
 import 'package:seddo/features/tcu/data/models/tcu_route_model.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Data service providing public transport (TCU) routes and stops for Dakar.
 /// Connects to Transit v2 backend API (https://transit.innov.sn/api/v2/transit/find-bus)
@@ -164,20 +165,20 @@ class PublicTransportService {
 
       if (rawTransitType.contains('AFTU')) {
         transportType = TcuTransportType.aftu;
-        imagePath = 'assets/images/tcu/aftu_bus.png';
+        imagePath = AppConstants.assetTcuAftuBus;
       } else if (rawTransitType.contains('DDD') ||
           rawTransitType.contains('DEM DIKK')) {
         transportType = TcuTransportType.ddd;
-        imagePath = 'assets/images/tcu/ddd_bus.png';
+        imagePath = AppConstants.assetTcuDddBus;
       } else if (rawTransitType.contains('BRT')) {
         transportType = TcuTransportType.brt;
-        imagePath = 'assets/images/tcu/brt_bus.png';
+        imagePath = AppConstants.assetTcuBrtBus;
       } else if (rawTransitType.contains('TER')) {
         transportType = TcuTransportType.ter;
-        imagePath = 'assets/images/tcu/ter_train.png';
+        imagePath = AppConstants.assetTcuTerTrain;
       } else {
         transportType = TcuTransportType.aftu;
-        imagePath = 'assets/images/tcu/aftu_bus.png';
+        imagePath = AppConstants.assetTcuAftuBus;
       }
 
       // Line code: format "AFTU_67" -> "AFTU 67", "DDD_10" -> "DDD 10", "B1" -> "B1"
@@ -379,7 +380,7 @@ class PublicTransportService {
           'Sacré-Cœur',
           'Terminus $cleanDest',
         ],
-        imagePath: 'assets/images/tcu/ddd_bus.png',
+        imagePath: AppConstants.assetTcuDddBus,
         userOriginCoordinates: const LatLng(14.6930, -17.4620),
         walkingPathToStop: const [
           LatLng(14.6930, -17.4620),
@@ -424,7 +425,7 @@ class PublicTransportService {
           'Station Patte d\'Oie',
           'Station $cleanDest',
         ],
-        imagePath: 'assets/images/tcu/brt_bus.png',
+        imagePath: AppConstants.assetTcuBrtBus,
         userOriginCoordinates: const LatLng(14.7065, -17.4595),
         walkingPathToStop: const [
           LatLng(14.7065, -17.4595),
@@ -470,7 +471,7 @@ class PublicTransportService {
           'Rond-point Liberté 5',
           'Arrêt $cleanDest',
         ],
-        imagePath: 'assets/images/tcu/aftu_bus.png',
+        imagePath: AppConstants.assetTcuAftuBus,
         userOriginCoordinates: const LatLng(14.7000, -17.4668),
         walkingPathToStop: const [
           LatLng(14.7000, -17.4668),
@@ -514,7 +515,7 @@ class PublicTransportService {
           'Gare TER Hann',
           'Gare TER Dalifort',
         ],
-        imagePath: 'assets/images/tcu/ter_train.png',
+        imagePath: AppConstants.assetTcuTerTrain,
         userOriginCoordinates: const LatLng(14.6920, -17.4450),
         walkingPathToStop: const [
           LatLng(14.6920, -17.4450),
@@ -564,7 +565,7 @@ class PublicTransportService {
           'Point E - Boulevard du Sud',
           'Stade Marius Ndiaye',
         ],
-        imagePath: 'assets/images/tcu/ddd_bus.png',
+        imagePath: AppConstants.assetTcuDddBus,
         userOriginCoordinates: LatLng(14.6890, -17.4710),
         walkingPathToStop: [
           LatLng(14.6890, -17.4710),
@@ -609,7 +610,7 @@ class PublicTransportService {
           'Station Rond-point Jet d\'Eau',
           'Station Grand Yoff',
         ],
-        imagePath: 'assets/images/tcu/brt_bus.png',
+        imagePath: AppConstants.assetTcuBrtBus,
         userOriginCoordinates: LatLng(14.7060, -17.4560),
         walkingPathToStop: [
           LatLng(14.7060, -17.4560),
@@ -655,7 +656,7 @@ class PublicTransportService {
           'Sacré-Cœur 3 Pyrotechnie',
           'Liberté 6 Terminus',
         ],
-        imagePath: 'assets/images/tcu/aftu_bus.png',
+        imagePath: AppConstants.assetTcuAftuBus,
         userOriginCoordinates: LatLng(14.6995, -17.4670),
         walkingPathToStop: [
           LatLng(14.6995, -17.4670),
@@ -701,7 +702,7 @@ class PublicTransportService {
           'Gare TER Dalifort',
           'Gare TER Diamniadio',
         ],
-        imagePath: 'assets/images/tcu/ter_train.png',
+        imagePath: AppConstants.assetTcuTerTrain,
         userOriginCoordinates: LatLng(14.6920, -17.4450),
         walkingPathToStop: [
           LatLng(14.6920, -17.4450),

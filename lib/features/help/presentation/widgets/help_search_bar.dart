@@ -46,12 +46,12 @@ class _HelpSearchBarState extends State<HelpSearchBar> {
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFFE5E7EB),
+          color: AppColors.grayBorderDivider,
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: AppColors.pureBlack.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -63,7 +63,7 @@ class _HelpSearchBarState extends State<HelpSearchBar> {
           const Icon(
             Icons.search,
             size: 21,
-            color: Color(0xFF6B7280),
+            color: AppColors.slateMuted,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -93,7 +93,7 @@ class _HelpSearchBarState extends State<HelpSearchBar> {
               child: const Icon(
                 Icons.cancel,
                 size: 18,
-                color: Color(0xFF9CA3AF),
+                color: AppColors.textMutedGrey,
               ),
             ),
         ],

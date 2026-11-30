@@ -224,5 +224,49 @@ abstract class AppConstants {
   static const double ridePaymentQuickBtnSize = 48.0;
   static const double ridePaymentQuickIconSize = 36.0;
   static const double rideOrderBtnRadius = 16.0;
+
+  // Shared Icon & Image Assets (Centralized)
+  static const String assetFlagIcon = 'assets/icons/flag-svgrepo-com.svg';
+  static const String assetChatIcon = 'assets/icons/chat-round-svgrepo-com.svg';
+  static const String assetSeddoLogoOrange =
+      'assets/icons/seddo_logo_orange.svg';
+  static const String assetCallIcon = 'assets/icons/call-svgrepo-com.svg';
+  static const String assetShareIcon = 'assets/icons/share-svgrepo-com.svg';
+  static const String assetVectorEcoIcon = 'assets/icons/vectoreco.svg';
+  static const String assetLocationIcon = 'assets/icons/location.svg';
+  static const String assetMapIcon = 'assets/icons/map-svgrepo-com.svg';
+  static const String assetStarIcon = 'assets/icons/star-svgrepo-com.svg';
+  static const String assetWhatsAppIcon =
+      'assets/icons/whatsapp-icon-logo-svgrepo-com.svg';
+  static const String assetEditPencilIcon =
+      'assets/icons/edit-pencil-line-01-svgrepo-com.svg';
+  static const String assetLogoutIcon =
+      'assets/icons/logout-line-svgrepo-com.svg';
+  static const String assetSecurityIcon =
+      'assets/icons/security-svgrepo-com.svg';
+  static const String assetCautionIcon =
+      'assets/icons/caution-mark-8-svgrepo-com.svg';
+  static const String assetConfortCarIcon = 'assets/icons/confortcar.svg';
+  static const String assetTripIcon = 'assets/icons/trip-svgrepo-com.svg';
+  static const String assetWaveBrandLogo = 'assets/images/images.png';
+  static const String assetOrangeBrandLogo = 'assets/images/unnamed.png';
+  static const String assetDeliveryBike = 'assets/images/livraison.png';
+  static const String assetDeliveryCar = 'assets/images/livcarnodimensions.png';
+  static const String assetDeliveryExpressCar = 'assets/images/expresscar.png';
+  static const String assetDriverProfilePlaceholder =
+      'assets/images/driver_profile.png';
+  static const String assetFlagSn = 'assets/images/sn.jpg';
+  static const String assetFlagFr = 'assets/images/fr.jpg';
+  static const String assetCarSmall = 'assets/images/carr.png';
+  static const String assetCarTopDown = 'assets/images/car.png';
+  static const String assetVectorClass = 'assets/images/vectorclass.png';
+  static const String assetTcuAftuBus = 'assets/images/tcu/aftu_bus.png';
+  static const String assetTcuDddBus = 'assets/images/tcu/ddd_bus.png';
+  static const String assetTcuBrtBus = 'assets/images/tcu/brt_bus.png';
+  static const String assetTcuTerTrain = 'assets/images/tcu/ter_train.png';
+  static const String assetTransitAftu = 'assets/transit/aftu.png';
+  static const String assetTransitDddk = 'assets/transit/dddk.png';
+  static const String assetTransitBrt = 'assets/transit/brt.png';
+  static const String assetTransitBusStop = 'assets/transit/arretbus.png';
 }
 

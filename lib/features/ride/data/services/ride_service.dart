@@ -554,27 +554,49 @@ class RideService {
   /// POST /v1/rides/{id}/share
   /// « Partager mon trajet » : lien public de suivi, sans connexion requise.
   /// Response: { "url": "https://...", "token": "..." }
-  Future<RideShareResultModel?> shareRide(String rideId) async {
+  Future<RideShareResultModel?> shareRide(
+    String rideId, {
+    String? contactName,
+    String? contactPhone,
+  }) async {
+    final url = ApiEndpoints.rideShare(rideId);
+    final hasContact =
+        (contactPhone != null && contactPhone.trim().isNotEmpty) ||
+            (contactName != null && contactName.trim().isNotEmpty);
+    final payload = hasContact
+        ? <String, dynamic>{
+            if (contactName != null && contactName.trim().isNotEmpty)
+              'contactName': contactName.trim(),
+            if (contactPhone != null && contactPhone.trim().isNotEmpty)
+              'contactPhone': contactPhone.trim(),
+          }
+        : const <String, dynamic>{};
+
     try {
-      final url = ApiEndpoints.rideShare(rideId);
       debugPrint('[RideService] 🚀 POST $url (shareRide)');
       final response = await _dio.post(
         url,
-        data: const {},
+        data: payload,
       );
 
-      if (response.statusCode == 200 && response.data != null) {
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          response.data != null) {
         final dynamic raw = response.data is String
             ? jsonDecode(response.data as String)
             : response.data;
-        if (raw is Map<String, dynamic>) {
-          final result = RideShareResultModel.fromJson(raw);
+        if (raw is Map) {
+          final result =
+              RideShareResultModel.fromJson(Map<String, dynamic>.from(raw));
           debugPrint(
               '[RideService] ✅ POST $url -> token: ${result.token}, url: ${result.url}');
           return result;
         }
       }
     } catch (e) {
+      if (hasContact && e is DioException && e.response?.statusCode == 400) {
+        // Repli si l'API n'accepte pas les champs optionnels de contact
+        return shareRide(rideId);
+      }
       if (e is DioException) {
         debugPrint(
             '[RideService] ⚠️ Erreur POST share [${e.response?.statusCode}]: ${e.response?.data}');

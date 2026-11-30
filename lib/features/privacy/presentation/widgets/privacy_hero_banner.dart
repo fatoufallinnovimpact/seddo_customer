@@ -37,7 +37,7 @@ class PrivacyHeroBanner extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                     width: 32,
                   ),
                 ),
@@ -79,13 +79,13 @@ class PrivacyHeroBanner extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
                     child: const Icon(
                       Icons.lock_outline_rounded,
-                      color: Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                       size: 24,
                     ),
                   ),

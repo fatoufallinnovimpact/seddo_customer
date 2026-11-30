@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_contact_picker_modal.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 class DeliveryUpdatedOrderResult {
   final DeliveryAddressDetails pickupDetails;
@@ -55,7 +56,7 @@ class DeliveryUpdateOrderModal extends StatefulWidget {
     return showModalBottomSheet<DeliveryUpdatedOrderResult>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (_) => DeliveryUpdateOrderModal(
         pickupAddress: pickupAddress,
         destinationAddress: destinationAddress,
@@ -207,7 +208,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
         maxHeight: mediaQuery.size.height * 0.94,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -220,7 +221,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
               width: 38,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -255,7 +256,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                       onPressed: _handleSave,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppColors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -283,11 +284,11 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
   Widget _buildPickupCard() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.07),
+            color: AppColors.pureBlack.withOpacity(0.07),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -307,7 +308,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                   style: GoogleFonts.inter(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     letterSpacing: -0.4,
                   ),
                 ),
@@ -317,7 +318,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w400,
-                    color: const Color(0xFF64748B),
+                    color: AppColors.neutralIconGrey,
                     height: 1.3,
                   ),
                 ),
@@ -334,12 +335,12 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.inventory_2_rounded,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     size: 20,
                   ),
                 ),
@@ -353,7 +354,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF64748B),
+                          color: AppColors.neutralIconGrey,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -366,7 +367,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                         style: GoogleFonts.inter(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                     ],
@@ -375,14 +376,14 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                 const SizedBox(width: 8),
                 const Icon(
                   Icons.lock_rounded,
-                  color: Color(0xFFCBD5E1),
+                  color: AppColors.slateBorderLight,
                   size: 20,
                 ),
               ],
             ),
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 1 : Entrée | Appt/Bureau
           _buildTwoFieldsRow(
@@ -392,7 +393,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
             hint2: 'Appt/Bureau',
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 2 : Étage | Interphone
           _buildTwoFieldsRow(
@@ -402,7 +403,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
             hint2: 'Interphone',
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 3 : Commentaires...
           Padding(
@@ -412,14 +413,14 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
               decoration: InputDecoration(
                 hintText: 'Commentaires...',
                 hintStyle: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                 ),
                 border: InputBorder.none,
                 isDense: true,
@@ -428,7 +429,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
             ),
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 4 : Numéro de contact (toujours affiché en entier sans "...")
           _buildContactRow(
@@ -444,11 +445,11 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
   Widget _buildDestinationCard() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.07),
+            color: AppColors.pureBlack.withOpacity(0.07),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -466,16 +467,16 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   padding: const EdgeInsets.all(9),
                   child: SvgPicture.asset(
-                    'assets/icons/flag-svgrepo-com.svg',
+                    AppConstants.assetFlagIcon,
                     width: 20,
                     height: 20,
                     colorFilter: const ColorFilter.mode(
-                      Color(0xFF0F172A),
+                      AppColors.slateDark,
                       BlendMode.srcIn,
                     ),
                   ),
@@ -490,7 +491,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF64748B),
+                          color: AppColors.neutralIconGrey,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -503,7 +504,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                         style: GoogleFonts.inter(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                     ],
@@ -512,14 +513,14 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                 const SizedBox(width: 8),
                 const Icon(
                   Icons.lock_rounded,
-                  color: Color(0xFFCBD5E1),
+                  color: AppColors.slateBorderLight,
                   size: 20,
                 ),
               ],
             ),
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 1 : Entrée | Appt/Bureau
           _buildTwoFieldsRow(
@@ -529,7 +530,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
             hint2: 'Appt/Bureau',
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 2 : Étage | Interphone
           _buildTwoFieldsRow(
@@ -539,7 +540,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
             hint2: 'Interphone',
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 3 : Commentaires...
           Padding(
@@ -549,14 +550,14 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
               decoration: InputDecoration(
                 hintText: 'Commentaires...',
                 hintStyle: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                 ),
                 border: InputBorder.none,
                 isDense: true,
@@ -565,7 +566,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
             ),
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne 4 : Numéro de contact (toujours affiché en entier sans "...")
           _buildContactRow(
@@ -595,7 +596,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
             ),
             const SizedBox(width: 8),
@@ -609,14 +610,14 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                 style: GoogleFonts.inter(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                 ),
               ),
             ),
             const SizedBox(width: 4),
             const Icon(
               Icons.chevron_right,
-              color: Color(0xFF94A3B8),
+              color: AppColors.neutralPlaceholder,
               size: 20,
             ),
           ],
@@ -641,14 +642,14 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
               decoration: InputDecoration(
                 hintText: hint1,
                 hintStyle: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                 ),
                 border: InputBorder.none,
                 isDense: true,
@@ -659,7 +660,7 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
           Container(
             width: 1,
             height: 24,
-            color: const Color(0xFFF1F5F9),
+            color: AppColors.slateLightBg,
             margin: const EdgeInsets.symmetric(horizontal: 12),
           ),
           Expanded(
@@ -668,14 +669,14 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
               decoration: InputDecoration(
                 hintText: hint2,
                 hintStyle: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                 ),
                 border: InputBorder.none,
                 isDense: true,
@@ -757,7 +758,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
           'Lien copié !',
           style: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
-        backgroundColor: Colors.green.shade700,
+        backgroundColor: AppColors.green700,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 2),
@@ -785,7 +786,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -798,7 +799,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
               width: 38,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -811,7 +812,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
               style: GoogleFonts.inter(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
                 letterSpacing: -0.4,
               ),
             ),
@@ -823,9 +824,9 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.neutralInputBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppColors.slateBorder),
               ),
               child: Row(
                 children: [
@@ -838,7 +839,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                     ),
                     alignment: Alignment.center,
                     child: SvgPicture.asset(
-                      'assets/icons/seddo_logo_orange.svg',
+                      AppConstants.assetSeddoLogoOrange,
                       width: 22,
                       height: 22,
                       colorFilter: ColorFilter.mode(
@@ -857,7 +858,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -867,7 +868,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -879,7 +880,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -887,7 +888,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       ),
                     ),
@@ -916,7 +917,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -935,7 +936,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: AppColors.neutralIconGrey,
               ),
             ),
           ),
@@ -954,7 +955,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                 'Aucun contact disponible',
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
-                  color: const Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                 ),
               ),
             )
@@ -981,7 +982,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                           width: 52,
                           height: 52,
                           decoration: const BoxDecoration(
-                            color: Color(0xFFF1F5F9),
+                            color: AppColors.slateLightBg,
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
@@ -990,7 +991,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                             style: GoogleFonts.inter(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                           ),
                         ),
@@ -1005,7 +1006,7 @@ class _ShareUpdateModalState extends State<_ShareUpdateModal> {
                             style: GoogleFonts.inter(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF475569),
+                              color: AppColors.slateTextSecondary,
                             ),
                           ),
                         ),

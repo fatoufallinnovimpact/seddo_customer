@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'package:seddo/core/utils/map_config.dart';
 import 'package:seddo/features/home/data/services/user_location_storage.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
+import 'package:seddo/services/app_params_service.dart';
 
 class PlaceSuggestion {
   final String placeId;
@@ -36,25 +37,134 @@ class PlaceDetails {
 }
 
 class PlacesService {
-  final String _apiKey;
+  final String? _explicitApiKey;
+  final bool _hasCustomDio;
   final Dio _dio;
   final Future<LatLng?> Function()? _locationFetcher;
   String _sessionToken = const Uuid().v4();
+  String? _workingRestApiKey;
+  int _workingKeyVersion = -1;
 
   PlacesService([
     String? apiKey,
     Dio? dio,
     Future<LatLng?> Function()? locationFetcher,
-  ])  : _apiKey = apiKey ??
-            (const String.fromEnvironment('PLACES_API_KEY').isNotEmpty
+  ])  : _explicitApiKey = (apiKey != null && apiKey.isNotEmpty)
+            ? apiKey
+            : (const String.fromEnvironment('PLACES_API_KEY').isNotEmpty
                 ? const String.fromEnvironment('PLACES_API_KEY')
-                : MapConfig.apiKey),
+                : null),
+        _hasCustomDio = dio != null,
         _dio = dio ?? Dio(),
         _locationFetcher = locationFetcher;
 
-  /// Clé API effective pour les requêtes Google Maps & Places
-  String get effectiveApiKey =>
-      _apiKey.isNotEmpty ? _apiKey : MapConfig.apiKey;
+  bool get _usesDynamicRemoteKeys =>
+      _explicitApiKey == null && !_hasCustomDio;
+
+  /// Clé API effective pour les requêtes Google Maps & Places.
+  /// Lit dynamiquement MapConfig.apiKey pour toujours utiliser les clés synchronisées
+  /// depuis l'endpoint GET /v1/app/params (sauf si une clé explicite a été injectée).
+  String get effectiveApiKey {
+    final explicit = _explicitApiKey;
+    if (explicit != null && explicit.isNotEmpty) {
+      return explicit;
+    }
+    final working = _workingRestApiKey;
+    if (working != null &&
+        working.isNotEmpty &&
+        _workingKeyVersion == MapConfig.keysVersion) {
+      return working;
+    }
+    return MapConfig.apiKey;
+  }
+
+  Future<void> _ensureRemoteKeysLoaded({bool forceRefresh = false}) async {
+    if (!_usesDynamicRemoteKeys) return;
+    if (forceRefresh || !MapConfig.hasRemoteKeys) {
+      try {
+        await AppParamsService().initParams(forceRefresh: forceRefresh);
+      } catch (_) {}
+    }
+  }
+
+  Map<String, String> _buildPlacesHeaders(String key, {String? fieldMask}) {
+    final headers = <String, String>{
+      'X-Goog-Api-Key': key,
+      'Content-Type': 'application/json',
+    };
+    if (fieldMask != null) {
+      headers['X-Goog-FieldMask'] = fieldMask;
+    }
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        key == MapConfig.googleMapsApiKeyIos) {
+      headers['X-Ios-Bundle-Identifier'] = MapConfig.iosBundleId;
+    }
+    return headers;
+  }
+
+  bool _isApiKeyRejection(Object error) {
+    if (error is DioException) {
+      final code = error.response?.statusCode;
+      if (code == 403 || code == 400) return true;
+    }
+    return false;
+  }
+
+  Future<({T result, String apiKey})> _executeWithDynamicKeyRetry<T>(
+    Future<T> Function(String key) request,
+  ) async {
+    await _ensureRemoteKeysLoaded();
+
+    if (!_usesDynamicRemoteKeys) {
+      final key = effectiveApiKey;
+      final res = await request(key);
+      return (result: res, apiKey: key);
+    }
+
+    final queue = <String>[];
+    final tried = <String>{};
+    void enqueue(String key) {
+      final trimmed = key.trim();
+      if (trimmed.isNotEmpty && !tried.contains(trimmed) && !queue.contains(trimmed)) {
+        queue.add(trimmed);
+      }
+    }
+
+    enqueue(effectiveApiKey);
+    for (final candidate in MapConfig.restApiKeyCandidates) {
+      enqueue(candidate);
+    }
+
+    bool didForceRefresh = false;
+    Object? lastError;
+
+    while (queue.isNotEmpty) {
+      final key = queue.removeAt(0);
+      tried.add(key);
+      try {
+        final res = await request(key);
+        _workingRestApiKey = key;
+        _workingKeyVersion = MapConfig.keysVersion;
+        return (result: res, apiKey: key);
+      } catch (e) {
+        lastError = e;
+        if (!_isApiKeyRejection(e)) {
+          rethrow;
+        }
+        debugPrint('[PlacesService] ⚠️ Clé Maps rejetée (HTTP 403/400), tentative avec une autre clé / rafraîchissement params...');
+        if (!didForceRefresh) {
+          didForceRefresh = true;
+          await _ensureRemoteKeysLoaded(forceRefresh: true);
+          for (final freshKey in MapConfig.restApiKeyCandidates) {
+            enqueue(freshKey);
+          }
+        }
+      }
+    }
+
+    throw lastError ?? Exception('Aucune clé Google Maps valide disponible');
+  }
 
   Future<List<PlaceSuggestion>> autocomplete(
     String input, {
@@ -65,7 +175,6 @@ class PlacesService {
       return [];
     }
 
-    final key = effectiveApiKey;
     final centerLocation = userLocation ??
         UserLocationStorage.cached?.location ??
         const LatLng(MapConfig.dakarCenterLat, MapConfig.dakarCenterLng);
@@ -74,32 +183,33 @@ class PlacesService {
       debugPrint(
         '[PlacesService] 🔍 Autocomplete Google Places API (New) pour "$query" avec proximité: (${centerLocation.latitude}, ${centerLocation.longitude})...',
       );
-      final res = await _dio.post(
-        'https://places.googleapis.com/v1/places:autocomplete',
-        options: Options(
-          headers: {
-            'X-Goog-Api-Key': key,
-            'Content-Type': 'application/json',
+      final exec = await _executeWithDynamicKeyRetry(
+        (key) => _dio.post(
+          'https://places.googleapis.com/v1/places:autocomplete',
+          options: Options(
+            headers: _buildPlacesHeaders(key),
+            sendTimeout: const Duration(seconds: 4),
+            receiveTimeout: const Duration(seconds: 4),
+          ),
+          data: {
+            'input': query,
+            'sessionToken': _sessionToken,
+            'languageCode': 'fr',
+            'includedRegionCodes': ['sn'],
+            'locationBias': {
+              'circle': {
+                'center': {
+                  'latitude': centerLocation.latitude,
+                  'longitude': centerLocation.longitude,
+                },
+                'radius': 12000.0,
+              }
+            },
           },
-          sendTimeout: const Duration(seconds: 4),
-          receiveTimeout: const Duration(seconds: 4),
         ),
-        data: {
-          'input': query,
-          'sessionToken': _sessionToken,
-          'languageCode': 'fr',
-          'includedRegionCodes': ['sn'],
-          'locationBias': {
-            'circle': {
-              'center': {
-                'latitude': centerLocation.latitude,
-                'longitude': centerLocation.longitude,
-              },
-              'radius': 12000.0,
-            }
-          },
-        },
       );
+      final res = exec.result;
+      final key = exec.apiKey;
 
       final suggestions = (res.data['suggestions'] as List?) ?? [];
       final List<PlaceSuggestion> apiResults = [];
@@ -195,21 +305,23 @@ class PlacesService {
   }
 
   Future<PlaceDetails> details(String placeId) async {
-    final key = effectiveApiKey;
     try {
       debugPrint('[PlacesService] 📍 Google Places Details pour placeId="$placeId"...');
-      final res = await _dio.get(
-        'https://places.googleapis.com/v1/places/$placeId',
-        options: Options(
-          headers: {
-            'X-Goog-Api-Key': key,
-            'X-Goog-FieldMask': 'displayName,formattedAddress,location',
-          },
-          sendTimeout: const Duration(seconds: 4),
-          receiveTimeout: const Duration(seconds: 4),
+      final exec = await _executeWithDynamicKeyRetry(
+        (key) => _dio.get(
+          'https://places.googleapis.com/v1/places/$placeId',
+          options: Options(
+            headers: _buildPlacesHeaders(
+              key,
+              fieldMask: 'displayName,formattedAddress,location',
+            ),
+            sendTimeout: const Duration(seconds: 4),
+            receiveTimeout: const Duration(seconds: 4),
+          ),
+          queryParameters: {'sessionToken': _sessionToken},
         ),
-        queryParameters: {'sessionToken': _sessionToken},
       );
+      final res = exec.result;
 
       _sessionToken = const Uuid().v4(); // nouvelle session après la sélection
       final lat = (res.data['location']['latitude'] as num).toDouble();
@@ -227,11 +339,12 @@ class PlacesService {
 
       // Repli Geocoding si le placeId était un place_id Geocoding
       try {
+        await _ensureRemoteKeysLoaded();
         final geoRes = await _dio.get(
           'https://maps.googleapis.com/maps/api/geocode/json',
           queryParameters: {
             'place_id': placeId,
-            'key': key,
+            'key': effectiveApiKey,
             'language': 'fr',
           },
         );
@@ -331,6 +444,7 @@ class PlacesService {
 
   /// Reverse geocode coordinates (lat, lng) to a clean human-readable exact street address
   Future<PlaceSearchResult> reverseGeocode(double lat, double lng) async {
+    await _ensureRemoteKeysLoaded();
     final key = effectiveApiKey;
 
     // 1. Google Maps Geocoding API officiel

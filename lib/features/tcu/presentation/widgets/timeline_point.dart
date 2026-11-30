@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'WalkingDurationWidget.dart';
 import '../../data/models/transit/TransitResponseModel.dart';
+import 'package:seddo/core/utils/app_colors.dart';
 
 class TimelinePoint extends StatelessWidget {
   final String label;
@@ -53,7 +54,7 @@ class TimelinePoint extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 20),
                       child: Row(
                         children: [
-                          Icon(Icons.directions_walk, color: Colors.grey),
+                          Icon(Icons.directions_walk, color: AppColors.grey500),
                           SizedBox(width: 4),
                           WalkingDurationWidget(
                             startLat: transit!.mainTripInfo!.stopEnd!.stopLat,
@@ -80,8 +81,8 @@ class TimelinePoint extends StatelessWidget {
                               : Icons.trip_origin_sharp),
                       color:
                           isStart
-                              ? Color(0xFFE65100)
-                              : (isEnd ? Colors.red : Colors.grey),
+                              ? AppColors.tcuDeepOrange
+                              : (isEnd ? AppColors.materialRed : AppColors.grey500),
                       size: 20,
                     ),
                   SizedBox(width: 8),
@@ -95,7 +96,7 @@ class TimelinePoint extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Colors.black,
+                            color: AppColors.pureBlack,
                           ),
                         ),
                       ),
@@ -120,7 +121,7 @@ class TimelinePoint extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 20),
                       child: Row(
                         children: [
-                          Icon(Icons.directions_walk, color: Colors.grey),
+                          Icon(Icons.directions_walk, color: AppColors.grey500),
                           SizedBox(width: 4),
                           WalkingDurationWidget(
                             startLat: lat,
@@ -148,7 +149,7 @@ class _DashPainter extends CustomPainter {
   _DashPainter({
     this.dashWidth = 5,
     this.dashSpace = 3,
-    this.color = Colors.grey,
+    this.color = AppColors.grey500,
   });
 
   @override

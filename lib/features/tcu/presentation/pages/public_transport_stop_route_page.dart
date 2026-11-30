@@ -539,7 +539,7 @@ class _PublicTransportStopRoutePageState
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.navigation_rounded, color: Colors.white, size: 20),
+              const Icon(Icons.navigation_rounded, color: AppColors.white, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -722,7 +722,7 @@ class _PublicTransportStopRoutePageState
     final stop = option.departureStop;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEBE6DC),
+      backgroundColor: AppColors.mapTerrainBeige,
       body: Stack(
         children: [
           // 1. Guaranteed Dakar Vector Street Map (underlying fallback with Yango route coloring)
@@ -1000,7 +1000,7 @@ class _PublicTransportStopRoutePageState
                         backgroundColor: _isArrived
                             ? AppColors.tcuDddGreen
                             : (_isNavigating
-                                ? const Color(0xFF1F2937)
+                                ? AppColors.vehicleBlack
                                 : AppColors.primary),
                         foregroundColor: AppColors.white,
                         elevation: AppConstants.elevationNone,
@@ -1079,11 +1079,11 @@ class _PublicTransportStopRoutePageState
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B2330),
+        color: AppColors.tcuMapDarkCard,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x33000000),
+            color: AppColors.shadowHeavy,
             blurRadius: 16,
             offset: Offset(0, 6),
           ),
@@ -1109,7 +1109,7 @@ class _PublicTransportStopRoutePageState
             ),
             child: Icon(
               turnIcon,
-              color: Colors.white,
+              color: AppColors.white,
               size: 26,
             ),
           ),
@@ -1137,7 +1137,7 @@ class _PublicTransportStopRoutePageState
                         style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1151,7 +1151,7 @@ class _PublicTransportStopRoutePageState
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w400,
-                    color: const Color(0xFF9CA3AF),
+                    color: AppColors.textMutedGrey,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1162,7 +1162,7 @@ class _PublicTransportStopRoutePageState
           const SizedBox(width: 8),
           // Voice guidance toggle button
           Material(
-            color: Colors.transparent,
+            color: AppColors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: _toggleVoiceGuidance,
@@ -1172,17 +1172,17 @@ class _PublicTransportStopRoutePageState
                 decoration: BoxDecoration(
                   color: _isVoiceEnabled
                       ? AppColors.yangoRouteGreen.withValues(alpha: 0.2)
-                      : Colors.white.withValues(alpha: 0.1),
+                      : AppColors.white.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: _isVoiceEnabled
                         ? AppColors.yangoRouteGreen.withValues(alpha: 0.5)
-                        : Colors.white.withValues(alpha: 0.15),
+                        : AppColors.white.withValues(alpha: 0.15),
                   ),
                 ),
                 child: Icon(
                   _isVoiceEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                  color: _isVoiceEnabled ? AppColors.yangoRouteGreen : const Color(0xFF9CA3AF),
+                  color: _isVoiceEnabled ? AppColors.yangoRouteGreen : AppColors.textMutedGrey,
                   size: 20,
                 ),
               ),
@@ -1274,7 +1274,7 @@ class _PublicTransportStopRoutePageState
       ),
       decoration: BoxDecoration(
         color: highlightValue
-            ? const Color(0xFFE8F8F0)
+            ? AppColors.refundContainerBg
             : AppColors.tcuStatCardBg,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
         border: highlightValue
@@ -1292,7 +1292,7 @@ class _PublicTransportStopRoutePageState
               fontSize: AppConstants.fontSm,
               fontWeight: FontWeight.w600,
               color: highlightValue
-                  ? const Color(0xFF047857)
+                  ? AppColors.nearbyCarAvailableIcon
                   : AppColors.textSecondary,
             ),
             maxLines: 1,
@@ -1331,11 +1331,11 @@ class _DakarWalkingMapPainter extends CustomPainter {
     final height = size.height;
 
     // 1. Terrain Background
-    final terrainPaint = Paint()..color = const Color(0xFFEBE6DC);
+    final terrainPaint = Paint()..color = AppColors.mapTerrainBeige;
     canvas.drawRect(Rect.fromLTWH(0, 0, width, height), terrainPaint);
 
     // 2. Water / Coast in top-left
-    final oceanPaint = Paint()..color = const Color(0xFFC7DEEB);
+    final oceanPaint = Paint()..color = AppColors.mapOceanBlue;
     final oceanPath = Path()
       ..moveTo(0, 0)
       ..lineTo(width * 0.45, 0)
@@ -1344,7 +1344,7 @@ class _DakarWalkingMapPainter extends CustomPainter {
     canvas.drawPath(oceanPath, oceanPaint);
 
     // 3. Green park area
-    final parkPaint = Paint()..color = const Color(0xFFD7E5D5);
+    final parkPaint = Paint()..color = AppColors.mapParkGreen;
     final parkRRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(width * 0.06, height * 0.16, width * 0.30, height * 0.12),
       const Radius.circular(16),
@@ -1353,12 +1353,12 @@ class _DakarWalkingMapPainter extends CustomPainter {
 
     // 4. Dakar Road Grid
     final roadPaint = Paint()
-      ..color = Colors.white
+      ..color = AppColors.white
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
     final roadBorderPaint = Paint()
-      ..color = const Color(0xFFDED9CD)
+      ..color = AppColors.mapRoadBeige
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
@@ -1478,12 +1478,12 @@ class _DakarWalkingMapPainter extends CustomPainter {
     // 6. User Location Dot with Soft Halo (Green when navigating, blue when not)
     final haloColor = isNavigating
         ? AppColors.yangoRouteGreen.withValues(alpha: 0.25)
-        : const Color(0x332B66FF);
+        : AppColors.tcuNavBlueHalo;
     final userDotColor =
-        isNavigating ? AppColors.yangoRouteGreen : const Color(0xFF2B66FF);
+        isNavigating ? AppColors.yangoRouteGreen : AppColors.tcuNavBlue;
 
     canvas.drawCircle(currentUserPos, 22, Paint()..color = haloColor);
-    canvas.drawCircle(currentUserPos, 10, Paint()..color = Colors.white);
+    canvas.drawCircle(currentUserPos, 10, Paint()..color = AppColors.white);
     canvas.drawCircle(currentUserPos, 6.5, Paint()..color = userDotColor);
 
     // 7. Destination Stop Pin
@@ -1492,11 +1492,11 @@ class _DakarWalkingMapPainter extends CustomPainter {
 
   void _drawStopPin(Canvas canvas, Offset tip) {
     final pinPaint = Paint()
-      ..color = const Color(0xFF274C9E)
+      ..color = AppColors.tcuNavBlueStroke
       ..style = PaintingStyle.fill;
 
     final shadowPaint = Paint()
-      ..color = const Color(0x33000000)
+      ..color = AppColors.shadowHeavy
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
 
     canvas.drawOval(
@@ -1523,7 +1523,7 @@ class _DakarWalkingMapPainter extends CustomPainter {
     canvas.drawPath(path, pinPaint);
 
     final whiteDotPaint = Paint()
-      ..color = Colors.white
+      ..color = AppColors.white
       ..style = PaintingStyle.fill;
     canvas.drawCircle(headCenter, 5.5, whiteDotPaint);
   }

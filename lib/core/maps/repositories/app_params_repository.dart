@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:seddo/core/maps/models/app_params.dart';
+import 'package:seddo/core/utils/api_endpoints.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 abstract class IAppParamsRepository {
@@ -12,7 +13,7 @@ abstract class IAppParamsRepository {
 
 /// Dépôt responsable de la récupération et de la persistance locale des paramètres d'application.
 class AppParamsRepository implements IAppParamsRepository {
-  static const String endpointUrl = 'https://seddo-api.innov.sn/v1/app/params';
+  static String get endpointUrl => ApiEndpoints.appParams;
   static const String _prefKeyParamsJson = 'seddo_cached_app_params_json';
   static const String _prefKeyCachedAt = 'seddo_cached_app_params_timestamp';
 

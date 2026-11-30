@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/models/transit/TransitResponseModel.dart';
-
-const Color transitSecondaryColor = Color(0xFF0D47A1);
+import 'package:seddo/core/utils/app_colors.dart';
 
 class TransitInterTimeline extends StatelessWidget {
   final List<TransitResponseInterModel> items;
@@ -22,14 +21,14 @@ class TransitInterTimeline extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.circle,
-                  color: transitSecondaryColor,
+                  color: AppColors.tcuSecondaryBlue,
                   size: 10,
                 ),
                 if (!isLast)
                   Container(
                     width: 2,
                     height: 40,
-                    color: transitSecondaryColor,
+                    color: AppColors.tcuSecondaryBlue,
                   ),
               ],
             ),

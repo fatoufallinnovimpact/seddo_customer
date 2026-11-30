@@ -288,7 +288,7 @@ class _DriverChatPageState extends State<DriverChatPage> {
             ),
             child: IconButton(
               icon: SvgPicture.asset(
-                'assets/icons/call-svgrepo-com.svg',
+                AppConstants.assetCallIcon,
                 width: 18,
                 height: 18,
                 colorFilter: const ColorFilter.mode(

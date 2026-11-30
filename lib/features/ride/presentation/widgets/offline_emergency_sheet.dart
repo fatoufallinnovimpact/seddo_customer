@@ -244,7 +244,7 @@ class _OfflineEmergencySheetState extends State<OfflineEmergencySheet> {
                   ),
                   alignment: Alignment.center,
                   child: SvgPicture.asset(
-                    'assets/icons/caution-mark-8-svgrepo-com.svg',
+                    AppConstants.assetCautionIcon,
                     width: AppConstants.spacingLg,
                     height: AppConstants.spacingLg,
                     colorFilter: const ColorFilter.mode(
@@ -319,7 +319,7 @@ class _OfflineEmergencySheetState extends State<OfflineEmergencySheet> {
             Row(
               children: [
                 SvgPicture.asset(
-                  'assets/icons/chat-round-svgrepo-com.svg',
+                  AppConstants.assetChatIcon,
                   width: 16,
                   height: 16,
                   colorFilter: const ColorFilter.mode(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Carte animée et interactive « Où allons-nous ? »
 /// avec petite voiture carr.png, oscillation douce et accélération au toucher.
@@ -145,7 +146,7 @@ class _OuAllonsNousCardState extends State<OuAllonsNousCard>
                   );
                 },
                 child: Image.asset(
-                  'assets/images/carr.png',
+                  AppConstants.assetCarSmall,
                   fit: BoxFit.contain,
                   alignment: Alignment.bottomLeft,
                   errorBuilder: (context, error, stackTrace) => const Icon(

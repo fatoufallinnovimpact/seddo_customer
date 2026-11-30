@@ -176,167 +176,135 @@ class SafetyModalWidget extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Stack with Orange Header and Overlapping Emergency Cards
+            // Stack with White Header and Overlapping Emergency Cards
             Stack(
               clipBehavior: Clip.none,
               children: [
-                // 1. Vivid Orange Header with concentric waves
+                // 1. Clean White Header
                 Container(
                   height: 175,
                   width: double.infinity,
                   decoration: const BoxDecoration(
-                    color: AppColors.primary,
+                    color: AppColors.white,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: AppColors.divider,
+                        width: 1,
+                      ),
+                    ),
                   ),
-                  child: Stack(
-                    children: [
-                      // Decorative ring 1
-                      Positioned(
-                        top: -50,
-                        right: 30,
-                        child: Container(
-                          width: 190,
-                          height: 190,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.white.withValues(alpha: 0.08),
-                              width: 32,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppConstants.spacingMd,
+                      AppConstants.spacingUnit,
+                      AppConstants.spacingMd,
+                      0,
+                    ),
+                    child: Column(
+                      children: [
+                        // Subtle grey drag handle
+                        Center(
+                          child: Container(
+                            width: AppConstants.circularIconContainerSize,
+                            height: AppConstants.handleHeight,
+                            decoration: BoxDecoration(
+                              color: AppColors.dragHandle,
+                              borderRadius: BorderRadius.circular(AppConstants.spacingHalf),
                             ),
                           ),
                         ),
-                      ),
-                      // Decorative ring 2
-                      Positioned(
-                        top: 10,
-                        left: -30,
-                        child: Container(
-                          width: 150,
-                          height: 150,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.white.withValues(alpha: 0.08),
-                              width: 24,
-                            ),
-                          ),
-                        ),
-                      ),
+                        const SizedBox(height: AppConstants.spacingUnitXl),
 
-                      // Header Content
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppConstants.spacingMd,
-                          AppConstants.spacingUnit,
-                          AppConstants.spacingMd,
-                          0,
-                        ),
-                        child: Column(
+                        // Badge + Title + Close Button
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // White translucent drag handle
-                            Center(
+                            // Concentric Shield Badge
+                            Container(
+                              width: 66,
+                              height: 66,
+                              decoration: const BoxDecoration(
+                                color: AppColors.slateLightBg,
+                                shape: BoxShape.circle,
+                              ),
+                              padding: const EdgeInsets.all(4.5),
                               child: Container(
-                                width: AppConstants.circularIconContainerSize,
-                                height: AppConstants.handleHeight,
-                                decoration: BoxDecoration(
-                                  color: AppColors.white.withValues(alpha: 0.6),
-                                  borderRadius: BorderRadius.circular(AppConstants.spacingHalf),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.grayBorderDivider,
+                                  shape: BoxShape.circle,
+                                ),
+                                padding: const EdgeInsets.all(4.5),
+                                child: Container(
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: SvgPicture.asset(
+                                    AppConstants.assetSecurityIcon,
+                                    width: 26,
+                                    height: 26,
+                                    colorFilter: const ColorFilter.mode(
+                                      AppColors.textPrimary,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: AppConstants.spacingUnitXl),
+                            const SizedBox(width: AppConstants.spacingUnitXl),
 
-                            // Badge + Title + Close Button
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                // Concentric Shield Badge
-                                Container(
-                                  width: 66,
-                                  height: 66,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.white.withValues(alpha: 0.18),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  padding: const EdgeInsets.all(4.5),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: AppColors.white.withValues(alpha: 0.32),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    padding: const EdgeInsets.all(4.5),
-                                    child: Container(
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.white,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: SvgPicture.asset(
-                                        'assets/icons/security-svgrepo-com.svg',
-                                        width: 26,
-                                        height: 26,
-                                        colorFilter: const ColorFilter.mode(
-                                          AppColors.primary,
-                                          BlendMode.srcIn,
-                                        ),
-                                      ),
+                            // Headline & Subtitle
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _safeTr('safety.title', 'SÉCURITÉ DU\nTRAJET'),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.textPrimary,
+                                      height: 1.05,
+                                      letterSpacing: 0.4,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: AppConstants.spacingUnitXl),
-
-                                // Headline & Subtitle
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        _safeTr('safety.title', 'SÉCURITÉ DU\nTRAJET'),
-                                        style: GoogleFonts.inter(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w900,
-                                          color: AppColors.white,
-                                          height: 1.05,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppConstants.spacingXs),
-                                      Text(
-                                        _safeTr('safety.subtitle', 'On est là, 24h/24 et 7j/7'),
-                                        style: GoogleFonts.inter(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.white.withValues(alpha: 0.95),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                // Circular Close Button '✕'
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.white.withValues(alpha: 0.3),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      color: AppColors.white,
-                                      size: AppConstants.iconSizeMd,
+                                  const SizedBox(height: AppConstants.spacingXs),
+                                  Text(
+                                    _safeTr('safety.subtitle', 'On est là, 24h/24 et 7j/7'),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
                                     ),
-                                    onPressed: () => Navigator.of(context).pop(),
                                   ),
+                                ],
+                              ),
+                            ),
+
+                            // Circular Close Button '✕'
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: const BoxDecoration(
+                                color: AppColors.surfaceGrey,
+                                shape: BoxShape.circle,
+                              ),
+                              child: IconButton(
+                                padding: EdgeInsets.zero,
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: AppColors.textPrimary,
+                                  size: AppConstants.iconSizeMd,
                                 ),
-                              ],
+                                onPressed: () => Navigator.of(context).pop(),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -428,7 +396,7 @@ class SafetyModalWidget extends StatelessWidget {
                   // Action 1: Partager ma position d'urgence
                   _buildModernActionTile(
                     iconWidget: SvgPicture.asset(
-                      'assets/icons/location.svg',
+                      AppConstants.assetLocationIcon,
                       width: AppConstants.iconSizeLg,
                       height: AppConstants.iconSizeLg,
                       colorFilter: const ColorFilter.mode(
@@ -555,7 +523,7 @@ class SafetyModalWidget extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     child: SvgPicture.asset(
-                      'assets/icons/call-svgrepo-com.svg',
+                      AppConstants.assetCallIcon,
                       width: AppConstants.iconSizeSm,
                       height: AppConstants.iconSizeSm,
                       colorFilter: const ColorFilter.mode(

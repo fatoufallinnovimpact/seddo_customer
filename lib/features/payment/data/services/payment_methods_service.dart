@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:seddo/core/network/api_client.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Centralized service to manage payment methods:
 /// - Persists selected method locally (default: 'CASH')
@@ -68,12 +69,12 @@ class PaymentMethodsService {
   static String getAssetForCode(String code) {
     switch (normalizeCode(code)) {
       case 'WAVE':
-        return 'assets/images/images.png';
+        return AppConstants.assetWaveBrandLogo;
       case 'ORANGE_MONEY':
-        return 'assets/images/unnamed.png';
+        return AppConstants.assetOrangeBrandLogo;
       case 'CASH':
       default:
-        return 'assets/images/cash_banknotes.png';
+        return AppConstants.assetCashLogo;
     }
   }
 

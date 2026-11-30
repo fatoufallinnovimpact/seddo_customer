@@ -225,7 +225,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                     width: 38,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
+                      color: AppColors.grayBorderDivider,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -237,7 +237,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3F4F6),
+                        color: AppColors.grayBgLight,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
@@ -275,14 +275,14 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const Divider(color: Color(0xFFF1F3F5), height: 1),
+                const Divider(color: AppColors.pickupSuggestionBorder, height: 1),
                 const SizedBox(height: 12),
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  tileColor: const Color(0xFFF8F9FA),
+                  tileColor: AppColors.pickupSuggestionBg,
                   leading: const Icon(
                     Icons.edit_outlined,
                     color: AppColors.textPrimary,
@@ -298,7 +298,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                   ),
                   trailing: const Icon(
                     Icons.chevron_right_rounded,
-                    color: Color(0xFF9CA3AF),
+                    color: AppColors.textMutedGrey,
                     size: 20,
                   ),
                   onTap: () {
@@ -312,7 +312,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  tileColor: const Color(0xFFFEF2F2),
+                  tileColor: AppColors.sirenLightBg,
                   leading: const Icon(
                     Icons.delete_outline_rounded,
                     color: AppColors.deleteRed,
@@ -328,7 +328,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                   ),
                   trailing: const Icon(
                     Icons.chevron_right_rounded,
-                    color: Color(0xFFF87171),
+                    color: AppColors.redSoftAccent,
                     size: 20,
                   ),
                   onTap: () {
@@ -346,7 +346,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
   }
 
   Color _getIconBackgroundColor(String iconType) {
-    return const Color(0xFFF3F4F6);
+    return AppColors.grayBgLight;
   }
 
   Widget _buildIcon(String iconType) {
@@ -383,7 +383,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
   Widget build(BuildContext context) {
     final _ = context.locale;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.pickupSuggestionBg,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => FocusScope.of(context).unfocus(),
@@ -404,12 +404,12 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.white,
                         shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+                        border: Border.all(color: AppColors.grayBorderDivider, width: 1),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x06000000),
+                            color: AppColors.shadowFaintBlack,
                             blurRadius: 8,
                             offset: Offset(0, 2),
                           ),
@@ -518,15 +518,15 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: const Color(0xFFE5E7EB),
+                      color: AppColors.grayBorderDivider,
                       width: 1.0,
                     ),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x04000000),
+                        color: AppColors.shadowUltraFaint,
                         blurRadius: 8,
                         offset: Offset(0, 2),
                       ),
@@ -592,10 +592,10 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                                         width: 80,
                                         height: 80,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFF3F4F6),
+                                          color: AppColors.grayBgLight,
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: const Color(0xFFE5E7EB),
+                                            color: AppColors.grayBorderDivider,
                                             width: 1,
                                           ),
                                         ),
@@ -668,22 +668,22 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                                   return Container(
                                     margin: const EdgeInsets.only(bottom: 12),
                                     decoration: BoxDecoration(
-                                      color: Colors.white,
+                                      color: AppColors.white,
                                       borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
-                                        color: const Color(0xFFEAEBED),
+                                        color: AppColors.borderLightCool,
                                         width: 1.0,
                                       ),
                                       boxShadow: const [
                                         BoxShadow(
-                                          color: Color(0x05000000),
+                                          color: AppColors.shadowMicroBlack,
                                           blurRadius: 10,
                                           offset: Offset(0, 2),
                                         ),
                                       ],
                                     ),
                                     child: Material(
-                                      color: Colors.transparent,
+                                      color: AppColors.transparent,
                                       child: InkWell(
                                         onTap: () => _selectPlace(place),
                                         borderRadius: BorderRadius.circular(18),
@@ -755,10 +755,10 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                                                 width: 36,
                                                 height: 36,
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFFF9FAFB),
+                                                  color: AppColors.grayBgSubtle,
                                                   shape: BoxShape.circle,
                                                   border: Border.all(
-                                                    color: const Color(0xFFF1F3F5),
+                                                    color: AppColors.pickupSuggestionBorder,
                                                     width: 1,
                                                   ),
                                                 ),
@@ -767,7 +767,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                                                   icon: const Icon(
                                                     Icons.more_vert_rounded,
                                                     size: 19,
-                                                    color: Color(0xFF6B7280),
+                                                    color: AppColors.slateMuted,
                                                   ),
                                                   tooltip: 'saved_places.more_options'
                                                       .tr(),

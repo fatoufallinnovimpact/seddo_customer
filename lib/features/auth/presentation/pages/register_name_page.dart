@@ -170,7 +170,7 @@ class _RegisterNamePageState extends State<RegisterNamePage> {
                   children: [
                     const CircularBackButton(),
                     SvgPicture.asset(
-                      'assets/icons/seddo_logo_orange.svg',
+                      AppConstants.assetSeddoLogoOrange,
                       height: 28,
                       fit: BoxFit.contain,
                     ),
@@ -373,7 +373,7 @@ class _RegisterNamePageState extends State<RegisterNamePage> {
                   ]
                 : [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
+                      color: AppColors.pureBlack.withValues(alpha: 0.02),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),

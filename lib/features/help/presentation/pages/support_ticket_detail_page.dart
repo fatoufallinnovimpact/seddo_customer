@@ -198,7 +198,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           boxShadow: [
             BoxShadow(
-              color: Color(0x33000000),
+              color: AppColors.shadowHeavy,
               blurRadius: 20,
               offset: Offset(0, -4),
             ),
@@ -226,7 +226,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
         height: 4,
         margin: const EdgeInsets.only(top: 10, bottom: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFCBD5E1),
+          color: AppColors.slateBorderLight,
           borderRadius: BorderRadius.circular(10),
         ),
       ),
@@ -246,7 +246,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: AppColors.slateLightBg,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: AppColors.grayBorderDivider,
@@ -267,10 +267,10 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: AppColors.slateLightBg,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 width: 1,
               ),
             ),
@@ -290,10 +290,10 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF7ED),
+                color: AppColors.orangeLightBg,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: const Color(0xFFFFEDD5),
+                  color: AppColors.peachMedium,
                   width: 1,
                 ),
               ),
@@ -320,7 +320,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
               width: 32,
               height: 32,
               decoration: const BoxDecoration(
-                color: Color(0xFFF1F5F9),
+                color: AppColors.slateLightBg,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -413,7 +413,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                         shape: BoxShape.circle,
                         color: (isInProgress || isResolved)
                             ? AppColors.primary
-                            : const Color(0xFF94A3B8),
+                            : AppColors.neutralPlaceholder,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -425,7 +425,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                           fontWeight: FontWeight.w800,
                           color: (isInProgress || isResolved)
                               ? AppColors.primary
-                              : const Color(0xFF94A3B8),
+                              : AppColors.neutralPlaceholder,
                           letterSpacing: 0.2,
                         ),
                         maxLines: 1,
@@ -445,7 +445,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                   fontWeight: FontWeight.w800,
                   color: isResolved
                       ? AppColors.greenSuccess
-                      : const Color(0xFF94A3B8),
+                      : AppColors.neutralPlaceholder,
                   letterSpacing: 0.2,
                 ),
               ),
@@ -463,7 +463,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                     height: 3.5,
                     width: totalWidth,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
+                      color: AppColors.slateBorder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -498,10 +498,10 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.neutralInputBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFE2E8F0),
+          color: AppColors.slateBorder,
           width: 1,
         ),
       ),
@@ -511,7 +511,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: AppColors.slateLightBg,
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
@@ -611,7 +611,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x1A000000),
+                  color: AppColors.shadowBlack10,
                   blurRadius: 4,
                   offset: Offset(0, 2),
                 ),
@@ -677,7 +677,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                   constraints: const BoxConstraints(maxWidth: 320),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(4),
                       topRight: Radius.circular(16),
@@ -685,7 +685,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                       bottomRight: Radius.circular(16),
                     ),
                     border: Border.all(
-                      color: const Color(0xFFE2E8F0),
+                      color: AppColors.slateBorder,
                       width: 1,
                     ),
                   ),
@@ -714,7 +714,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD1FAE5),
+                              color: AppColors.nearbyCarAvailableBadgeBg,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -722,7 +722,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
                               style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF047857),
+                                color: AppColors.nearbyCarAvailableIcon,
                               ),
                             ),
                           ),
@@ -773,7 +773,7 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
         color: AppColors.white,
         border: Border(
           top: BorderSide(
-            color: Color(0xFFE2E8F0),
+            color: AppColors.slateBorder,
             width: 1,
           ),
         ),
@@ -784,10 +784,10 @@ class _SupportTicketDetailPageState extends State<SupportTicketDetailPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: AppColors.slateLightBg,
                 borderRadius: BorderRadius.circular(AppConstants.radiusFull),
                 border: Border.all(
-                  color: const Color(0xFFE2E8F0),
+                  color: AppColors.slateBorder,
                   width: AppConstants.strokeWidthBorder,
                 ),
               ),

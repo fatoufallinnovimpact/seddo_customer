@@ -164,7 +164,7 @@ class _InAppCallPageState extends State<InAppCallPage>
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF14171A),
+      backgroundColor: AppColors.callDarkBg,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -175,9 +175,9 @@ class _InAppCallPageState extends State<InAppCallPage>
                 center: Alignment(0, -0.2),
                 radius: 1.2,
                 colors: [
-                  Color(0xFF2A2018), // subtle brand orange glow
-                  Color(0xFF14171A),
-                  Color(0xFF0D0F12),
+                  AppColors.callDarkWarmGlow, // subtle brand orange glow
+                  AppColors.callDarkBg,
+                  AppColors.callDarkBottom,
                 ],
               ),
             ),
@@ -205,7 +205,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                                 IconButton(
                                   icon: const Icon(
                                     Icons.keyboard_arrow_down_rounded,
-                                    color: Colors.white70,
+                                    color: AppColors.white70,
                                     size: 30,
                                   ),
                                   tooltip: 'Réduire l\'appel',
@@ -214,10 +214,10 @@ class _InAppCallPageState extends State<InAppCallPage>
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.08),
+                                    color: AppColors.white.withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(AppConstants.radiusFull),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.12),
+                                      color: AppColors.white.withValues(alpha: 0.12),
                                     ),
                                   ),
                                   child: Row(
@@ -237,7 +237,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                                         style: GoogleFonts.inter(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
-                                          color: Colors.white.withValues(alpha: 0.85),
+                                          color: AppColors.white.withValues(alpha: 0.85),
                                         ),
                                       ),
                                     ],
@@ -315,8 +315,8 @@ class _InAppCallPageState extends State<InAppCallPage>
                                     rideId: widget.rideId,
                                     name: widget.driver.name,
                                     size: 110,
-                                    backgroundColor: const Color(0xFF2C2F33),
-                                    initialsColor: Colors.white,
+                                    backgroundColor: AppColors.callControlDarkBg,
+                                    initialsColor: AppColors.white,
                                     border: Border.all(
                                       color: AppColors.primary,
                                       width: 2.5,
@@ -343,7 +343,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                             style: GoogleFonts.inter(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: AppColors.white,
                               letterSpacing: -0.3,
                             ),
                           ),
@@ -359,27 +359,27 @@ class _InAppCallPageState extends State<InAppCallPage>
                                 style: GoogleFonts.inter(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w500,
-                                  color: Colors.white.withValues(alpha: 0.65),
+                                  color: AppColors.white.withValues(alpha: 0.65),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.1),
+                                  color: AppColors.white.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(AppConstants.radiusFull),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.star_rounded, color: Colors.amber, size: 13),
+                                    const Icon(Icons.star_rounded, color: AppColors.materialAmber, size: 13),
                                     const SizedBox(width: 3),
                                     Text(
                                       widget.driver.rating.toStringAsFixed(1),
                                       style: GoogleFonts.inter(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        color: Colors.white,
+                                        color: AppColors.white,
                                       ),
                                     ),
                                   ],
@@ -418,7 +418,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                                   icon: _isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
                                   label: _isMuted ? 'Muet activé' : 'Micro',
                                   isActive: _isMuted,
-                                  activeColor: Colors.redAccent,
+                                  activeColor: AppColors.materialRedAccent,
                                   onTap: _toggleMute,
                                 ),
 
@@ -454,11 +454,11 @@ class _InAppCallPageState extends State<InAppCallPage>
                               width: 68,
                               height: 68,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE53935),
+                                color: AppColors.errorRed,
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFFE53935).withValues(alpha: 0.45),
+                                    color: AppColors.errorRed.withValues(alpha: 0.45),
                                     blurRadius: 18,
                                     spreadRadius: 2,
                                   ),
@@ -466,7 +466,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                               ),
                               child: const Icon(
                                 Icons.call_end_rounded,
-                                color: Colors.white,
+                                color: AppColors.white,
                                 size: 34,
                               ),
                             ),
@@ -477,9 +477,9 @@ class _InAppCallPageState extends State<InAppCallPage>
                           // Fallback GSM Call Option
                           TextButton.icon(
                             onPressed: _fallbackToGsmCall,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.phone_outlined,
-                              color: Colors.white54,
+                              color: AppColors.white.withValues(alpha: 0.54),
                               size: 15,
                             ),
                             label: Text(
@@ -487,7 +487,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
-                                color: Colors.white54,
+                                color: AppColors.white.withValues(alpha: 0.54),
                               ),
                             ),
                           ),
@@ -517,7 +517,7 @@ class _InAppCallPageState extends State<InAppCallPage>
               height: 13,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+                valueColor: AlwaysStoppedAnimation<Color>(AppColors.white70),
               ),
             ),
             const SizedBox(width: 8),
@@ -526,7 +526,7 @@ class _InAppCallPageState extends State<InAppCallPage>
               style: GoogleFonts.inter(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w500,
-                color: Colors.white70,
+                color: AppColors.white70,
               ),
             ),
           ],
@@ -544,7 +544,7 @@ class _InAppCallPageState extends State<InAppCallPage>
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: AppColors.white.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(AppConstants.radiusFull),
           ),
           child: Row(
@@ -564,7 +564,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                 style: GoogleFonts.inter(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppColors.white,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -577,7 +577,7 @@ class _InAppCallPageState extends State<InAppCallPage>
           style: GoogleFonts.inter(
             fontSize: 15.5,
             fontWeight: FontWeight.w600,
-            color: Colors.redAccent,
+            color: AppColors.materialRedAccent,
           ),
         );
     }
@@ -600,7 +600,7 @@ class _InAppCallPageState extends State<InAppCallPage>
               height: height,
               decoration: BoxDecoration(
                 color: _isMuted
-                    ? Colors.white24
+                    ? AppColors.white24
                     : AppColors.primary.withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(2),
               ),
@@ -620,8 +620,8 @@ class _InAppCallPageState extends State<InAppCallPage>
   }) {
     final bgColor = isActive
         ? (activeColor ?? AppColors.primary)
-        : Colors.white.withValues(alpha: 0.12);
-    final iconColor = isActive ? Colors.white : Colors.white.withValues(alpha: 0.9);
+        : AppColors.white.withValues(alpha: 0.12);
+    final iconColor = isActive ? AppColors.white : AppColors.white.withValues(alpha: 0.9);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -635,7 +635,7 @@ class _InAppCallPageState extends State<InAppCallPage>
               color: bgColor,
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.15),
+                color: AppColors.white.withValues(alpha: 0.15),
                 width: 1,
               ),
             ),
@@ -652,7 +652,7 @@ class _InAppCallPageState extends State<InAppCallPage>
           style: GoogleFonts.inter(
             fontSize: 11.5,
             fontWeight: FontWeight.w500,
-            color: Colors.white70,
+            color: AppColors.white70,
           ),
         ),
       ],
@@ -662,7 +662,7 @@ class _InAppCallPageState extends State<InAppCallPage>
   void _showKeypadModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E2124),
+      backgroundColor: AppColors.callCardDarkBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -676,7 +676,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: AppColors.white24,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -686,7 +686,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppColors.white,
                 ),
               ),
               const SizedBox(height: 16),
@@ -703,7 +703,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                             width: 60,
                             height: 60,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.08),
+                              color: AppColors.white.withValues(alpha: 0.08),
                               shape: BoxShape.circle,
                             ),
                             child: Center(
@@ -712,7 +712,7 @@ class _InAppCallPageState extends State<InAppCallPage>
                                 style: GoogleFonts.inter(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                                  color: AppColors.white,
                                 ),
                               ),
                             ),

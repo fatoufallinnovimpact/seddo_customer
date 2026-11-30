@@ -37,7 +37,7 @@ class SafetyHeroBanner extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                     width: 32,
                   ),
                 ),
@@ -79,7 +79,7 @@ class SafetyHeroBanner extends StatelessWidget {
                     width: AppConstants.heroIconContainerSize,
                     height: AppConstants.heroIconContainerSize,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(

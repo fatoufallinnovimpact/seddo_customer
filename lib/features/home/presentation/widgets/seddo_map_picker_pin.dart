@@ -136,11 +136,11 @@ class _SeddoMapPickerPinState extends State<SeddoMapPickerPin>
                   width: 16,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: shadowOpacity),
+                    color: AppColors.pureBlack.withValues(alpha: shadowOpacity),
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: shadowOpacity * 0.7),
+                        color: AppColors.pureBlack.withValues(alpha: shadowOpacity * 0.7),
                         blurRadius: 4,
                         spreadRadius: 1,
                       ),

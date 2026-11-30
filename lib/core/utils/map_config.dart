@@ -2,17 +2,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Configuration constants for Google Maps & Places API.
+/// Toutes les clés API Maps (Android, iOS, Web) sont chargées dynamiquement
+/// depuis l'endpoint GET /v1/app/params (via AppParamsService / MapServiceManager).
 abstract class MapConfig {
-  static const String defaultAndroidKey =
-      'AIzaSyDS18vmy1SR3ghE66qKaM1_aa6eFZQ3DmQ';
-  static const String defaultIosKey =
-      'AIzaSyAy0NF-94Jy_2pDVX8_X5vtvs3_RPH40wk';
-  static const String defaultWebKey =
-      'AIzaSyBAkYh81k0fW558_N3tb7K_ig2t7Jf7Wi0';
+  static String _googleMapsApiKeyAndroid = '';
+  static String _googleMapsApiKeyIos = '';
+  static String _googleMapsApiKeyWeb = '';
+  static bool _hasRemoteKeys = false;
+  static int _keysVersion = 0;
 
-  static String _googleMapsApiKeyAndroid = defaultAndroidKey;
-  static String _googleMapsApiKeyIos = defaultIosKey;
-  static String _googleMapsApiKeyWeb = defaultWebKey;
+  /// Bundle Identifier iOS natif (aligné sur PRODUCT_BUNDLE_IDENTIFIER dans Xcode)
+  static const String iosBundleId = 'com.seddo.customer';
+
+  /// Indique si les clés ont déjà été synchronisées depuis GET /v1/app/params
+  static bool get hasRemoteKeys => _hasRemoteKeys;
+
+  /// Incrémenté à chaque mise à jour dynamique des clés depuis le backend
+  static int get keysVersion => _keysVersion;
 
   /// Android Maps Platform API Key
   static String get googleMapsApiKeyAndroid => _googleMapsApiKeyAndroid;
@@ -30,32 +36,65 @@ abstract class MapConfig {
   /// Default search radius around Dakar in meters (35 km)
   static const int dakarSearchRadiusMeters = 35000;
 
-  /// Active API key for Places & Geocoding HTTP requests from Dart.
-  /// On iOS returns the iOS key, on Android returns the Android key, on Web returns the Web key.
+  /// Active API key for Places, Geocoding & Routes HTTP REST requests from Dart.
+  /// On mobile (both Android and iOS), HTTP REST calls to Google Maps web services
+  /// require an API key without iOS bundle restriction. The iOS-restricted key is used
+  /// exclusively in native AppDelegate.swift for GMSServices SDK rendering (otherwise
+  /// Google rejects Dart REST calls with API_KEY_IOS_APP_BLOCKED).
   static String get apiKey {
     if (kIsWeb) return _googleMapsApiKeyWeb;
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return _googleMapsApiKeyIos;
+    if (_googleMapsApiKeyAndroid.isNotEmpty) return _googleMapsApiKeyAndroid;
+    if (_googleMapsApiKeyWeb.isNotEmpty) return _googleMapsApiKeyWeb;
+    return _googleMapsApiKeyIos;
+  }
+
+  /// Liste ordonnée des clés candidates pour les appels REST Google (Places / Geocoding).
+  static List<String> get restApiKeyCandidates {
+    final candidates = <String>[];
+    void addUnique(String key) {
+      final trimmed = key.trim();
+      if (trimmed.isNotEmpty && !candidates.contains(trimmed)) {
+        candidates.add(trimmed);
+      }
     }
-    return _googleMapsApiKeyAndroid;
+
+    if (kIsWeb) {
+      addUnique(_googleMapsApiKeyWeb);
+      addUnique(_googleMapsApiKeyAndroid);
+      addUnique(_googleMapsApiKeyIos);
+    } else {
+      addUnique(_googleMapsApiKeyAndroid);
+      addUnique(_googleMapsApiKeyWeb);
+      addUnique(_googleMapsApiKeyIos);
+    }
+    return candidates;
   }
 
   /// Updates map keys dynamically from backend params
   static void updateKeys({String? android, String? ios, String? web}) {
-    if (android != null && android.isNotEmpty) {
-      _googleMapsApiKeyAndroid = android;
+    bool updated = false;
+    if (android != null && android.trim().isNotEmpty) {
+      _googleMapsApiKeyAndroid = android.trim();
+      updated = true;
     }
-    if (ios != null && ios.isNotEmpty) {
-      _googleMapsApiKeyIos = ios;
+    if (ios != null && ios.trim().isNotEmpty) {
+      _googleMapsApiKeyIos = ios.trim();
+      updated = true;
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
         try {
           const MethodChannel('sn.innov.seddo/maps_config')
-              .invokeMethod('setMapsApiKey', {'apiKey': ios});
+              .invokeMethod('setMapsApiKey', {'apiKey': _googleMapsApiKeyIos})
+              .catchError((_) {});
         } catch (_) {}
       }
     }
-    if (web != null && web.isNotEmpty) {
-      _googleMapsApiKeyWeb = web;
+    if (web != null && web.trim().isNotEmpty) {
+      _googleMapsApiKeyWeb = web.trim();
+      updated = true;
+    }
+    if (updated) {
+      _hasRemoteKeys = true;
+      _keysVersion++;
     }
   }
 }

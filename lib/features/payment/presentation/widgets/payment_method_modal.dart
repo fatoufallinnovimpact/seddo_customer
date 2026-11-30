@@ -143,29 +143,29 @@ class _PaymentMethodModalState extends State<PaymentMethodModal> {
             code: 'ORANGE_MONEY',
             title: 'Orange Money',
             subtitle: 'Paiement par numéro de téléphone ou code QR',
-            imagePath: 'assets/images/unnamed.png',
+            imagePath: AppConstants.assetOrangeBrandLogo,
             fit: BoxFit.cover,
           ),
 
-          const Divider(height: 24, thickness: 1, color: Color(0xFFF1F5F9)),
+          const Divider(height: 24, thickness: 1, color: AppColors.slateLightBg),
 
           // 2. Option Wave (même icône que lors des courses)
           _buildPaymentRow(
             code: 'WAVE',
             title: 'Wave',
             subtitle: 'Paiement par numéro de téléphone ou code QR',
-            imagePath: 'assets/images/images.png',
+            imagePath: AppConstants.assetWaveBrandLogo,
             fit: BoxFit.cover,
           ),
 
-          const Divider(height: 24, thickness: 1, color: Color(0xFFF1F5F9)),
+          const Divider(height: 24, thickness: 1, color: AppColors.slateLightBg),
 
           // 3. Option Espèces (billets de banque verts)
           _buildPaymentRow(
             code: 'CASH',
             title: 'Espèces',
             subtitle: 'Paiement en liquide à la fin de la course',
-            imagePath: 'assets/images/cash_banknotes.png',
+            imagePath: AppConstants.assetCashLogo,
             fit: BoxFit.contain,
           ),
 
@@ -303,7 +303,7 @@ class _PaymentMethodModalState extends State<PaymentMethodModal> {
                 shape: BoxShape.circle,
                 color: isSelected
                     ? AppColors.primary
-                    : const Color(0xFFE2E8F0),
+                    : AppColors.slateBorder,
               ),
               alignment: Alignment.center,
               child: isSelected

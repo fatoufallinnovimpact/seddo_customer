@@ -5,6 +5,7 @@ import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_info_modal.dart';
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Panneau de détails du véhicule de livraison (Express Moto ou Express Cargo)
 /// Conforme aux maquettes et demandes :
@@ -40,7 +41,7 @@ class DeliveryVehicleDetailsSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: false,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => DeliveryVehicleDetailsSheet(
         pickupAddress: pickupAddress,
         initialDeliveryType: initialDeliveryType,
@@ -161,7 +162,7 @@ class _DeliveryVehicleDetailsSheetState
           child: Container(
             height: mediaQuery.size.height,
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: Column(
@@ -174,7 +175,7 @@ class _DeliveryVehicleDetailsSheetState
                     children: [
                       // Flèche retour circulaire
                       Material(
-                        color: const Color(0xFFF1F5F9),
+                        color: AppColors.slateLightBg,
                         shape: const CircleBorder(),
                         child: InkWell(
                           onTap: _closeSheet,
@@ -184,7 +185,7 @@ class _DeliveryVehicleDetailsSheetState
                             height: 42,
                             child: Icon(
                               Icons.arrow_back,
-                              color: Color(0xFF1E293B),
+                              color: AppColors.licensePlateBg,
                               size: 20,
                             ),
                           ),
@@ -201,7 +202,7 @@ class _DeliveryVehicleDetailsSheetState
                             style: GoogleFonts.inter(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                               letterSpacing: -0.2,
                             ),
                             maxLines: 1,
@@ -212,12 +213,12 @@ class _DeliveryVehicleDetailsSheetState
 
                       // Bouton Info
                       Material(
-                        color: Colors.transparent,
+                        color: AppColors.transparent,
                         shape: const CircleBorder(),
                         child: IconButton(
                           icon: const Icon(
                             Icons.info_outline_rounded,
-                            color: Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                             size: 22,
                           ),
                           onPressed: () {
@@ -287,7 +288,7 @@ class _DeliveryVehicleDetailsSheetState
                               child: Image.asset(
                                 isMoto
                                     ? 'assets/images/express.png'
-                                    : 'assets/images/livcarnodimensions.png',
+                                    : AppConstants.assetDeliveryCar,
                                 fit: BoxFit.contain,
                               ),
                             ),
@@ -301,7 +302,7 @@ class _DeliveryVehicleDetailsSheetState
                             style: GoogleFonts.inter(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                               letterSpacing: -0.5,
                             ),
                           ),
@@ -316,7 +317,7 @@ class _DeliveryVehicleDetailsSheetState
                             style: GoogleFonts.inter(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF64748B),
+                              color: AppColors.neutralIconGrey,
                             ),
                           ),
 
@@ -334,7 +335,7 @@ class _DeliveryVehicleDetailsSheetState
                                     overflow: TextOverflow.ellipsis,
                                     text: TextSpan(
                                       style: GoogleFonts.inter(
-                                        color: const Color(0xFF0F172A),
+                                        color: AppColors.slateDark,
                                         letterSpacing: -0.2,
                                       ),
                                       children: [
@@ -343,7 +344,7 @@ class _DeliveryVehicleDetailsSheetState
                                           style: GoogleFonts.inter(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w500,
-                                            color: const Color(0xFF0F172A),
+                                            color: AppColors.slateDark,
                                           ),
                                         ),
                                         TextSpan(
@@ -352,7 +353,7 @@ class _DeliveryVehicleDetailsSheetState
                                           style: GoogleFonts.inter(
                                             fontSize: 17,
                                             fontWeight: FontWeight.w800,
-                                            color: const Color(0xFF0F172A),
+                                            color: AppColors.slateDark,
                                           ),
                                         ),
                                         TextSpan(
@@ -361,7 +362,7 @@ class _DeliveryVehicleDetailsSheetState
                                           style: GoogleFonts.inter(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF0F172A),
+                                            color: AppColors.slateDark,
                                           ),
                                         ),
                                       ],
@@ -371,7 +372,7 @@ class _DeliveryVehicleDetailsSheetState
                                 const Icon(
                                   Icons.chevron_right_rounded,
                                   size: 20,
-                                  color: Color(0xFF0F172A),
+                                  color: AppColors.slateDark,
                                 ),
                               ],
                             ),
@@ -388,7 +389,7 @@ class _DeliveryVehicleDetailsSheetState
                                   title: 'Express Moto',
                                   timeBadge: '13 min.',
                                   price: 'à partir de ${widget.motoPrice} F',
-                                  imagePath: 'assets/images/livraison.png',
+                                  imagePath: AppConstants.assetDeliveryBike,
                                   isSelected: isMoto,
                                   onTap: () => _selectVehicle('moto'),
                                 ),
@@ -400,7 +401,7 @@ class _DeliveryVehicleDetailsSheetState
                                   title: 'Express Voiture',
                                   timeBadge: '5 min.',
                                   price: 'à partir de ${widget.cargoPrice} F',
-                                  imagePath: 'assets/images/expresscar.png',
+                                  imagePath: AppConstants.assetDeliveryExpressCar,
                                   isSelected: !isMoto,
                                   onTap: () => _selectVehicle('cargo'),
                                 ),
@@ -416,7 +417,7 @@ class _DeliveryVehicleDetailsSheetState
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFF64748B),
+                              color: AppColors.neutralIconGrey,
                             ),
                           ),
 
@@ -429,7 +430,7 @@ class _DeliveryVehicleDetailsSheetState
                               vertical: 14,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
+                              color: AppColors.neutralInputBg,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Column(
@@ -449,7 +450,7 @@ class _DeliveryVehicleDetailsSheetState
                                   child: Divider(
                                     height: 1,
                                     thickness: 0.8,
-                                    color: Color(0xFFE2E8F0),
+                                    color: AppColors.slateBorder,
                                   ),
                                 ),
 
@@ -468,7 +469,7 @@ class _DeliveryVehicleDetailsSheetState
                                   child: Divider(
                                     height: 1,
                                     thickness: 0.8,
-                                    color: Color(0xFFE2E8F0),
+                                    color: AppColors.slateBorder,
                                   ),
                                 ),
 
@@ -507,7 +508,7 @@ class _DeliveryVehicleDetailsSheetState
                               code.toUpperCase().trim() == 'CASH';
 
                           return Material(
-                            color: Colors.transparent,
+                            color: AppColors.transparent,
                             borderRadius: BorderRadius.circular(14),
                             child: InkWell(
                               onTap: () =>
@@ -554,7 +555,7 @@ class _DeliveryVehicleDetailsSheetState
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: AppColors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -566,7 +567,7 @@ class _DeliveryVehicleDetailsSheetState
                               style: GoogleFonts.inter(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: AppColors.white,
                                 height: 1.15,
                               ),
                             ),
@@ -578,7 +579,7 @@ class _DeliveryVehicleDetailsSheetState
 
                       // Flèche vers le bas à droite (ferme et descend le modal) - SANS card
                       Material(
-                        color: Colors.transparent,
+                        color: AppColors.transparent,
                         borderRadius: BorderRadius.circular(14),
                         child: InkWell(
                           onTap: _closeSheet,
@@ -589,7 +590,7 @@ class _DeliveryVehicleDetailsSheetState
                             child: Center(
                               child: Icon(
                                 Icons.keyboard_arrow_down_rounded,
-                                color: Color(0xFF1E293B),
+                                color: AppColors.licensePlateBg,
                                 size: 28,
                               ),
                             ),
@@ -619,7 +620,7 @@ class _DeliveryVehicleDetailsSheetState
     final isCargo = imagePath.contains('expresscar');
 
     return Material(
-      color: isSelected ? const Color(0xFFF1F5F9) : const Color(0xFFFAFAFA),
+      color: isSelected ? AppColors.slateLightBg : AppColors.surfaceOffWhite,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -640,11 +641,11 @@ class _DeliveryVehicleDetailsSheetState
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(6),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: AppColors.pureBlack.withOpacity(0.04),
                           blurRadius: 4,
                           offset: const Offset(0, 1),
                         ),
@@ -655,7 +656,7 @@ class _DeliveryVehicleDetailsSheetState
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF475569),
+                        color: AppColors.slateTextSecondary,
                       ),
                     ),
                   ),
@@ -675,8 +676,8 @@ class _DeliveryVehicleDetailsSheetState
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: isSelected
-                      ? const Color(0xFF0F172A)
-                      : const Color(0xFF64748B),
+                      ? AppColors.slateDark
+                      : AppColors.neutralIconGrey,
                   letterSpacing: -0.2,
                 ),
               ),
@@ -687,8 +688,8 @@ class _DeliveryVehicleDetailsSheetState
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: isSelected
-                      ? const Color(0xFF0F172A)
-                      : const Color(0xFF94A3B8),
+                      ? AppColors.slateDark
+                      : AppColors.neutralPlaceholder,
                   letterSpacing: -0.2,
                 ),
               ),
@@ -713,7 +714,7 @@ class _DeliveryVehicleDetailsSheetState
           width: 22,
           height: 22,
           decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
+            color: AppColors.slateDark,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
@@ -722,7 +723,7 @@ class _DeliveryVehicleDetailsSheetState
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppColors.white,
             ),
           ),
         ),
@@ -736,7 +737,7 @@ class _DeliveryVehicleDetailsSheetState
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                   letterSpacing: -0.2,
                 ),
               ),
@@ -746,7 +747,7 @@ class _DeliveryVehicleDetailsSheetState
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                   height: 1.25,
                 ),
               ),

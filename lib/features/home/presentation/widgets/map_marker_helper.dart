@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Helper to generate high-definition custom BitmapDescriptors for Google Maps.
 /// Generates user-specified sports car markers, modern teardrop location pins for departure and arrival.
@@ -47,7 +48,7 @@ abstract class MapMarkerHelper {
       if (_carMarkerIcon != null) return _carMarkerIcon!;
 
       try {
-        final byteData = await rootBundle.load('assets/images/car.png');
+        final byteData = await rootBundle.load(AppConstants.assetCarTopDown);
         _carMarkerIcon = BitmapDescriptor.bytes(byteData.buffer.asUint8List());
         return _carMarkerIcon!;
       } catch (_) {
@@ -73,7 +74,7 @@ abstract class MapMarkerHelper {
     }
 
     try {
-      final byteData = await rootBundle.load('assets/images/car.png');
+      final byteData = await rootBundle.load(AppConstants.assetCarTopDown);
       final codec =
           await ui.instantiateImageCodec(byteData.buffer.asUint8List());
       final frame = await codec.getNextFrame();
@@ -174,7 +175,7 @@ abstract class MapMarkerHelper {
         : AppColors.carRoofGradientStart;
     final Color midColor = color ?? AppColors.carRoofGradientMid;
     final Color endColor = color != null
-        ? Color.lerp(color, Colors.black, 0.35)!
+        ? Color.lerp(color, AppColors.pureBlack, 0.35)!
         : AppColors.carRoofGradientEnd;
 
     final bodyGradient = ui.Gradient.linear(
@@ -481,7 +482,7 @@ abstract class MapMarkerHelper {
 
     // 1. Ombre au sol douce
     final shadowPaint = Paint()
-      ..color = const Color(0x55000000)
+      ..color = AppColors.shadowCarCanvas
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
     canvas.drawOval(
       const Rect.fromLTWH((logicalWidth - 14) / 2, logicalHeight - 3.5, 14, 3.0),
@@ -490,7 +491,7 @@ abstract class MapMarkerHelper {
 
     // 2. Tige verticale noire fine
     final stalkPaint = Paint()
-      ..color = const Color(0xFF141414)
+      ..color = AppColors.offlineDark
       ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -505,13 +506,13 @@ abstract class MapMarkerHelper {
       const Radius.circular(9),
     );
     final boxPaint = Paint()
-      ..color = const Color(0xFF141414)
+      ..color = AppColors.offlineDark
       ..style = PaintingStyle.fill;
     canvas.drawRRect(boxRect, boxPaint);
 
     // Bordure blanche pour une définition nette sur la carte
     final borderPaint = Paint()
-      ..color = Colors.white
+      ..color = AppColors.white
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8;
     canvas.drawRRect(boxRect, borderPaint);
@@ -524,7 +525,7 @@ abstract class MapMarkerHelper {
           fontSize: 20.0,
           fontFamily: Icons.hail_rounded.fontFamily,
           package: Icons.hail_rounded.fontPackage,
-          color: Colors.white,
+          color: AppColors.white,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -568,7 +569,7 @@ abstract class MapMarkerHelper {
 
     // 1. Ombre au sol douce
     final shadowPaint = Paint()
-      ..color = const Color(0x55000000)
+      ..color = AppColors.shadowCarCanvas
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
     canvas.drawOval(
       const Rect.fromLTWH((logicalWidth - 14) / 2, logicalHeight - 3.5, 14, 3.0),
@@ -577,7 +578,7 @@ abstract class MapMarkerHelper {
 
     // 2. Tige verticale noire
     final stalkPaint = Paint()
-      ..color = const Color(0xFF141414)
+      ..color = AppColors.offlineDark
       ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -598,7 +599,7 @@ abstract class MapMarkerHelper {
 
     // Bordure blanche nette
     final borderPaint = Paint()
-      ..color = Colors.white
+      ..color = AppColors.white
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8;
     canvas.drawRRect(boxRect, borderPaint);
@@ -606,7 +607,7 @@ abstract class MapMarkerHelper {
     // 4. Rendu vectoriel du SVG flag-svgrepo-com.svg en blanc
     try {
       final pictureInfo = await vg.loadPicture(
-        const SvgAssetLoader('assets/icons/flag-svgrepo-com.svg'),
+        const SvgAssetLoader(AppConstants.assetFlagIcon),
         null,
       );
       const double flagSize = 19.0;
@@ -623,7 +624,7 @@ abstract class MapMarkerHelper {
         Rect.fromLTWH(0, 0, pictureInfo.size.width, pictureInfo.size.height),
         Paint()
           ..colorFilter =
-              const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+              const ColorFilter.mode(AppColors.white, BlendMode.srcIn),
       );
       canvas.drawPicture(pictureInfo.picture);
       canvas.restore();
@@ -637,7 +638,7 @@ abstract class MapMarkerHelper {
             fontSize: 19.0,
             fontFamily: Icons.flag_rounded.fontFamily,
             package: Icons.flag_rounded.fontPackage,
-            color: Colors.white,
+            color: AppColors.white,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -681,7 +682,7 @@ abstract class MapMarkerHelper {
 
     // 1. Ombre au sol douce sous la pointe
     final shadowPaint = Paint()
-      ..color = const Color(0x55000000)
+      ..color = AppColors.shadowCarCanvas
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
     canvas.drawOval(
       const Rect.fromLTWH((logicalWidth - 14) / 2, logicalHeight - 3.5, 14, 3.0),
@@ -690,7 +691,7 @@ abstract class MapMarkerHelper {
 
     // 2. Tige verticale noire
     final stalkPaint = Paint()
-      ..color = const Color(0xFF141414)
+      ..color = AppColors.offlineDark
       ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -711,12 +712,12 @@ abstract class MapMarkerHelper {
       const Radius.circular(14),
     );
     final pillShadowPaint = Paint()
-      ..color = const Color(0x25000000)
+      ..color = AppColors.shadowBlack15
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
     canvas.drawRRect(pillRect.shift(const Offset(0, 2)), pillShadowPaint);
 
     final pillPaint = Paint()
-      ..color = Colors.white
+      ..color = AppColors.white
       ..style = PaintingStyle.fill;
     canvas.drawRRect(pillRect, pillPaint);
 
@@ -737,7 +738,7 @@ abstract class MapMarkerHelper {
           fontSize: 18.0,
           fontFamily: Icons.hail_rounded.fontFamily,
           package: Icons.hail_rounded.fontPackage,
-          color: Colors.white,
+          color: AppColors.white,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -756,7 +757,7 @@ abstract class MapMarkerHelper {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w500,
-              color: Color(0xFF1E1E1E),
+              color: AppColors.darkMarker,
               height: 1.15,
             ),
           ),
@@ -765,7 +766,7 @@ abstract class MapMarkerHelper {
             style: const TextStyle(
               fontSize: 12.0,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1E1E1E),
+              color: AppColors.darkMarker,
               height: 1.15,
             ),
           ),
@@ -805,7 +806,7 @@ abstract class MapMarkerHelper {
 
     // 1. Ombre au sol
     final shadowPaint = Paint()
-      ..color = const Color(0x55000000)
+      ..color = AppColors.shadowCarCanvas
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
     canvas.drawOval(
       const Rect.fromLTWH((logicalWidth - 14) / 2, logicalHeight - 3.5, 14, 3.0),
@@ -814,7 +815,7 @@ abstract class MapMarkerHelper {
 
     // 2. Tige verticale noire
     final stalkPaint = Paint()
-      ..color = const Color(0xFF1E1E1E)
+      ..color = AppColors.darkMarker
       ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -825,7 +826,7 @@ abstract class MapMarkerHelper {
 
     // 3. Point d'ancrage noir au sol
     final dotPaint = Paint()
-      ..color = const Color(0xFF1E1E1E)
+      ..color = AppColors.darkMarker
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(logicalWidth / 2, logicalHeight - 3), 3.0, dotPaint);
 
@@ -835,12 +836,12 @@ abstract class MapMarkerHelper {
       const Radius.circular(12),
     );
     final boxShadowPaint = Paint()
-      ..color = const Color(0x35000000)
+      ..color = AppColors.topDownShadow
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
     canvas.drawRRect(boxRect.shift(const Offset(0, 2)), boxShadowPaint);
 
     final boxPaint = Paint()
-      ..color = const Color(0xFF1E1E1E)
+      ..color = AppColors.darkMarker
       ..style = PaintingStyle.fill;
     canvas.drawRRect(boxRect, boxPaint);
 
@@ -852,7 +853,7 @@ abstract class MapMarkerHelper {
           fontSize: 22.0,
           fontFamily: Icons.inventory_2_rounded.fontFamily,
           package: Icons.inventory_2_rounded.fontPackage,
-          color: Colors.white,
+          color: AppColors.white,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -893,7 +894,7 @@ abstract class MapMarkerHelper {
 
     // 1. Ombre au sol
     final shadowPaint = Paint()
-      ..color = const Color(0x55000000)
+      ..color = AppColors.shadowCarCanvas
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
     canvas.drawOval(
       const Rect.fromLTWH((logicalWidth - 14) / 2, logicalHeight - 3.5, 14, 3.0),
@@ -902,7 +903,7 @@ abstract class MapMarkerHelper {
 
     // 2. Tige verticale noire
     final stalkPaint = Paint()
-      ..color = const Color(0xFF1E1E1E)
+      ..color = AppColors.darkMarker
       ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -913,7 +914,7 @@ abstract class MapMarkerHelper {
 
     // 3. Point d'ancrage noir au sol
     final dotPaint = Paint()
-      ..color = const Color(0xFF1E1E1E)
+      ..color = AppColors.darkMarker
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(logicalWidth / 2, logicalHeight - 3), 3.0, dotPaint);
 
@@ -923,12 +924,12 @@ abstract class MapMarkerHelper {
       const Radius.circular(12),
     );
     final boxShadowPaint = Paint()
-      ..color = const Color(0x35000000)
+      ..color = AppColors.topDownShadow
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
     canvas.drawRRect(boxRect.shift(const Offset(0, 2)), boxShadowPaint);
 
     final boxPaint = Paint()
-      ..color = Colors.white
+      ..color = AppColors.white
       ..style = PaintingStyle.fill;
     canvas.drawRRect(boxRect, boxPaint);
 
@@ -939,7 +940,7 @@ abstract class MapMarkerHelper {
         style: const TextStyle(
           fontSize: 20.0,
           fontWeight: FontWeight.w800,
-          color: Color(0xFF0F172A),
+          color: AppColors.slateDark,
         ),
       ),
       textDirection: TextDirection.ltr,

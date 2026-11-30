@@ -4,6 +4,7 @@ import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../data/models/transit/PlaceModel.dart';
 import '../../data/services/transit_place_search_service.dart';
+import 'package:seddo/core/utils/app_colors.dart';
 
 class DakarSearchWidget extends StatefulWidget {
   final Function(PlaceModel) onLocationSelected;
@@ -123,7 +124,7 @@ class _DakarSearchWidgetState extends State<DakarSearchWidget> {
                 prefixIcon: widget.icon,
                 suffixIcon: controller.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18, color: Colors.grey),
+                        icon: const Icon(Icons.clear, size: 18, color: AppColors.grey500),
                         onPressed: () {
                           controller.clear();
                           _controller.clear();
@@ -136,14 +137,14 @@ class _DakarSearchWidgetState extends State<DakarSearchWidget> {
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(100),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderSide: BorderSide(color: AppColors.grey300),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(100),
-                  borderSide: const BorderSide(color: Color(0xFF0D47A1), width: 1.5),
+                  borderSide: const BorderSide(color: AppColors.tcuSecondaryBlue, width: 1.5),
                 ),
                 filled: true,
-                fillColor: Colors.grey[100],
+                fillColor: AppColors.grey100,
                 contentPadding: const EdgeInsets.symmetric(
                   vertical: 12,
                   horizontal: 20,
@@ -167,12 +168,12 @@ class _DakarSearchWidgetState extends State<DakarSearchWidget> {
               leading: Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0D47A1).withValues(alpha: 0.1),
+                  color: AppColors.tcuSecondaryBlue.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.location_on,
-                  color: Color(0xFF0D47A1),
+                  color: AppColors.tcuSecondaryBlue,
                   size: 18,
                 ),
               ),
@@ -184,7 +185,7 @@ class _DakarSearchWidgetState extends State<DakarSearchWidget> {
                 suggestion.address,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               ),
             );
           },
@@ -201,17 +202,17 @@ class _DakarSearchWidgetState extends State<DakarSearchWidget> {
                 children: [
                   const Text(
                     'Aucun résultat trouvé',
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: AppColors.grey500),
                   ),
                   const SizedBox(height: 10),
                   positionLoader
                       ? const CircularProgressIndicator()
                       : TextButton.icon(
                           onPressed: _useCurrentLocation,
-                          icon: const Icon(Icons.my_location, color: Color(0xFF0D47A1)),
+                          icon: const Icon(Icons.my_location, color: AppColors.tcuSecondaryBlue),
                           label: const Text(
                             'Utiliser ma position actuelle',
-                            style: TextStyle(color: Color(0xFF0D47A1)),
+                            style: TextStyle(color: AppColors.tcuSecondaryBlue),
                           ),
                         ),
                 ],

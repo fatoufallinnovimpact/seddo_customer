@@ -179,7 +179,7 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
                           ),
                           _buildStyledMenuItem(
                             context: context,
-                            iconPath: 'assets/icons/star-svgrepo-com.svg',
+                            iconPath: AppConstants.assetStarIcon,
                             title: 'drawer.saved_places'.tr(),
                             subtitle: 'drawer.saved_places_sub'.tr(),
                             onTap: () {
@@ -215,7 +215,7 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
                                 iconWidget: const Icon(
                                   Icons.credit_card_rounded,
                                   size: 22,
-                                  color: Color(0xFF0F172A),
+                                  color: AppColors.slateDark,
                                 ),
                                 title: 'drawer.payment_modes_title'.tr(),
                                 subtitle: PaymentMethodsService.getLabelForCode(
@@ -236,7 +236,7 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
                                               BorderRadius.circular(6),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF0F172A)
+                                              color: AppColors.slateDark
                                                   .withOpacity(0.06),
                                               blurRadius: 4,
                                               offset: const Offset(0, 1),
@@ -269,7 +269,7 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
                         children: [
                           _buildStyledMenuItem(
                             context: context,
-                            iconPath: 'assets/icons/security-svgrepo-com.svg',
+                            iconPath: AppConstants.assetSecurityIcon,
                             title: 'drawer.safety'.tr(),
                             subtitle: 'drawer.safety_sub'.tr(),
                             onTap: () {
@@ -330,7 +330,7 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
                             iconWidget: const Icon(
                               Icons.lock_outline_rounded,
                               size: AppConstants.accountMenuIconSize,
-                              color: Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                             title: 'drawer.privacy'.tr(),
                             subtitle: 'drawer.privacy_sub'.tr(),
@@ -784,8 +784,8 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
     required BuildContext context,
     String? iconPath,
     Widget? iconWidget,
-    Color iconBgColor = const Color(0xFFF3F4F6),
-    Color iconColor = const Color(0xFF0F172A),
+    Color iconBgColor = AppColors.grayBgLight,
+    Color iconColor = AppColors.slateDark,
     required String title,
     required String subtitle,
     Widget? trailing,
@@ -881,16 +881,16 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
                 width: AppConstants.accountMenuIconCircleSize,
                 height: AppConstants.accountMenuIconCircleSize,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFF3F4F6),
+                  color: AppColors.grayBgLight,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
                 child: SvgPicture.asset(
-                  'assets/icons/logout-line-svgrepo-com.svg',
+                  AppConstants.assetLogoutIcon,
                   width: AppConstants.accountMenuIconSize,
                   height: AppConstants.accountMenuIconSize,
                   colorFilter: const ColorFilter.mode(
-                    Color(0xFF0F172A),
+                    AppColors.slateDark,
                     BlendMode.srcIn,
                   ),
                 ),

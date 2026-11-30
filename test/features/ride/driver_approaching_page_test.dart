@@ -400,5 +400,76 @@ void main() {
       expect(find.text('8'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
     });
+
+    testWidgets(
+        'does NOT show Arrivé on proximity <= 25m or DRIVER_ARRIVING until driver explicitly triggers DRIVER_ARRIVED',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+
+      final mockService = MockRideService(
+        mockRideDetails: {
+          'id': 'ride_not_arrived_yet',
+          'status': 'ACCEPTED',
+          'code': '4821',
+          'etaMinutes': 2,
+          'driver': {
+            'name': 'Moussa Diop',
+            'phone': '+221 77 123 45 67',
+            'rating': 4.9,
+          },
+        },
+      );
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: DriverApproachingPage(
+            departure: departure,
+            destination: destination,
+            rideOption: rideOption,
+            driver: driver,
+            rideId: 'ride_not_arrived_yet',
+            rideService: mockService,
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // 1. Chauffeur très proche (10m) : NE DOIT PAS afficher "Arrivé"
+      RealtimeService().emitMockEvent('driver.location', {
+        'rideId': 'ride_not_arrived_yet',
+        'lat': departure.latitude,
+        'lng': departure.longitude,
+        'remainingM': 10,
+        'etaS': 10,
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Arrivé'), findsNothing);
+      expect(find.text('Votre chauffeur arrive dans'), findsOneWidget);
+
+      // 2. Statut DRIVER_ARRIVING : NE DOIT PAS afficher "Arrivé"
+      RealtimeService().emitMockEvent('ride.status', {
+        'rideId': 'ride_not_arrived_yet',
+        'status': 'DRIVER_ARRIVING',
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Arrivé'), findsNothing);
+
+      // 3. Le chauffeur clique sur "Je suis arrivé" -> statut officiel DRIVER_ARRIVED
+      RealtimeService().emitMockEvent('ride.status', {
+        'rideId': 'ride_not_arrived_yet',
+        'status': 'DRIVER_ARRIVED',
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Arrivé'), findsWidgets);
+    });
   });
 }

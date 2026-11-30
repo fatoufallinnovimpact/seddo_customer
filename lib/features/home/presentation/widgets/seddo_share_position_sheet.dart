@@ -44,8 +44,8 @@ class SeddoSharePositionSheet extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
+      backgroundColor: AppColors.transparent,
+      barrierColor: AppColors.pureBlack.withValues(alpha: 0.5),
       builder: (_) => SeddoSharePositionSheet(
         location: location,
         mainAddress: mainAddress,
@@ -109,7 +109,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(28),
         ),
@@ -233,7 +233,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                               fontStyle: FontStyle.italic,
-                              color: Colors.white,
+                              color: AppColors.white,
                               letterSpacing: -0.4,
                             ),
                           ),
@@ -248,7 +248,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                  color: AppColors.white,
                                   letterSpacing: -0.2,
                                 ),
                               ),
@@ -258,7 +258,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w400,
-                                  color: Colors.white.withValues(alpha: 0.75),
+                                  color: AppColors.white.withValues(alpha: 0.75),
                                 ),
                               ),
                             ],
@@ -275,10 +275,10 @@ class SeddoSharePositionSheet extends StatelessWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: AppColors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.12),
+                          color: AppColors.white.withValues(alpha: 0.12),
                           width: 1,
                         ),
                       ),
@@ -296,7 +296,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                               style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.white,
+                                color: AppColors.white,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -338,7 +338,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                   // WhatsApp
                   _buildShareChannelButton(
                     customIcon: SvgPicture.asset(
-                      'assets/icons/whatsapp-icon-logo-svgrepo-com.svg',
+                      AppConstants.assetWhatsAppIcon,
                       width: 28,
                       height: 28,
                     ),
@@ -349,7 +349,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                   // SMS
                   _buildShareChannelButton(
                     customIcon: SvgPicture.asset(
-                      'assets/icons/chat-round-svgrepo-com.svg',
+                      AppConstants.assetChatIcon,
                       width: 26,
                       height: 26,
                       colorFilter: const ColorFilter.mode(
@@ -374,7 +374,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                   // Autres applications
                   _buildShareChannelButton(
                     customIcon: SvgPicture.asset(
-                      'assets/icons/share-svgrepo-com.svg',
+                      AppConstants.assetShareIcon,
                       width: 22,
                       height: 22,
                       colorFilter: const ColorFilter.mode(
@@ -398,7 +398,7 @@ class SeddoSharePositionSheet extends StatelessWidget {
                   onPressed: _shareSystem,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -410,11 +410,11 @@ class SeddoSharePositionSheet extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       SvgPicture.asset(
-                        'assets/icons/share-svgrepo-com.svg',
+                        AppConstants.assetShareIcon,
                         width: 18,
                         height: 18,
                         colorFilter: const ColorFilter.mode(
-                          Colors.white,
+                          AppColors.white,
                           BlendMode.srcIn,
                         ),
                       ),

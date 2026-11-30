@@ -132,7 +132,7 @@ class _LanguageModalContentState extends State<_LanguageModalContent> {
 
           // Français card
           _LanguageCard(
-            flagPath: 'assets/images/fr.jpg',
+            flagPath: AppConstants.assetFlagFr,
             label: 'language_modal.french'.tr(),
             isSelected: _selected == 'fr',
             onTap: () => _select('fr'),
@@ -141,7 +141,7 @@ class _LanguageModalContentState extends State<_LanguageModalContent> {
 
           // Wolof card
           _LanguageCard(
-            flagPath: 'assets/images/sn.jpg',
+            flagPath: AppConstants.assetFlagSn,
             label: 'language_modal.wolof'.tr(),
             isSelected: _selected == 'wo',
             onTap: () => _select('wo'),

@@ -129,7 +129,7 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
                             children: [
                               const CircularBackButton(),
                               SvgPicture.asset(
-                                'assets/icons/seddo_logo_orange.svg',
+                                AppConstants.assetSeddoLogoOrange,
                                 height: 28,
                                 fit: BoxFit.contain,
                               ),
@@ -179,7 +179,7 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(3),
                                       child: Image.asset(
-                                        'assets/images/sn.jpg',
+                                        AppConstants.assetFlagSn,
                                         width: 22,
                                         height: 16,
                                         fit: BoxFit.cover,

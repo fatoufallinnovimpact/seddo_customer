@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:seddo/core/maps/manager/map_service_manager.dart';
 import 'package:seddo/core/maps/models/map_models.dart';
+import 'package:seddo/core/utils/app_colors.dart';
 
 /// Champ de recherche d'adresses unifié avec debounce de 400 ms.
 /// Interroge automatiquement le MapService actif (Google Places ou OSM/Photon).
@@ -120,12 +121,12 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
           child: Material(
             elevation: 6,
             borderRadius: BorderRadius.circular(14),
-            color: Colors.white,
+            color: AppColors.white,
             child: Container(
               constraints: const BoxConstraints(maxHeight: 260),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppColors.slateBorder),
               ),
               child: _isLoading
                   ? const Padding(
@@ -145,7 +146,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
                             child: Text(
                               'Aucune adresse trouvée',
                               style: TextStyle(
-                                color: Color(0xFF94A3B8),
+                                color: AppColors.neutralPlaceholder,
                                 fontSize: 13,
                               ),
                             ),
@@ -158,7 +159,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
                           separatorBuilder: (_, _) => const Divider(
                             height: 1,
                             thickness: 1,
-                            color: Color(0xFFF1F5F9),
+                            color: AppColors.slateLightBg,
                           ),
                           itemBuilder: (context, index) {
                             final item = _suggestions[index];
@@ -166,7 +167,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
                               dense: true,
                               leading: const Icon(
                                 Icons.location_on_outlined,
-                                color: Color(0xFFFB5B00),
+                                color: AppColors.primary,
                                 size: 20,
                               ),
                               title: Text(
@@ -174,7 +175,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13.5,
-                                  color: Color(0xFF0F172A),
+                                  color: AppColors.slateDark,
                                 ),
                               ),
                               subtitle: item.secondaryText.isNotEmpty
@@ -182,7 +183,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
                                       item.secondaryText,
                                       style: const TextStyle(
                                         fontSize: 11.5,
-                                        color: Color(0xFF64748B),
+                                        color: AppColors.neutralIconGrey,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -224,12 +225,12 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
         controller: _controller,
         focusNode: _focusNode,
         onChanged: _onQueryChanged,
-        style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
+        style: const TextStyle(fontSize: 14, color: AppColors.slateDark),
         decoration: InputDecoration(
           hintText: widget.hintText,
-          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5),
+          hintStyle: const TextStyle(color: AppColors.neutralPlaceholder, fontSize: 13.5),
           prefixIcon: widget.prefixIcon ??
-              const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
+              const Icon(Icons.search_rounded, color: AppColors.neutralIconGrey),
           suffixIcon: widget.suffixIcon ??
               (_controller.text.isNotEmpty
                   ? IconButton(
@@ -241,19 +242,19 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
                     )
                   : null),
           filled: true,
-          fillColor: const Color(0xFFF8FAFC),
+          fillColor: AppColors.neutralInputBg,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            borderSide: const BorderSide(color: AppColors.slateBorder),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            borderSide: const BorderSide(color: AppColors.slateBorder),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFFB5B00), width: 1.5),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
           ),
         ),
       ),

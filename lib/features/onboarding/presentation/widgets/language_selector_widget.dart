@@ -33,7 +33,7 @@ class LanguageSelectorWidget extends StatelessWidget {
           Expanded(
             child: _LanguageOption(
               title: 'common.french'.tr(),
-              flagAsset: 'assets/images/fr.jpg',
+              flagAsset: AppConstants.assetFlagFr,
               isSelected: currentLang == 'fr',
               onTap: () async {
                 if (currentLang != 'fr') {
@@ -52,7 +52,7 @@ class LanguageSelectorWidget extends StatelessWidget {
           Expanded(
             child: _LanguageOption(
               title: 'common.wolof'.tr(),
-              flagAsset: 'assets/images/sn.jpg',
+              flagAsset: AppConstants.assetFlagSn,
               isSelected: currentLang == 'wo',
               onTap: () async {
                 if (currentLang != 'wo') {
@@ -99,8 +99,8 @@ class _LanguageOption extends StatelessWidget {
           gradient: isSelected
               ? const LinearGradient(
                   colors: [
-                    Color(0xFFFFF9F5),
-                    Color(0xFFFFFFFF),
+                    AppColors.ecoCardSelectedBackground,
+                    AppColors.white,
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -119,7 +119,7 @@ class _LanguageOption extends StatelessWidget {
                     offset: const Offset(0, 3),
                   ),
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
+                    color: AppColors.pureBlack.withValues(alpha: 0.04),
                     blurRadius: 3,
                     offset: const Offset(0, 1),
                   ),
@@ -138,7 +138,7 @@ class _LanguageOption extends StatelessWidget {
                 border: Border.all(
                   color: isSelected
                       ? AppColors.primary.withValues(alpha: 0.35)
-                      : Colors.transparent,
+                      : AppColors.transparent,
                   width: 1.5,
                 ),
               ),

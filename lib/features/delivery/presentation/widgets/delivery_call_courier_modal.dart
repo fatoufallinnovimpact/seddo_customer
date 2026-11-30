@@ -5,6 +5,7 @@ import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/ride/presentation/pages/in_app_call_page.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Modal de choix d'appel du coursier :
 /// 1. Appeler dans l'application (VoIP In-App Call)
@@ -24,7 +25,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (_) => DeliveryCallCourierModal(driver: driver),
     );
   }
@@ -63,7 +64,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(
@@ -82,7 +83,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
               width: 38,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -95,7 +96,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
+              color: AppColors.slateDark,
               letterSpacing: -0.3,
             ),
           ),
@@ -105,7 +106,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 13.5,
               fontWeight: FontWeight.w400,
-              color: const Color(0xFF64748B),
+              color: AppColors.neutralIconGrey,
             ),
           ),
           const SizedBox(height: 20),
@@ -117,9 +118,9 @@ class DeliveryCallCourierModal extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.neutralInputBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                border: Border.all(color: AppColors.slateBorder, width: 1.2),
               ),
               child: Row(
                 children: [
@@ -132,9 +133,9 @@ class DeliveryCallCourierModal extends StatelessWidget {
                     ),
                     padding: const EdgeInsets.all(12),
                     child: SvgPicture.asset(
-                      'assets/icons/call-svgrepo-com.svg',
+                      AppConstants.assetCallIcon,
                       colorFilter: const ColorFilter.mode(
-                        Colors.white,
+                        AppColors.white,
                         BlendMode.srcIn,
                       ),
                     ),
@@ -151,7 +152,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -162,7 +163,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -172,7 +173,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
+                      color: AppColors.greenSoftBg,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -180,7 +181,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF16A34A),
+                        color: AppColors.greenSuccess,
                       ),
                     ),
                   ),
@@ -198,9 +199,9 @@ class DeliveryCallCourierModal extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.neutralInputBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                border: Border.all(color: AppColors.slateBorder, width: 1.2),
               ),
               child: Row(
                 children: [
@@ -208,12 +209,12 @@ class DeliveryCallCourierModal extends StatelessWidget {
                     width: 46,
                     height: 46,
                     decoration: const BoxDecoration(
-                      color: Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.phone_iphone_rounded,
-                      color: Colors.white,
+                      color: AppColors.white,
                       size: 24,
                     ),
                   ),
@@ -229,7 +230,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -240,7 +241,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -248,7 +249,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
                   ),
                   const Icon(
                     Icons.chevron_right,
-                    color: Color(0xFF94A3B8),
+                    color: AppColors.neutralPlaceholder,
                     size: 22,
                   ),
                 ],
@@ -266,7 +267,7 @@ class DeliveryCallCourierModal extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: AppColors.neutralIconGrey,
               ),
             ),
           ),

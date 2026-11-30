@@ -181,10 +181,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   void _showPhotoOptions() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) {
         return Material(
-          color: Colors.white,
+          color: AppColors.white,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(24),
             topRight: Radius.circular(24),
@@ -336,9 +336,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
             : 'SD');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: AppColors.safetyCardBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
@@ -419,7 +419,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         height: 24,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
                         ),
                       )
                     : Text(
@@ -427,7 +427,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       ),
               ),
@@ -464,7 +464,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           height: 32,
                           child: CircularProgressIndicator(
                             strokeWidth: 3,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
                           ),
                         )
                       : _buildAvatarContent(initials),
@@ -478,10 +478,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     decoration: BoxDecoration(
                       color: AppColors.primary,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2.5),
+                      border: Border.all(color: AppColors.white, width: 2.5),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
+                          color: AppColors.pureBlack.withValues(alpha: 0.15),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
@@ -490,7 +490,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     child: const Icon(
                       Icons.camera_alt_rounded,
                       size: 15,
-                      color: Colors.white,
+                      color: AppColors.white,
                     ),
                   ),
                 ),
@@ -558,7 +558,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       style: GoogleFonts.inter(
         fontSize: 34,
         fontWeight: FontWeight.w900,
-        color: Colors.white,
+        color: AppColors.white,
         letterSpacing: 0.8,
       ),
     );
@@ -573,11 +573,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: AppColors.pureBlack.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -635,9 +635,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F8FA),
+        color: AppColors.safetyCardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: AppColors.grayBorderDivider),
       ),
       child: TextField(
         key: key,
@@ -652,7 +652,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           hintStyle: GoogleFonts.inter(
             fontSize: 14,
             fontWeight: FontWeight.w400,
-            color: const Color(0xFF9CA3AF),
+            color: AppColors.textMutedGrey,
           ),
           prefixIcon: Icon(prefixIcon, color: AppColors.textSecondary, size: 20),
           border: InputBorder.none,
@@ -670,13 +670,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF1F5),
+        color: AppColors.surfaceLightBlueGrey,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: AppColors.grayBorderDivider),
       ),
       child: Row(
         children: [
-          const Icon(Icons.phone_outlined, color: Color(0xFF6B7280), size: 20),
+          const Icon(Icons.phone_outlined, color: AppColors.slateMuted, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -684,11 +684,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF4B5563),
+                color: AppColors.textLabelGrey,
               ),
             ),
           ),
-          const Icon(Icons.lock_outline_rounded, color: Color(0xFF9CA3AF), size: 16),
+          const Icon(Icons.lock_outline_rounded, color: AppColors.textMutedGrey, size: 16),
         ],
       ),
     );

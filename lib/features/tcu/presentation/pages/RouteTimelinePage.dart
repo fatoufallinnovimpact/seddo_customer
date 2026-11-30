@@ -13,9 +13,8 @@ import '../../data/models/transit/StopTimeResponse.dart';
 import '../../data/models/transit/TransitResponseModel.dart';
 import '../../domain/bloc/route_timeline/route_timeline_bloc.dart';
 import 'public_transport_stop_route_page.dart';
-
-const Color transitSecondaryColor = Color(0xFF0D47A1);
-const Color transitPrimaryColor = Color(0xFFD95C18);
+import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 class RouteTimelinePage extends StatelessWidget {
   final PlaceModel? toPlaceDetails;
@@ -230,7 +229,7 @@ class _TransitLoaderState extends State<_TransitLoader>
                 final offset = sin(_controller.value * 2 * pi) * 8;
                 return Transform.translate(
                   offset: Offset(0, offset),
-                  child: Image.asset('assets/transit/dddk.png', width: 80),
+                  child: Image.asset(AppConstants.assetTransitDddk, width: 80),
                 );
               },
             ),
@@ -244,9 +243,9 @@ class _TransitLoaderState extends State<_TransitLoader>
                   value: Platform.environment.containsKey('FLUTTER_TEST')
                       ? 0.5
                       : null,
-                  backgroundColor: Colors.grey.shade200,
+                  backgroundColor: AppColors.cardBorder,
                   valueColor: const AlwaysStoppedAnimation<Color>(
-                    transitSecondaryColor,
+                    AppColors.tcuSecondaryBlue,
                   ),
                   borderRadius: BorderRadius.circular(10),
                   minHeight: 4,
@@ -261,7 +260,7 @@ class _TransitLoaderState extends State<_TransitLoader>
                 key: ValueKey(_messageIndex),
                 style: const TextStyle(
                   fontSize: 15,
-                  color: Colors.black54,
+                  color: AppColors.black54,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -292,7 +291,7 @@ class _NoTransitFound extends StatelessWidget {
             Icon(
               Icons.bus_alert_outlined,
               size: 64,
-              color: Colors.grey.shade400,
+              color: AppColors.routeTraveled,
             ),
             const SizedBox(height: 16),
             Text(
@@ -300,26 +299,26 @@ class _NoTransitFound extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600,
+                color: AppColors.textMuted,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               message ?? 'Essayez une autre heure ou un autre itinéraire.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+              style: TextStyle(fontSize: 13, color: AppColors.grey500),
             ),
             const SizedBox(height: 24),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               decoration: BoxDecoration(
-                color: transitSecondaryColor.withValues(alpha: 0.1),
+                color: AppColors.tcuSecondaryBlue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(30),
               ),
               child: const Text(
                 '🕐 Vérifiez l\'heure de départ',
                 style: TextStyle(
-                  color: transitSecondaryColor,
+                  color: AppColors.tcuSecondaryBlue,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -352,7 +351,7 @@ class ItineraireTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: AppColors.white,
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -381,18 +380,18 @@ class ItineraireTabBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(22),
                     color: isSelected
-                        ? transitSecondaryColor
-                        : const Color(0xFFF3F4F6),
+                        ? AppColors.tcuSecondaryBlue
+                        : AppColors.grayBgLight,
                     border: Border.all(
                       color: isSelected
-                          ? transitSecondaryColor
-                          : Colors.grey.shade300,
+                          ? AppColors.tcuSecondaryBlue
+                          : AppColors.grey300,
                       width: 1.2,
                     ),
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: transitSecondaryColor.withValues(alpha: 0.28),
+                              color: AppColors.tcuSecondaryBlue.withValues(alpha: 0.28),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             ),
@@ -418,13 +417,13 @@ class ItineraireTabBar extends StatelessWidget {
           Icon(
             Icons.directions_bus_rounded,
             size: 15,
-            color: isSelected ? Colors.white : const Color(0xFF0D47A1),
+            color: isSelected ? AppColors.white : AppColors.tcuSecondaryBlue,
           ),
           const SizedBox(width: 5),
           Text(
             'Bus',
             style: TextStyle(
-              color: isSelected ? Colors.white : Colors.black87,
+              color: isSelected ? AppColors.white : AppColors.black87,
               fontWeight: FontWeight.w700,
               fontSize: 13.5,
               letterSpacing: -0.2,
@@ -441,13 +440,13 @@ class ItineraireTabBar extends StatelessWidget {
           Icon(
             Icons.directions_bus_rounded,
             size: 15,
-            color: isSelected ? Colors.white : const Color(0xFF0D47A1),
+            color: isSelected ? AppColors.white : AppColors.tcuSecondaryBlue,
           ),
           const SizedBox(width: 5),
           Text(
             busNames.first,
             style: TextStyle(
-              color: isSelected ? Colors.white : Colors.black87,
+              color: isSelected ? AppColors.white : AppColors.black87,
               fontWeight: FontWeight.w700,
               fontSize: 13.5,
               letterSpacing: -0.2,
@@ -470,13 +469,13 @@ class ItineraireTabBar extends StatelessWidget {
               Icon(
                 Icons.directions_bus_rounded,
                 size: 14,
-                color: isSelected ? Colors.white : const Color(0xFF0D47A1),
+                color: isSelected ? AppColors.white : AppColors.tcuSecondaryBlue,
               ),
               const SizedBox(width: 5),
               Text(
                 busNames[b],
                 style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.black87,
+                  color: isSelected ? AppColors.white : AppColors.black87,
                   fontWeight: FontWeight.w700,
                   fontSize: 12.5,
                   letterSpacing: -0.2,
@@ -506,13 +505,13 @@ class _ItineraireBadge extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
             color: itineraire.isDirect
-                ? Colors.green.shade50
-                : Colors.orange.shade50,
+                ? AppColors.green50
+                : AppColors.orange50,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: itineraire.isDirect
-                  ? Colors.green.shade300
-                  : Colors.orange.shade300,
+                  ? AppColors.green300
+                  : AppColors.orange300,
             ),
           ),
           child: Row(
@@ -522,8 +521,8 @@ class _ItineraireBadge extends StatelessWidget {
                 itineraire.isDirect ? Icons.check_circle : Icons.swap_horiz,
                 size: 14,
                 color: itineraire.isDirect
-                    ? Colors.green.shade700
-                    : Colors.orange.shade700,
+                    ? AppColors.green700
+                    : AppColors.orange700,
               ),
               const SizedBox(width: 4),
               Text(
@@ -534,8 +533,8 @@ class _ItineraireBadge extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: itineraire.isDirect
-                      ? Colors.green.shade700
-                      : Colors.orange.shade700,
+                      ? AppColors.green700
+                      : AppColors.orange700,
                 ),
               ),
             ],
@@ -546,21 +545,21 @@ class _ItineraireBadge extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
-              color: Colors.blue.shade50,
+              color: AppColors.blue50,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.blue.shade200),
+              border: Border.all(color: AppColors.blue200),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.schedule, size: 14, color: Colors.blue.shade700),
+                Icon(Icons.schedule, size: 14, color: AppColors.blue700),
                 const SizedBox(width: 4),
                 Text(
                   itineraire.totalDurationFormatted,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Colors.blue.shade700,
+                    color: AppColors.blue700,
                   ),
                 ),
               ],
@@ -683,10 +682,10 @@ class _ItineraireTimeline extends StatelessWidget {
             : TcuTransportType.aftu;
 
     final imagePath = transitType.toUpperCase() == 'BRT'
-        ? 'assets/transit/brt.png'
+        ? AppConstants.assetTransitBrt
         : transitType.toUpperCase() == 'DDD'
-            ? 'assets/transit/dddk.png'
-            : 'assets/transit/aftu.png';
+            ? AppConstants.assetTransitDddk
+            : AppConstants.assetTransitAftu;
 
     final stopLat = leg.stopStart!.stopLat;
     final stopLon = leg.stopStart!.stopLon;
@@ -769,7 +768,7 @@ class _TimelineStartPoint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.trip_origin_sharp, color: Color(0xFFE65100), size: 20),
+        const Icon(Icons.trip_origin_sharp, color: AppColors.tcuDeepOrange, size: 20),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -791,7 +790,7 @@ class _TimelineEndPoint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.location_on, color: Colors.red, size: 20),
+        const Icon(Icons.location_on, color: AppColors.materialRed, size: 20),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -841,11 +840,11 @@ class _WalkingSegment extends StatelessWidget {
             child: CustomPaint(painter: _DashLinePainter()),
           ),
           const SizedBox(width: 16),
-          Icon(Icons.directions_walk, color: Colors.grey.shade500, size: 18),
+          Icon(Icons.directions_walk, color: AppColors.grey500, size: 18),
           const SizedBox(width: 4),
           Text(
             '${_formatDistance()}  |  ${_estimateMinutes()} min',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
           ),
           if (onNavigateToStop != null || isNearestStop) ...[
             const SizedBox(width: 8),
@@ -855,17 +854,17 @@ class _WalkingSegment extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE65100),
+                  color: AppColors.tcuDeepOrange,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.navigation, color: Colors.white, size: 12),
+                    Icon(Icons.navigation, color: AppColors.white, size: 12),
                     SizedBox(width: 4),
                     Text(
                       'Y aller',
-                      style: TextStyle(color: Colors.white, fontSize: 11),
+                      style: TextStyle(color: AppColors.white, fontSize: 11),
                     ),
                   ],
                 ),
@@ -905,23 +904,23 @@ class _TransferSegment extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: Colors.orange.shade50,
+              color: AppColors.orange50,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.shade200),
+              border: Border.all(color: AppColors.orange200),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.transfer_within_a_station,
-                  color: Colors.orange.shade700,
+                  color: AppColors.orange700,
                   size: 15,
                 ),
                 const SizedBox(width: 4),
                 Text(
                   'Correspondance · $distText · $minutes min à pied',
                   style: TextStyle(
-                    color: Colors.orange.shade700,
+                    color: AppColors.orange700,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -950,7 +949,7 @@ class _BusStopPoint extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(left: 2),
             child: Image.asset(
-              'assets/transit/arretbus.png',
+              AppConstants.assetTransitBusStop,
               width: 18,
               height: 18,
             ),
@@ -991,9 +990,9 @@ class _BusCardState extends State<_BusCard> {
 
   String _getBusImage() {
     final type = widget.leg.transitType.toUpperCase();
-    if (type == 'BRT') return 'assets/transit/brt.png';
-    if (type == 'DDD') return 'assets/transit/dddk.png';
-    return 'assets/transit/aftu.png';
+    if (type == 'BRT') return AppConstants.assetTransitBrt;
+    if (type == 'DDD') return AppConstants.assetTransitDddk;
+    return AppConstants.assetTransitAftu;
   }
 
   String _formatTime(String? time) {
@@ -1020,7 +1019,7 @@ class _BusCardState extends State<_BusCard> {
             left: 0,
             child: Container(
               width: 2,
-              color: transitSecondaryColor,
+              color: AppColors.tcuSecondaryBlue,
             ),
           ),
 
@@ -1031,12 +1030,12 @@ class _BusCardState extends State<_BusCard> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.symmetric(vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.white,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: AppColors.cardBorder),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
+                    color: AppColors.pureBlack.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -1076,7 +1075,7 @@ class _BusCardState extends State<_BusCard> {
                                 label: 'Durée trajet:',
                                 value: leg.trafficDurationFormatted,
                                 bold: false,
-                                color: Colors.blue.shade700,
+                                color: AppColors.blue700,
                               ),
                             ],
                           ],
@@ -1095,7 +1094,7 @@ class _BusCardState extends State<_BusCard> {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE65100).withValues(alpha: 0.1),
+                        color: AppColors.tcuDeepOrange.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Row(
@@ -1103,14 +1102,14 @@ class _BusCardState extends State<_BusCard> {
                         children: [
                           Icon(
                             Icons.navigation,
-                            color: Color(0xFFE65100),
+                            color: AppColors.tcuDeepOrange,
                             size: 14,
                           ),
                           SizedBox(width: 5),
                           Text(
                             'Naviguer vers cet arrêt',
                             style: TextStyle(
-                              color: Color(0xFFE65100),
+                              color: AppColors.tcuDeepOrange,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1129,7 +1128,7 @@ class _BusCardState extends State<_BusCard> {
                         height: 35,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
+                          color: AppColors.grey100,
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Row(
@@ -1165,7 +1164,7 @@ class _BusCardState extends State<_BusCard> {
                                       const Icon(
                                         Icons.circle,
                                         size: 8,
-                                        color: Colors.blue,
+                                        color: AppColors.materialBlue,
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
@@ -1214,13 +1213,13 @@ class _InfoRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+        Text(label, style: const TextStyle(color: AppColors.grey500, fontSize: 12)),
         Text(
           value,
           style: TextStyle(
             fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
             fontSize: 13,
-            color: color ?? Colors.black,
+            color: color ?? AppColors.pureBlack,
           ),
         ),
       ],
@@ -1237,7 +1236,7 @@ class _DashLinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     double startY = 0;
     final paint = Paint()
-      ..color = Colors.grey
+      ..color = AppColors.grey500
       ..strokeWidth = 2;
     while (startY < size.height) {
       canvas.drawLine(Offset(0, startY), Offset(0, startY + 5), paint);

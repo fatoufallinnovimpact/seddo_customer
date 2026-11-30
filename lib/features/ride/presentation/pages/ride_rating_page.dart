@@ -76,7 +76,7 @@ class RideRatingPage extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.transparent,
-      barrierColor: const Color(0x73000000),
+      barrierColor: AppColors.modalBarrierDark,
       builder: (ctx) => RideRatingPage(
         departure: departure,
         destination: destination,
@@ -730,7 +730,7 @@ class _RideRatingPageState extends State<RideRatingPage>
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0x73000000), // Fond sombre semi-transparent de modal barrier
+        backgroundColor: AppColors.modalBarrierDark, // Fond sombre semi-transparent de modal barrier
         body: AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.light,
           child: Stack(
@@ -778,7 +778,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                         boxShadow: [
                           BoxShadow(
-                            color: Color(0x33000000),
+                            color: AppColors.shadowHeavy,
                             blurRadius: 24,
                             offset: Offset(0, -6),
                           ),
@@ -914,7 +914,7 @@ class _RideRatingPageState extends State<RideRatingPage>
           style: GoogleFonts.inter(
             fontSize: 19,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
+            color: AppColors.slateDark,
             letterSpacing: -0.2,
           ),
         ),
@@ -928,7 +928,7 @@ class _RideRatingPageState extends State<RideRatingPage>
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: const Color(0xFF64748B),
+            color: AppColors.neutralIconGrey,
             letterSpacing: 0.3,
           ),
         ),
@@ -942,7 +942,7 @@ class _RideRatingPageState extends State<RideRatingPage>
           style: GoogleFonts.inter(
             fontSize: 21,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
+            color: AppColors.slateDark,
             letterSpacing: -0.4,
             height: 1.25,
           ),
@@ -957,7 +957,7 @@ class _RideRatingPageState extends State<RideRatingPage>
           style: GoogleFonts.inter(
             fontSize: 13.5,
             fontWeight: FontWeight.w400,
-            color: const Color(0xFF64748B),
+            color: AppColors.neutralIconGrey,
             height: 1.35,
           ),
         ),
@@ -985,8 +985,8 @@ class _RideRatingPageState extends State<RideRatingPage>
                     Icons.star_rounded,
                     size: 48,
                     color: isSelected
-                        ? const Color(0xFFFBBF24)
-                        : const Color(0xFFE2E8F0),
+                        ? AppColors.promoBannerAirportPlane
+                        : AppColors.slateBorder,
                   ),
                 ),
               ),
@@ -1002,7 +1002,7 @@ class _RideRatingPageState extends State<RideRatingPage>
           style: GoogleFonts.inter(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFFF59E0B),
+            color: AppColors.amberWarning,
           ),
         ),
 
@@ -1053,7 +1053,7 @@ class _RideRatingPageState extends State<RideRatingPage>
             border: Border.all(color: AppColors.white, width: 4),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x1F000000),
+                color: AppColors.shadowMarker,
                 blurRadius: 16,
                 offset: Offset(0, 6),
               ),
@@ -1068,12 +1068,12 @@ class _RideRatingPageState extends State<RideRatingPage>
                 color: AppColors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFFF1F5F9),
+                  color: AppColors.slateLightBg,
                   width: 1.5,
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x24000000),
+                    color: AppColors.modalShadow,
                     blurRadius: 6,
                     offset: Offset(0, 2),
                   ),
@@ -1085,7 +1085,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                   const Icon(
                     Icons.star_rounded,
                     size: 14,
-                    color: Color(0xFFF59E0B),
+                    color: AppColors.amberWarning,
                   ),
                   const SizedBox(width: 2),
                   Text(
@@ -1115,10 +1115,10 @@ class _RideRatingPageState extends State<RideRatingPage>
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFF0E6) : AppColors.white,
+          color: isSelected ? AppColors.peachContainer : AppColors.white,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
+            color: isSelected ? AppColors.primary : AppColors.slateBorder,
             width: 1.2,
           ),
         ),
@@ -1128,7 +1128,7 @@ class _RideRatingPageState extends State<RideRatingPage>
             Icon(
               tag.icon,
               size: 15,
-              color: isSelected ? AppColors.primary : const Color(0xFF64748B),
+              color: isSelected ? AppColors.primary : AppColors.neutralIconGrey,
             ),
             const SizedBox(width: 6),
             Text(
@@ -1136,7 +1136,7 @@ class _RideRatingPageState extends State<RideRatingPage>
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected ? AppColors.primary : const Color(0xFF334155),
+                color: isSelected ? AppColors.primary : AppColors.slateDarkSecondary,
               ),
             ),
           ],
@@ -1149,10 +1149,10 @@ class _RideRatingPageState extends State<RideRatingPage>
   Widget _buildFigmaCommentField() {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.neutralInputBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFFE2E8F0),
+          color: AppColors.slateBorder,
           width: 1.1,
         ),
       ),
@@ -1168,7 +1168,7 @@ class _RideRatingPageState extends State<RideRatingPage>
               const Icon(
                 Icons.chat_bubble_outline_rounded,
                 size: 15,
-                color: Color(0xFF64748B),
+                color: AppColors.neutralIconGrey,
               ),
               const SizedBox(width: 6),
               Text(
@@ -1176,7 +1176,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF334155),
+                  color: AppColors.slateDarkSecondary,
                 ),
               ),
             ],
@@ -1190,7 +1190,7 @@ class _RideRatingPageState extends State<RideRatingPage>
             style: GoogleFonts.inter(
               fontSize: 13.5,
               fontWeight: FontWeight.w500,
-              color: const Color(0xFF0F172A),
+              color: AppColors.slateDark,
             ),
             decoration: InputDecoration(
               border: InputBorder.none,
@@ -1199,11 +1199,11 @@ class _RideRatingPageState extends State<RideRatingPage>
               hintStyle: GoogleFonts.inter(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w400,
-                color: const Color(0xFF94A3B8),
+                color: AppColors.neutralPlaceholder,
               ),
               counterStyle: GoogleFonts.inter(
                 fontSize: 11,
-                color: const Color(0xFF94A3B8),
+                color: AppColors.neutralPlaceholder,
               ),
             ),
           ),
@@ -1225,7 +1225,7 @@ class _RideRatingPageState extends State<RideRatingPage>
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          shadowColor: const Color(0x40FB5B00),
+          shadowColor: AppColors.primaryGlow25,
         ),
         onPressed: _isSubmitting ? null : _submitRating,
         child: _isSubmitting
@@ -1268,10 +1268,10 @@ class _RideRatingPageState extends State<RideRatingPage>
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        border: Border.all(color: AppColors.slateBorder, width: 1),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x06000000),
+            color: AppColors.shadowFaintBlack,
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -1286,7 +1286,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF0E6),
+                  color: AppColors.peachContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -1306,7 +1306,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralIconGrey,
                       ),
                     ),
                     Text(
@@ -1314,7 +1314,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                       ),
                     ),
                   ],
@@ -1333,7 +1333,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                   onPressed: _isDownloadingReceipt ? null : _downloadReceipt,
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
-                    side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.1),
+                    side: const BorderSide(color: AppColors.slateBorder, width: 1.1),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1357,7 +1357,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF334155),
+                      color: AppColors.slateDarkSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1370,7 +1370,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                   onPressed: _isSharingReceipt ? null : _shareReceipt,
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
-                    side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.1),
+                    side: const BorderSide(color: AppColors.slateBorder, width: 1.1),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1394,7 +1394,7 @@ class _RideRatingPageState extends State<RideRatingPage>
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF334155),
+                      color: AppColors.slateDarkSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1413,11 +1413,11 @@ class _RideRatingPageState extends State<RideRatingPage>
             child: ElevatedButton.icon(
               onPressed: _showReceipt,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF8FAFC),
-                foregroundColor: const Color(0xFF0F172A),
+                backgroundColor: AppColors.neutralInputBg,
+                foregroundColor: AppColors.slateDark,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                side: const BorderSide(color: AppColors.slateBorder, width: 1),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1425,14 +1425,14 @@ class _RideRatingPageState extends State<RideRatingPage>
               icon: const Icon(
                 Icons.receipt_long_rounded,
                 size: 18,
-                color: Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
               label: Text(
                 'rating.view_receipt'.tr(),
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
             ),

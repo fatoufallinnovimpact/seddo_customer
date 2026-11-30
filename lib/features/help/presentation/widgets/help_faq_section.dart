@@ -30,7 +30,7 @@ class HelpFaqSection extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF6B7280),
+                color: AppColors.slateMuted,
                 letterSpacing: 0.8,
               ),
             ),
@@ -45,7 +45,7 @@ class HelpFaqSection extends StatelessWidget {
                       BorderRadius.circular(AppConstants.radiusCardContainer),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                      color: AppColors.slateDark.withValues(alpha: 0.04),
                       blurRadius: 14,
                       offset: const Offset(0, 4),
                     ),
@@ -83,7 +83,7 @@ class HelpFaqSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppConstants.radiusCardContainer),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            color: AppColors.slateDark.withValues(alpha: 0.04),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -125,7 +125,7 @@ class HelpFaqSection extends StatelessWidget {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF111827),
+                          color: AppColors.slateCharcoal,
                         ),
                       ),
                     ),
@@ -136,7 +136,7 @@ class HelpFaqSection extends StatelessWidget {
                       child: const Icon(
                         Icons.chevron_right,
                         size: 20,
-                        color: Color(0xFF9CA3AF),
+                        color: AppColors.textMutedGrey,
                       ),
                     ),
                   ],
@@ -146,14 +146,14 @@ class HelpFaqSection extends StatelessWidget {
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF9FAFB),
+                      color: AppColors.grayBgSubtle,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       item.answerKey.tr(),
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
-                        color: const Color(0xFF4B5563),
+                        color: AppColors.textLabelGrey,
                         height: 1.5,
                         fontWeight: FontWeight.w400,
                       ),
@@ -172,30 +172,30 @@ class HelpFaqSection extends StatelessWidget {
     if (lower.contains('1') || lower.contains('payer') || lower.contains('money')) {
       return const _FaqCategoryMeta(
         icon: Icons.account_balance_wallet_outlined,
-        iconColor: Color(0xFFEA580C),
-        bgColor: Color(0xFFFFF7ED),
-        borderColor: Color(0xFFFFEDD5),
+        iconColor: AppColors.orangeDarkAccent,
+        bgColor: AppColors.orangeLightBg,
+        borderColor: AppColors.peachMedium,
       );
     } else if (lower.contains('2') || lower.contains('remboursement')) {
       return const _FaqCategoryMeta(
         icon: Icons.currency_exchange_rounded,
-        iconColor: Color(0xFF059669),
-        bgColor: Color(0xFFF0FDF4),
-        borderColor: Color(0xFFDCFCE7),
+        iconColor: AppColors.hospitalBadgeIcon,
+        bgColor: AppColors.greenTintBg,
+        borderColor: AppColors.greenSoftBg,
       );
     } else if (lower.contains('3') || lower.contains('annuler')) {
       return const _FaqCategoryMeta(
         icon: Icons.event_busy_outlined,
-        iconColor: Color(0xFFDC2626),
-        bgColor: Color(0xFFFEF2F2),
-        borderColor: Color(0xFFFEE2E2),
+        iconColor: AppColors.cancelRed,
+        bgColor: AppColors.sirenLightBg,
+        borderColor: AppColors.cancelLightBg,
       );
     }
     return const _FaqCategoryMeta(
       icon: Icons.help_outline_rounded,
-      iconColor: Color(0xFF4B5563),
-      bgColor: Color(0xFFF3F4F6),
-      borderColor: Color(0xFFE5E7EB),
+      iconColor: AppColors.textLabelGrey,
+      bgColor: AppColors.grayBgLight,
+      borderColor: AppColors.grayBorderDivider,
     );
   }
 
@@ -204,7 +204,7 @@ class HelpFaqSection extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.neutralInputBg,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -213,7 +213,7 @@ class HelpFaqSection extends StatelessWidget {
           const Icon(
             Icons.info_outline_rounded,
             size: 15,
-            color: Color(0xFF6B7280),
+            color: AppColors.slateMuted,
           ),
           const SizedBox(width: 8),
           Flexible(
@@ -223,7 +223,7 @@ class HelpFaqSection extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF6B7280),
+                color: AppColors.slateMuted,
               ),
             ),
           ),

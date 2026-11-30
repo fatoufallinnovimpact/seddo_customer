@@ -36,6 +36,21 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Ne conserver que les langues utiles dans les ressources Android (supprime 80+ locales Play Services/AndroidX inutilisées)
+        resourceConfigurations += listOf("fr", "en")
+    }
+
+    bundle {
+        language {
+            enableSplit = true
+        }
+        density {
+            enableSplit = true
+        }
+        abi {
+            enableSplit = true
+        }
     }
 
     signingConfigs {
@@ -62,6 +77,13 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Réduction R8 du code et des ressources inutilisées pour alléger fortement l'APK / AAB
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

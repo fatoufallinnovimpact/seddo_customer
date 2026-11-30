@@ -133,7 +133,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                             children: [
                               const CircularBackButton(),
                               SvgPicture.asset(
-                                'assets/icons/seddo_logo_orange.svg',
+                                AppConstants.assetSeddoLogoOrange,
                                 height: 28,
                                 fit: BoxFit.contain,
                               ),

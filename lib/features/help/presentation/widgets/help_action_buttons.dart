@@ -10,7 +10,7 @@ class HelpActionButtons extends StatelessWidget {
   const HelpActionButtons({super.key});
 
   static const String _whatsappSvg =
-      'assets/icons/whatsapp-icon-logo-svgrepo-com.svg';
+      AppConstants.assetWhatsAppIcon;
   static const String _phoneCallSvg =
       'assets/icons/telephone-call-svgrepo-com.svg';
 
@@ -74,7 +74,7 @@ class HelpActionButtons extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+            color: AppColors.slateDark.withValues(alpha: 0.05),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -102,8 +102,8 @@ class HelpActionButtons extends StatelessWidget {
                       padding: EdgeInsets.all(isWhatsApp ? 7.5 : 9),
                       decoration: BoxDecoration(
                         color: isWhatsApp
-                            ? const Color(0xFFF0FDF4)
-                            : const Color(0xFFF1F5F9),
+                            ? AppColors.greenTintBg
+                            : AppColors.slateLightBg,
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: SvgPicture.asset(
@@ -112,7 +112,7 @@ class HelpActionButtons extends StatelessWidget {
                         colorFilter: isWhatsApp
                             ? null
                             : const ColorFilter.mode(
-                                Color(0xFF0F172A),
+                                AppColors.slateDark,
                                 BlendMode.srcIn,
                               ),
                       ),
@@ -125,8 +125,8 @@ class HelpActionButtons extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: isWhatsApp
-                            ? const Color(0xFFF0FDF4)
-                            : const Color(0xFFF1F5F9),
+                            ? AppColors.greenTintBg
+                            : AppColors.slateLightBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -135,8 +135,8 @@ class HelpActionButtons extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: isWhatsApp
-                              ? const Color(0xFF16A34A)
-                              : const Color(0xFF475569),
+                              ? AppColors.greenSuccess
+                              : AppColors.slateTextSecondary,
                         ),
                       ),
                     ),
@@ -147,7 +147,7 @@ class HelpActionButtons extends StatelessWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     letterSpacing: -0.2,
                   ),
                 ),

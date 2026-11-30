@@ -1076,12 +1076,12 @@ class _RideBookingPageState extends State<RideBookingPage>
                       alignment: Alignment.center,
                       child: isEco
                           ? SvgPicture.asset(
-                              'assets/icons/vectoreco.svg',
+                              AppConstants.assetVectorEcoIcon,
                               height: AppConstants.rideCardCarHeight,
                               fit: BoxFit.contain,
                             )
                           : Image.asset(
-                              'assets/images/vectorclass.png',
+                              AppConstants.assetVectorClass,
                               height: AppConstants.rideCardCarHeight,
                               fit: BoxFit.contain,
                             ),

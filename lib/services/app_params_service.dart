@@ -17,6 +17,7 @@ class AppParamsService {
   AppParamsService._internal();
 
   Dio _dio = Dio();
+  Future<void>? _inFlightInit;
 
   static const String _prefKeyAndroid = 'seddo_maps_key_android';
   static const String _prefKeyIos = 'seddo_maps_key_ios';
@@ -28,13 +29,35 @@ class AppParamsService {
 
   /// Charge les clés depuis le cache local (immédiat) ou interroge l'API GET /v1/app/params
   Future<void> initParams({bool forceRefresh = false}) async {
-    final prefs = await SharedPreferences.getInstance();
+    if (!forceRefresh && _inFlightInit != null) {
+      return _inFlightInit!;
+    }
+    final future = _doInitParams(forceRefresh: forceRefresh);
+    _inFlightInit = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightInit, future)) {
+        _inFlightInit = null;
+      }
+    }
+  }
+
+  Future<void> _doInitParams({bool forceRefresh = false}) async {
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
 
     // 1. Appliquer d'abord les clés du cache local pour une disponibilité instantanée
-    final cachedAndroid = prefs.getString(_prefKeyAndroid);
-    final cachedIos = prefs.getString(_prefKeyIos);
-    final cachedWeb = prefs.getString(_prefKeyWeb);
-    if (cachedAndroid != null || cachedIos != null || cachedWeb != null) {
+    final cachedAndroid = prefs?.getString(_prefKeyAndroid);
+    final cachedIos = prefs?.getString(_prefKeyIos);
+    final cachedWeb = prefs?.getString(_prefKeyWeb);
+    final hasAnyCachedKey = (cachedAndroid?.trim().isNotEmpty ?? false) ||
+        (cachedIos?.trim().isNotEmpty ?? false) ||
+        (cachedWeb?.trim().isNotEmpty ?? false);
+
+    if (hasAnyCachedKey) {
       MapConfig.updateKeys(
         android: cachedAndroid,
         ios: cachedIos,
@@ -43,11 +66,11 @@ class AppParamsService {
     }
 
     // 2. Vérifier si le cache est encore valide (moins de 5 min)
-    final lastFetched = prefs.getInt(_prefKeyTimestamp) ?? 0;
+    final lastFetched = prefs?.getInt(_prefKeyTimestamp) ?? 0;
     final now = DateTime.now().millisecondsSinceEpoch;
     final isCacheExpired = (now - lastFetched) > _cacheTtlMs;
 
-    if (!isCacheExpired && !forceRefresh) {
+    if (hasAnyCachedKey && !isCacheExpired && !forceRefresh) {
       debugPrint('[AppParamsService] ⚡ Clés Google Maps chargées depuis le cache local (valide 5 min)');
       return;
     }
@@ -65,12 +88,16 @@ class AppParamsService {
       );
 
       if (response.statusCode == 200 && response.data != null) {
-        final data = response.data is String
-            ? jsonDecode(response.data as String) as Map<String, dynamic>
-            : response.data as Map<String, dynamic>;
+        final rawData = response.data is String
+            ? jsonDecode(response.data as String)
+            : response.data;
+        if (rawData is! Map) return;
+        final data = Map<String, dynamic>.from(rawData);
 
-        final maps = data['maps'] as Map<String, dynamic>?;
-        if (maps != null) {
+        final rawMaps = data['maps'] ??
+            (data['data'] is Map ? (data['data'] as Map)['maps'] : null);
+        if (rawMaps is Map) {
+          final maps = Map<String, dynamic>.from(rawMaps);
           final androidKey = maps['android'] as String?;
           final iosKey = maps['ios'] as String?;
           final webKey = maps['web'] as String?;
@@ -82,10 +109,18 @@ class AppParamsService {
           );
 
           // Sauvegarde dans le cache local
-          if (androidKey != null) await prefs.setString(_prefKeyAndroid, androidKey);
-          if (iosKey != null) await prefs.setString(_prefKeyIos, iosKey);
-          if (webKey != null) await prefs.setString(_prefKeyWeb, webKey);
-          await prefs.setInt(_prefKeyTimestamp, now);
+          if (prefs != null) {
+            if (androidKey != null && androidKey.trim().isNotEmpty) {
+              await prefs.setString(_prefKeyAndroid, androidKey.trim());
+            }
+            if (iosKey != null && iosKey.trim().isNotEmpty) {
+              await prefs.setString(_prefKeyIos, iosKey.trim());
+            }
+            if (webKey != null && webKey.trim().isNotEmpty) {
+              await prefs.setString(_prefKeyWeb, webKey.trim());
+            }
+            await prefs.setInt(_prefKeyTimestamp, now);
+          }
 
           debugPrint('[AppParamsService] ✅ Clés Maps synchronisées avec succès depuis le backoffice.');
         }

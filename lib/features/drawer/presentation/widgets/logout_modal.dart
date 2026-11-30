@@ -94,7 +94,7 @@ class _LogoutModalState extends State<LogoutModal> {
             ),
             child: Center(
               child: SvgPicture.asset(
-                'assets/icons/logout-line-svgrepo-com.svg',
+                AppConstants.assetLogoutIcon,
                 width: AppConstants.iconSizeXxl,
                 height: AppConstants.iconSizeXxl,
                 colorFilter: const ColorFilter.mode(

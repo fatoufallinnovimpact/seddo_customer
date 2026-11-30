@@ -441,7 +441,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
         canPop: false,
         child: Dialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.white,
           insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
           child: Padding(
             padding: const EdgeInsets.all(22),
@@ -452,14 +452,14 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                   width: 64,
                   height: 64,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFFEE2E2),
+                    color: AppColors.cancelLightBg,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
                   child: const Icon(
                     Icons.cancel_rounded,
                     size: 38,
-                    color: Color(0xFFDC2626),
+                    color: AppColors.cancelRed,
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -469,7 +469,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                   style: GoogleFonts.inter(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     letterSpacing: -0.4,
                   ),
                 ),
@@ -480,7 +480,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w400,
-                    color: const Color(0xFF64748B),
+                    color: AppColors.neutralIconGrey,
                     height: 1.45,
                   ),
                 ),
@@ -512,7 +512,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                       style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: AppColors.white,
                       ),
                     ),
                   ),
@@ -542,7 +542,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralIconGrey,
                       ),
                     ),
                   ),
@@ -583,12 +583,12 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       return;
     }
 
+    // Déclencher "Arrivé" UNIQUEMENT lorsque le chauffeur a explicitement cliqué sur "Je suis arrivé"
+    // (ne jamais matcher DRIVER_ARRIVING / ARRIVING / PICKUP).
     if (s == 'DRIVER_ARRIVED' ||
         s == 'ARRIVED' ||
         s == 'DRIVER_AT_PICKUP' ||
-        s == 'AT_PICKUP' ||
-        s == 'PICKUP' ||
-        s.contains('ARRIV')) {
+        s == 'AT_PICKUP') {
       _onDriverReachedPickup();
     }
 
@@ -735,9 +735,9 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       }
     }
 
-    if (effectiveRemainingM != null && effectiveRemainingM <= 25 && !_driverArrived) {
-      _onDriverReachedPickup();
-    }
+    // Ne JAMAIS passer en état "Arrivé" automatiquement par proximité GPS (<= 25m) :
+    // le modal ne doit afficher "Arrivé" qu'une fois que le chauffeur a cliqué sur "Je suis arrivé"
+    // (statut officiel DRIVER_ARRIVED / ARRIVED reçu via WebSocket ou API).
 
     // 4. animateMs, lat, lng, heading : animation fluide voiture et caméra
     updateDriverGpsLocation(
@@ -1065,10 +1065,24 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       );
     }
 
-    // 5. Statut d'arrivée du chauffeur
-    final isArrived = status == 'DRIVER_ARRIVED' ||
-        status == 'ARRIVED' ||
-        (arrivedAt != null && arrivedAt.toString().isNotEmpty);
+    // 5. Statut d'arrivée du chauffeur :
+    // Uniquement lorsque le chauffeur a cliqué sur "Je suis arrivé" (statut officiel arrivé),
+    // jamais tant que la course est encore en approche (ACCEPTED / DRIVER_ASSIGNED / EN_ROUTE / DRIVER_ARRIVING).
+    final isExplicitlyApproaching = status == 'ACCEPTED' ||
+        status == 'DRIVER_ASSIGNED' ||
+        status == 'ASSIGNED' ||
+        status == 'EN_ROUTE' ||
+        status == 'DRIVER_EN_ROUTE' ||
+        status == 'APPROACHING' ||
+        status == 'DRIVER_ARRIVING' ||
+        status == 'ARRIVING';
+    final arrivedAtStr = arrivedAt?.toString().trim() ?? '';
+    final isArrived = !isExplicitlyApproaching &&
+        (status == 'DRIVER_ARRIVED' ||
+            status == 'ARRIVED' ||
+            status == 'DRIVER_AT_PICKUP' ||
+            status == 'AT_PICKUP' ||
+            (arrivedAtStr.isNotEmpty && arrivedAtStr.toLowerCase() != 'null'));
     if (routeObj != null) {
       final polylineStr = routeObj['polyline'] as String?;
       if (polylineStr != null && polylineStr.isNotEmpty) {
@@ -2482,7 +2496,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                                                     child: Transform.scale(
                                                       scale: 1.38,
                                                       child: SvgPicture.asset(
-                                                        'assets/icons/vectoreco.svg',
+                                                        AppConstants.assetVectorEcoIcon,
                                                         width: 86,
                                                         height: 40,
                                                         fit: BoxFit.contain,
@@ -2602,7 +2616,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
         children: [
           // 1. Bouton Appeler (Vert comme sur la capture)
           Material(
-            color: const Color(0xFF22C55E),
+            color: AppColors.greenVibrant,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               key: const ValueKey('approaching_btn_call'),
@@ -2638,7 +2652,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
           // 2. Bouton Discussion (Gris clair)
           _buildPillButton(
             key: const ValueKey('approaching_btn_discussion'),
-            svgAsset: 'assets/icons/chat-round-svgrepo-com.svg',
+            svgAsset: AppConstants.assetChatIcon,
             label: 'Discussion',
             onTap: _openChat,
           ),
@@ -2752,17 +2766,17 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     final priceText = '${widget.rideOption.price} F CFA';
     final methodUpper = (widget.paymentMethod ?? 'ESPECES').toUpperCase();
     final String paymentAsset = methodUpper.contains('WAVE')
-        ? 'assets/images/wave_logo_sq.png'
+        ? AppConstants.assetWaveLogo
         : (methodUpper.contains('ORANGE')
-            ? 'assets/images/orange_logo_sq.png'
-            : 'assets/images/cash_banknotes.png');
+            ? AppConstants.assetOrangeMoneyLogo
+            : AppConstants.assetCashLogo);
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       enableDrag: true,
       isDismissible: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       barrierColor: AppColors.pureBlack.withValues(alpha: 0.5),
       builder: (modalCtx) {
         final systemBottom = MediaQuery.of(modalCtx).padding.bottom;
@@ -3061,7 +3075,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                                       ),
                                       alignment: Alignment.center,
                                       child: SvgPicture.asset(
-                                        'assets/icons/flag-svgrepo-com.svg',
+                                        AppConstants.assetFlagIcon,
                                         width: 17,
                                         height: 17,
                                         colorFilter: const ColorFilter.mode(

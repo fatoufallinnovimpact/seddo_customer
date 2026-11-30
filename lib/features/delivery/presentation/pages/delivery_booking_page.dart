@@ -203,7 +203,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         Polyline(
           polylineId: const PolylineId('delivery_route_line'),
           points: [_pickupLocation, _destinationLocation!],
-          color: const Color(0xFF22C55E), // Vert au lieu de orange
+          color: AppColors.greenVibrant, // Vert au lieu de orange
           width: 5,
           jointType: JointType.round,
           startCap: Cap.roundCap,
@@ -241,7 +241,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
               Polyline(
                 polylineId: const PolylineId('delivery_route_line'),
                 points: route.polylinePoints,
-                color: const Color(0xFF22C55E), // Vert suivant les vraies routes
+                color: AppColors.greenVibrant, // Vert suivant les vraies routes
                 width: 5,
                 jointType: JointType.round,
                 startCap: Cap.roundCap,
@@ -373,7 +373,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
       // Pas de destination : flèche noire de navigation / recentrage GPS
       return const Icon(
         Icons.navigation_rounded,
-        color: Color(0xFF1E1E1E),
+        color: AppColors.darkMarker,
         size: 22,
       );
     }
@@ -382,11 +382,11 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
       case DeliveryCameraMode.tripOverview:
         // Affiche la vue globale -> le bouton propose d'aller à la destination (flag)
         return SvgPicture.asset(
-          'assets/icons/flag-svgrepo-com.svg',
+          AppConstants.assetFlagIcon,
           width: 22,
           height: 22,
           colorFilter: const ColorFilter.mode(
-            Color(0xFF1E1E1E),
+            AppColors.darkMarker,
             BlendMode.srcIn,
           ),
         );
@@ -394,17 +394,17 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         // Affiche la destination -> le bouton propose d'aller au départ
         return const Icon(
           Icons.hail_rounded,
-          color: Color(0xFF1E1E1E),
+          color: AppColors.darkMarker,
           size: 24,
         );
       case DeliveryCameraMode.departure:
         // Affiche le départ -> le bouton propose d'afficher tout le trajet
         return SvgPicture.asset(
-          'assets/icons/trip-svgrepo-com.svg',
+          AppConstants.assetTripIcon,
           width: 24,
           height: 24,
           colorFilter: const ColorFilter.mode(
-            Color(0xFF1E1E1E),
+            AppColors.darkMarker,
             BlendMode.srcIn,
           ),
         );
@@ -559,7 +559,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
     final topBarPadding = safeTop > 0 ? safeTop + 8 : 16.0;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.white,
       body: Stack(
         children: [
           // 1. CARTE EN PLEIN ÉCRAN (clipped vers le bas pour masquer le logo Google sur Android)
@@ -627,11 +627,11 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.white,
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.12),
+                                  color: AppColors.pureBlack.withOpacity(0.12),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),
@@ -642,7 +642,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                               style: GoogleFonts.inter(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF1E1E1E),
+                                color: AppColors.darkMarker,
                                 letterSpacing: -0.2,
                               ),
                             ),
@@ -672,7 +672,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                             alignment: Alignment.center,
                             child: const Icon(
                               Icons.hail_rounded,
-                              color: Colors.white,
+                              color: AppColors.white,
                               size: 25,
                             ),
                           ),
@@ -680,7 +680,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                             width: 2.8,
                             height: 16,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1E1E1E),
+                              color: AppColors.darkMarker,
                               borderRadius: BorderRadius.circular(1.5),
                             ),
                           ),
@@ -697,10 +697,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
             top: MediaQuery.of(context).padding.top + 10,
             left: 16,
             child: Material(
-              color: Colors.white,
+              color: AppColors.white,
               shape: const CircleBorder(),
               elevation: 4,
-              shadowColor: Colors.black.withOpacity(0.18),
+              shadowColor: AppColors.pureBlack.withOpacity(0.18),
               child: InkWell(
                 onTap: () {
                   if (_isOrderTracking) {
@@ -715,7 +715,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                   height: 44,
                   child: Icon(
                     Icons.arrow_back,
-                    color: Color(0xFF1E1E1E),
+                    color: AppColors.darkMarker,
                     size: 22,
                   ),
                 ),
@@ -732,10 +732,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
               child: Opacity(
                 opacity: floatingButtonOpacity,
                 child: Material(
-                  color: Colors.white,
+                  color: AppColors.white,
                   shape: const CircleBorder(),
                   elevation: 5,
-                  shadowColor: Colors.black.withOpacity(0.20),
+                  shadowColor: AppColors.pureBlack.withOpacity(0.20),
                   child: InkWell(
                     onTap: _onFloatingCircularButtonTap,
                     customBorder: const CircleBorder(),
@@ -804,11 +804,11 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
 
               return Container(
                 decoration: const BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.white,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black12,
+                      color: AppColors.shadowMarker,
                       blurRadius: 18,
                       offset: Offset(0, -4),
                     ),
@@ -832,7 +832,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                 child: Row(
                                   children: [
                                     Material(
-                                      color: const Color(0xFFF1F5F9),
+                                      color: AppColors.slateLightBg,
                                       shape: const CircleBorder(),
                                       child: InkWell(
                                         onTap: _collapseSheet,
@@ -842,7 +842,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                           height: 40,
                                           child: Icon(
                                             Icons.arrow_back,
-                                            color: Color(0xFF1E293B),
+                                            color: AppColors.licensePlateBg,
                                             size: 20,
                                           ),
                                         ),
@@ -857,7 +857,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                           style: GoogleFonts.inter(
                                             fontSize: 15.5,
                                             fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF0F172A),
+                                            color: AppColors.slateDark,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -865,12 +865,12 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                       ),
                                     ),
                                     Material(
-                                      color: Colors.transparent,
+                                      color: AppColors.transparent,
                                       shape: const CircleBorder(),
                                       child: IconButton(
                                         icon: const Icon(
                                           Icons.info_outline_rounded,
-                                          color: Color(0xFF64748B),
+                                          color: AppColors.neutralIconGrey,
                                           size: 22,
                                         ),
                                         onPressed: () {
@@ -894,7 +894,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                 width: 40,
                                 height: 4.5,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFE2E8F0),
+                                  color: AppColors.slateBorder,
                                   borderRadius: BorderRadius.circular(3),
                                 ),
                               ),
@@ -912,7 +912,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                     child: Image.asset(
                                       isMoto
                                           ? 'assets/images/motosansdim.png'
-                                          : 'assets/images/livcarnodimensions.png',
+                                          : AppConstants.assetDeliveryCar,
                                       fit: BoxFit.contain,
                                     ),
                                   ),
@@ -934,7 +934,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                       style: GoogleFonts.inter(
                                         fontSize: 24,
                                         fontWeight: FontWeight.w800,
-                                        color: const Color(0xFF0F172A),
+                                        color: AppColors.slateDark,
                                         letterSpacing: -0.5,
                                       ),
                                     ),
@@ -946,7 +946,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                       style: GoogleFonts.inter(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w500,
-                                        color: const Color(0xFF64748B),
+                                        color: AppColors.neutralIconGrey,
                                       ),
                                     ),
                                     const SizedBox(height: 8),
@@ -957,7 +957,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                       style: GoogleFonts.inter(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
+                                        color: AppColors.slateDark,
                                       ),
                                     ),
                                     const SizedBox(height: 14),
@@ -975,7 +975,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                 style: GoogleFonts.inter(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF1E1E1E),
+                                  color: AppColors.darkMarker,
                                   letterSpacing: -0.6,
                                 ),
                               ),
@@ -987,13 +987,13 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                               padding: const EdgeInsets.symmetric(horizontal: 18),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: AppColors.white,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                      color: const Color(0xFFF3F4F6), width: 1.2),
+                                      color: AppColors.grayBgLight, width: 1.2),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.04),
+                                      color: AppColors.pureBlack.withOpacity(0.04),
                                       blurRadius: 8,
                                       offset: const Offset(0, 2),
                                     ),
@@ -1017,14 +1017,14 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                               width: 36,
                                               height: 36,
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFF1E1E1E),
+                                                color: AppColors.darkMarker,
                                                 borderRadius:
                                                     BorderRadius.circular(10),
                                               ),
                                               alignment: Alignment.center,
                                               child: const Icon(
                                                 Icons.hail_rounded,
-                                                color: Colors.white,
+                                                color: AppColors.white,
                                                 size: 21,
                                               ),
                                             ),
@@ -1035,7 +1035,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                                 style: GoogleFonts.inter(
                                                   fontSize: 15,
                                                   fontWeight: FontWeight.w600,
-                                                  color: const Color(0xFF1E1E1E),
+                                                  color: AppColors.darkMarker,
                                                   letterSpacing: -0.2,
                                                 ),
                                                 maxLines: 1,
@@ -1051,7 +1051,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                       thickness: 0.8,
                                       indent: 64,
                                       endIndent: 16,
-                                      color: Color(0xFFF1F5F9),
+                                      color: AppColors.slateLightBg,
                                     ),
                                     InkWell(
                                       onTap: _chooseDestination,
@@ -1070,11 +1070,11 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                               height: 36,
                                               child: Center(
                                                 child: SvgPicture.asset(
-                                                  'assets/icons/flag-svgrepo-com.svg',
+                                                  AppConstants.assetFlagIcon,
                                                   width: 22,
                                                   height: 22,
                                                   colorFilter: const ColorFilter.mode(
-                                                    Color(0xFF1E1E1E),
+                                                    AppColors.darkMarker,
                                                     BlendMode.srcIn,
                                                   ),
                                                 ),
@@ -1092,8 +1092,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                                           ? FontWeight.w600
                                                           : FontWeight.w400,
                                                   color: _destinationAddress != null
-                                                      ? const Color(0xFF1E1E1E)
-                                                      : const Color(0xFF94A3B8),
+                                                      ? AppColors.darkMarker
+                                                      : AppColors.neutralPlaceholder,
                                                   letterSpacing: -0.2,
                                                 ),
                                                 maxLines: 1,
@@ -1121,7 +1121,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                     title: 'Express Moto',
                                     timeBadge: '9 min.',
                                     price: 'à partir de $_motoPrice F',
-                                    imagePath: 'assets/images/livraison.png',
+                                    imagePath: AppConstants.assetDeliveryBike,
                                     isSelected: isMoto,
                                     onTap: () => setState(
                                         () => _selectedDeliveryType = 'moto'),
@@ -1133,7 +1133,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                     title: 'Express Voiture',
                                     timeBadge: '5 min.',
                                     price: 'à partir de $_cargoPrice F',
-                                    imagePath: 'assets/images/expresscar.png',
+                                    imagePath: AppConstants.assetDeliveryExpressCar,
                                     isSelected: !isMoto,
                                     onTap: () => setState(
                                         () => _selectedDeliveryType = 'cargo'),
@@ -1158,7 +1158,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                       style: GoogleFonts.inter(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF64748B),
+                                        color: AppColors.neutralIconGrey,
                                       ),
                                     ),
                                     const SizedBox(height: 10),
@@ -1168,7 +1168,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                         vertical: 14,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF8FAFC),
+                                        color: AppColors.neutralInputBg,
                                         borderRadius: BorderRadius.circular(16),
                                       ),
                                       child: Column(
@@ -1185,7 +1185,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                             child: Divider(
                                               height: 1,
                                               thickness: 0.8,
-                                              color: Color(0xFFE2E8F0),
+                                              color: AppColors.slateBorder,
                                             ),
                                           ),
                                           _buildStepRow(
@@ -1200,7 +1200,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                             child: Divider(
                                               height: 1,
                                               thickness: 0.8,
-                                              color: Color(0xFFE2E8F0),
+                                              color: AppColors.slateBorder,
                                             ),
                                           ),
                                           _buildStepRow(
@@ -1232,10 +1232,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                       child: Container(
                         padding: EdgeInsets.fromLTRB(18, 10, 18, bottomPadding + 12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.white,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
+                              color: AppColors.pureBlack.withOpacity(0.05),
                               blurRadius: 10,
                               offset: const Offset(0, -2),
                             ),
@@ -1254,7 +1254,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                     code.toUpperCase().trim() == 'CASH';
 
                                 return Material(
-                                  color: Colors.transparent,
+                                  color: AppColors.transparent,
                                   borderRadius: BorderRadius.circular(14),
                                   child: InkWell(
                                     onTap: () =>
@@ -1298,7 +1298,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                   onPressed: _openOrderForm,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.primary,
-                                    foregroundColor: Colors.white,
+                                    foregroundColor: AppColors.white,
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
@@ -1310,7 +1310,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                     style: GoogleFonts.inter(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                                      color: AppColors.white,
                                       height: 1.15,
                                     ),
                                   ),
@@ -1322,7 +1322,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
 
                             // 3. Bouton à droite : tune (ouvre le détail) ou flèche vers le bas (replie le modal) - SANS card
                             Material(
-                              color: Colors.transparent,
+                              color: AppColors.transparent,
                               borderRadius: BorderRadius.circular(14),
                               child: InkWell(
                                 onTap: t >= 0.5 ? _collapseSheet : _expandSheet,
@@ -1335,7 +1335,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                       t >= 0.5
                                           ? Icons.keyboard_arrow_down_rounded
                                           : Icons.tune_rounded,
-                                      color: const Color(0xFF1E1E1E),
+                                      color: AppColors.darkMarker,
                                       size: 28,
                                     ),
                                   ),
@@ -1368,7 +1368,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
     final isCargo = imagePath.contains('expresscar');
 
     return Material(
-      color: isSelected ? const Color(0xFFF1F5F9) : const Color(0xFFFAFAFA),
+      color: isSelected ? AppColors.slateLightBg : AppColors.surfaceOffWhite,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -1388,11 +1388,11 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(6),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: AppColors.pureBlack.withOpacity(0.04),
                           blurRadius: 4,
                           offset: const Offset(0, 1),
                         ),
@@ -1403,7 +1403,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF475569),
+                        color: AppColors.slateTextSecondary,
                       ),
                     ),
                   ),
@@ -1423,8 +1423,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: isSelected
-                      ? const Color(0xFF0F172A)
-                      : const Color(0xFF64748B),
+                      ? AppColors.slateDark
+                      : AppColors.neutralIconGrey,
                   letterSpacing: -0.2,
                 ),
               ),
@@ -1435,8 +1435,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: isSelected
-                      ? const Color(0xFF0F172A)
-                      : const Color(0xFF94A3B8),
+                      ? AppColors.slateDark
+                      : AppColors.neutralPlaceholder,
                   letterSpacing: -0.2,
                 ),
               ),
@@ -1459,7 +1459,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
           width: 22,
           height: 22,
           decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
+            color: AppColors.slateDark,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
@@ -1468,7 +1468,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppColors.white,
             ),
           ),
         ),
@@ -1482,7 +1482,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                   letterSpacing: -0.2,
                 ),
               ),
@@ -1492,7 +1492,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                   height: 1.25,
                 ),
               ),

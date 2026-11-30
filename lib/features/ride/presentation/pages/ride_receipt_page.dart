@@ -1079,7 +1079,7 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               SvgPicture.asset(
-                'assets/icons/flag-svgrepo-com.svg',
+                AppConstants.assetFlagIcon,
                 width: AppConstants.iconSizeMd,
                 height: AppConstants.iconSizeMd,
                 colorFilter: const ColorFilter.mode(

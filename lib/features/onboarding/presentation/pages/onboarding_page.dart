@@ -59,7 +59,7 @@ class _OnboardingView extends StatelessWidget {
       listener: (context, state) {},
       builder: (context, state) {
         return Scaffold(
-          backgroundColor: const Color(0xFFFDF8F0),
+          backgroundColor: AppColors.onboardingCreamBg,
           body: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,7 +76,7 @@ class _OnboardingView extends StatelessWidget {
                     children: [
                       // SEDDO Logo Text in Brand Orange
                       SvgPicture.asset(
-                        'assets/icons/seddo_logo_orange.svg',
+                        AppConstants.assetSeddoLogoOrange,
                         height: 44,
                         alignment: Alignment.centerLeft,
                         fit: BoxFit.contain,
@@ -89,7 +89,7 @@ class _OnboardingView extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF1A1A1A),
+                          color: AppColors.textPrimary,
                           height: 1.18,
                           letterSpacing: -0.5,
                         ),
@@ -102,7 +102,7 @@ class _OnboardingView extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF555555),
+                          color: AppColors.darkGreyText,
                           height: 1.35,
                         ),
                       ),
@@ -178,10 +178,10 @@ class _OnboardingView extends StatelessWidget {
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
                                         colors: [
-                                          const Color(0xFFFDF8F0).withValues(alpha: 0.0),
-                                          const Color(0xFFFDF8F0).withValues(alpha: 0.4),
-                                          const Color(0xFFFDF8F0).withValues(alpha: 0.85),
-                                          const Color(0xFFFDF8F0),
+                                          AppColors.onboardingCreamBg.withValues(alpha: 0.0),
+                                          AppColors.onboardingCreamBg.withValues(alpha: 0.4),
+                                          AppColors.onboardingCreamBg.withValues(alpha: 0.85),
+                                          AppColors.onboardingCreamBg,
                                         ],
                                         stops: const [0.0, 0.4, 0.8, 1.0],
                                       ),
@@ -261,7 +261,7 @@ class _OnboardingView extends StatelessWidget {
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w400,
-                              color: const Color(0xFF8E8E93),
+                              color: AppColors.recentTripIconGrey,
                               height: 1.45,
                             ),
                           ),

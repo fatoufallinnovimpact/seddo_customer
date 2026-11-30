@@ -129,7 +129,7 @@ class NoDriverFoundSheet extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: SvgPicture.asset(
-                    'assets/icons/confortcar.svg',
+                    AppConstants.assetConfortCarIcon,
                     width: AppConstants.refundCarSvgSize,
                     height: AppConstants.refundCarSvgSize,
                     fit: BoxFit.contain,

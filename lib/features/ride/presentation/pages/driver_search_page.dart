@@ -251,7 +251,7 @@ class _DriverSearchPageState extends State<DriverSearchPage>
                   ),
                 ],
               ),
-              backgroundColor: const Color(0xFF16A34A),
+              backgroundColor: AppColors.greenSuccess,
               duration: const Duration(seconds: 4),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
@@ -1178,7 +1178,7 @@ class _DriverSearchPageState extends State<DriverSearchPage>
     final isConfort = widget.rideOption.type == RideType.confort;
     if (isConfort) {
       return Image.asset(
-        'assets/images/vectorclass.png',
+        AppConstants.assetVectorClass,
         key: const Key('driver_search_confort_vehicle_image'),
         width: width,
         height: height,
@@ -1191,7 +1191,7 @@ class _DriverSearchPageState extends State<DriverSearchPage>
       child: Transform.scale(
         scale: 1.24,
         child: SvgPicture.asset(
-          'assets/icons/vectoreco.svg',
+          AppConstants.assetVectorEcoIcon,
           key: const Key('driver_search_eco_vehicle_image'),
           width: width,
           height: height,
@@ -1755,7 +1755,7 @@ class _DriverSearchPageState extends State<DriverSearchPage>
                                             widget.rideOption.type ==
                                                     RideType.eco
                                                 ? 'assets/icons/ecocar.svg'
-                                                : 'assets/icons/confortcar.svg',
+                                                : AppConstants.assetConfortCarIcon,
                                             width: 21,
                                             height: 21,
                                             colorFilter:

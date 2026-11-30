@@ -37,7 +37,7 @@ class RideLiveUpdateMapper {
         rideStatus == RideStatus.inProgress) {
       phase = RideLiveUpdatePhase.inProgress;
       statusLabel = 'En route vers destination';
-      progress = overrideProgress ?? 0.05;
+      progress = overrideProgress ?? 0.0;
     } else if (statusString.contains('ARRIVED')) {
       phase = RideLiveUpdatePhase.driverArrived;
       statusLabel = 'Votre chauffeur est arrivé au point de prise en charge';

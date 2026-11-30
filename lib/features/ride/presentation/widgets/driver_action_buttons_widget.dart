@@ -36,7 +36,7 @@ class DriverActionButtonsWidget extends StatelessWidget {
             ),
             onPressed: onMessagePressed,
             icon: SvgPicture.asset(
-              'assets/icons/chat-round-svgrepo-com.svg',
+              AppConstants.assetChatIcon,
               width: 18,
               height: 18,
               colorFilter: const ColorFilter.mode(
@@ -69,7 +69,7 @@ class DriverActionButtonsWidget extends StatelessWidget {
             ),
             onPressed: onCallPressed,
             icon: SvgPicture.asset(
-              'assets/icons/call-svgrepo-com.svg',
+              AppConstants.assetCallIcon,
               width: 18,
               height: 18,
               colorFilter: const ColorFilter.mode(

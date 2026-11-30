@@ -4,6 +4,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:seddo/core/maps/manager/map_service_manager.dart';
 import 'package:seddo/core/maps/models/map_models.dart';
 import 'package:seddo/core/maps/models/map_provider.dart';
+import 'package:seddo/core/utils/app_colors.dart';
 
 /// Contrôleur unifié permettant de piloter la caméra indépendamment du fournisseur sous-jacent.
 class AppMapController {
@@ -203,7 +204,7 @@ class _AppMapViewState extends State<AppMapView> {
                   child: m.widget ??
                       const Icon(
                         Icons.location_on,
-                        color: Color(0xFFFB5B00),
+                        color: AppColors.primary,
                         size: 36,
                       ),
                 ),
@@ -270,11 +271,11 @@ class _AppMapViewState extends State<AppMapView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B).withValues(alpha: 0.90),
+        color: AppColors.licensePlateBg.withValues(alpha: 0.90),
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x33000000),
+            color: AppColors.shadowHeavy,
             blurRadius: 8,
             offset: Offset(0, 2),
           ),
@@ -286,7 +287,7 @@ class _AppMapViewState extends State<AppMapView> {
         children: [
           Icon(
             Icons.info_outline_rounded,
-            color: Color(0xFFFBBF24),
+            color: AppColors.promoBannerAirportPlane,
             size: 15,
           ),
           SizedBox(width: 7),
@@ -294,7 +295,7 @@ class _AppMapViewState extends State<AppMapView> {
             child: Text(
               'Mode secours – estimation approximative',
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.white,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),

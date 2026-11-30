@@ -24,7 +24,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       enableDrag: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => DeliveryTimeOptionInfoModal(
         title: title,
         timeOptionId: timeOptionId,
@@ -55,7 +55,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding + 16),
@@ -69,7 +69,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
               width: 40,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -82,7 +82,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
+              color: AppColors.slateDark,
               letterSpacing: -0.4,
             ),
           ),
@@ -94,7 +94,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 14.5,
               fontWeight: FontWeight.w400,
-              color: const Color(0xFF334155),
+              color: AppColors.slateDarkSecondary,
               height: 1.4,
             ),
           ),
@@ -109,7 +109,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                   ),
                 ),
               ),
@@ -118,7 +118,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
             ],
@@ -134,7 +134,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                   ),
                 ),
               ),
@@ -143,7 +143,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
             ],
@@ -158,7 +158,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
               onPressed: () => Navigator.of(context).pop(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+                foregroundColor: AppColors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),

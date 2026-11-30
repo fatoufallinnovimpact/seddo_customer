@@ -155,8 +155,8 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
           type: MaterialType.card,
           elevation: 8,
           borderRadius: BorderRadius.circular(16),
-          color: Colors.white,
-          shadowColor: Colors.black26,
+          color: AppColors.white,
+          shadowColor: AppColors.black26,
           clipBehavior: Clip.antiAlias,
           child: child,
         );
@@ -169,23 +169,23 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
             _focusNode.unfocus();
             _suggestionsController.close();
           },
-          cursorColor: const Color(0xFF0D47A1),
+          cursorColor: AppColors.tcuSecondaryBlue,
           style: GoogleFonts.inter(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Colors.black, // Noir pur et parfaitement net
+            color: AppColors.pureBlack, // Noir pur et parfaitement net
           ),
           decoration: InputDecoration(
             labelText: widget.label,
             labelStyle: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Colors.grey.shade700,
+              color: AppColors.grey700,
             ),
             floatingLabelStyle: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF0D47A1),
+              color: AppColors.tcuSecondaryBlue,
             ),
             hintText: isOrigin
                 ? 'D\'où partez-vous ? (ex: Ma position, Plateau...)'
@@ -193,7 +193,7 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
             hintStyle: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w400,
-              color: Colors.grey.shade400,
+              color: AppColors.routeTraveled,
             ),
             prefixIcon: positionLoader
                 ? const Padding(
@@ -203,7 +203,7 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Color(0xFF0D47A1),
+                        color: AppColors.tcuSecondaryBlue,
                       ),
                     ),
                   )
@@ -240,18 +240,18 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
                   )
                 : null,
             filled: true,
-            fillColor: Colors.white, // Blanc net pour éviter l'aspect grisé
+            fillColor: AppColors.white, // Blanc net pour éviter l'aspect grisé
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: Colors.grey.shade300, width: 1.2),
+              borderSide: BorderSide(color: AppColors.grey300, width: 1.2),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: Colors.grey.shade300, width: 1.2),
+              borderSide: BorderSide(color: AppColors.grey300, width: 1.2),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFF0D47A1), width: 1.8),
+              borderSide: const BorderSide(color: AppColors.tcuSecondaryBlue, width: 1.8),
             ),
             contentPadding: const EdgeInsets.symmetric(
               vertical: 14,
@@ -289,8 +289,8 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
               color: (isCurrentLocation
-                      ? const Color(0xFFD95C18)
-                      : const Color(0xFF0D47A1))
+                      ? AppColors.tcuPrimaryOrange
+                      : AppColors.tcuSecondaryBlue)
                   .withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
@@ -299,8 +299,8 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
                   ? Icons.my_location_rounded
                   : Icons.location_on_rounded,
               color: isCurrentLocation
-                  ? const Color(0xFFD95C18)
-                  : const Color(0xFF0D47A1),
+                  ? AppColors.tcuPrimaryOrange
+                  : AppColors.tcuSecondaryBlue,
               size: 18,
             ),
           ),
@@ -310,15 +310,15 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
               fontWeight: FontWeight.w600,
               fontSize: 14,
               color: isCurrentLocation
-                  ? const Color(0xFFD95C18)
-                  : Colors.black, // Haute lisibilité
+                  ? AppColors.tcuPrimaryOrange
+                  : AppColors.pureBlack, // Haute lisibilité
             ),
           ),
           subtitle: Text(
             suggestion.address,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         );
       },
@@ -338,7 +338,7 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
           children: [
             const Text(
               'Aucun résultat trouvé',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: AppColors.grey500),
             ),
             const SizedBox(height: 10),
             positionLoader
@@ -346,10 +346,10 @@ class _PlaceSearchWidgetState extends State<PlaceSearchWidget> {
                 : TextButton.icon(
                     onPressed: _useCurrentLocation,
                     icon: const Icon(Icons.my_location,
-                        color: Color(0xFF0D47A1)),
+                        color: AppColors.tcuSecondaryBlue),
                     label: const Text(
                       'Utiliser ma position actuelle',
-                      style: TextStyle(color: Color(0xFF0D47A1)),
+                      style: TextStyle(color: AppColors.tcuSecondaryBlue),
                     ),
                   ),
           ],

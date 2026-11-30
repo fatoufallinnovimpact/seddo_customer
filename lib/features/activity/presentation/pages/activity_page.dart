@@ -299,12 +299,12 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
               width: AppConstants.circularButtonSize,
               height: AppConstants.circularButtonSize,
               decoration: const BoxDecoration(
-                color: Color(0xFFF1F5F9),
+                color: AppColors.slateLightBg,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.arrow_back_rounded,
-                color: Color(0xFF0F172A),
+                color: AppColors.slateDark,
                 size: AppConstants.iconSizeMd,
               ),
             ),
@@ -330,7 +330,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF6B7280),
+                    color: AppColors.slateMuted,
                   ),
                 ),
               ],
@@ -351,7 +351,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
       ),
       padding: const EdgeInsets.all(AppConstants.spacingXs),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: AppColors.slateLightBg,
         borderRadius: BorderRadius.circular(AppConstants.radiusFull),
       ),
       child: Row(
@@ -400,7 +400,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
           vertical: AppConstants.spacingUnit,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF1E1F24) : AppColors.transparent,
+          color: isSelected ? AppColors.darkPillBg : AppColors.transparent,
           borderRadius: BorderRadius.circular(AppConstants.radiusFull),
         ),
         alignment: Alignment.center,
@@ -414,7 +414,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                 Icon(
                   icon,
                   size: 15,
-                  color: isSelected ? AppColors.white : const Color(0xFF475569),
+                  color: isSelected ? AppColors.white : AppColors.slateTextSecondary,
                 ),
                 const SizedBox(width: 5),
               ],
@@ -424,7 +424,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: isSelected ? AppColors.white : const Color(0xFF475569),
+                    color: isSelected ? AppColors.white : AppColors.slateTextSecondary,
                     letterSpacing: 0.1,
                   ),
                   maxLines: 1,
@@ -779,7 +779,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                               ),
                               const SizedBox(width: AppConstants.spacingXs),
                               SvgPicture.asset(
-                                'assets/icons/flag-svgrepo-com.svg',
+                                AppConstants.assetFlagIcon,
                                 width: AppConstants.iconSizeSm,
                                 height: AppConstants.iconSizeSm,
                                 colorFilter: const ColorFilter.mode(
@@ -1122,14 +1122,14 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     alignment: Alignment.center,
                     child: const Icon(
                       Icons.description_rounded,
                       size: 16,
-                      color: Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1139,7 +1139,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                         letterSpacing: -0.2,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -1154,7 +1154,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF64748B),
+                color: AppColors.neutralIconGrey,
               ),
             ),
           ],
@@ -1177,7 +1177,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                 height: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF111827)),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.slateCharcoal),
                 ),
               ),
             ),
@@ -1189,10 +1189,10 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: AppColors.neutralInputBg,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: const Color(0xFFE2E8F0),
+              color: AppColors.slateBorder,
               width: 0.8,
             ),
           ),
@@ -1202,7 +1202,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
               const Icon(
                 Icons.info_outline_rounded,
                 size: 18,
-                color: Color(0xFF94A3B8),
+                color: AppColors.neutralPlaceholder,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1211,7 +1211,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w400,
-                    color: const Color(0xFF64748B),
+                    color: AppColors.neutralIconGrey,
                     height: 1.45,
                   ),
                 ),
@@ -1243,12 +1243,12 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withOpacity(0.06),
+            color: AppColors.slateDark.withOpacity(0.06),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
           BoxShadow(
-            color: const Color(0xFF0F172A).withOpacity(0.03),
+            color: AppColors.slateDark.withOpacity(0.03),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -1262,7 +1262,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7ED),
+              color: AppColors.orangeLightBg,
               borderRadius: BorderRadius.circular(14),
             ),
             alignment: Alignment.center,
@@ -1285,7 +1285,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF64748B),
+                    color: AppColors.neutralIconGrey,
                     letterSpacing: -0.1,
                   ),
                 ),
@@ -1335,7 +1335,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
         : '+${refund.amountText}';
 
     return Material(
-      color: Colors.transparent,
+      color: AppColors.transparent,
       child: InkWell(
         onTap: () {
           if (refund.associatedRide != null) {
@@ -1347,11 +1347,11 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
         borderRadius: BorderRadius.circular(20),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.white,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0F172A).withOpacity(0.04),
+                color: AppColors.slateDark.withOpacity(0.04),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
@@ -1365,7 +1365,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                 Positioned.fill(
                   child: CustomPaint(
                     painter: const _LeftCornerCrescentPainter(
-                      color: Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                       thickness: 5.5,
                       radius: 20.0,
                     ),
@@ -1385,14 +1385,14 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                         width: 44,
                         height: 44,
                         decoration: const BoxDecoration(
-                          color: Color(0xFFF1F5F9),
+                          color: AppColors.slateLightBg,
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
                         child: const Icon(
                           Icons.currency_exchange_rounded,
                           size: 20,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -1407,7 +1407,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                               style: GoogleFonts.inter(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
+                                color: AppColors.slateDark,
                                 letterSpacing: -0.2,
                               ),
                               maxLines: 1,
@@ -1419,7 +1419,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                                 const Icon(
                                   Icons.access_time_rounded,
                                   size: 13,
-                                  color: Color(0xFF64748B),
+                                  color: AppColors.neutralIconGrey,
                                 ),
                                 const SizedBox(width: 5),
                                 Expanded(
@@ -1428,7 +1428,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                                     style: GoogleFonts.inter(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w400,
-                                      color: const Color(0xFF64748B),
+                                      color: AppColors.neutralIconGrey,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1451,7 +1451,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                             style: GoogleFonts.inter(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w800,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                               letterSpacing: -0.3,
                             ),
                           ),
@@ -1462,7 +1462,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                               vertical: 3.5,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
+                              color: AppColors.slateLightBg,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -1473,7 +1473,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                                       ? Icons.access_time_rounded
                                       : Icons.check_circle_outline_rounded,
                                   size: 11,
-                                  color: const Color(0xFF475569),
+                                  color: AppColors.slateTextSecondary,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -1481,7 +1481,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF475569),
+                                    color: AppColors.slateTextSecondary,
                                   ),
                                 ),
                               ],
@@ -1600,7 +1600,7 @@ class _WalletIllustration extends StatelessWidget {
                     width: 2.2,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B),
+                      color: AppColors.amberWarning,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1610,7 +1610,7 @@ class _WalletIllustration extends StatelessWidget {
                   width: 2.2,
                   height: 9,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B),
+                    color: AppColors.amberWarning,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1621,7 +1621,7 @@ class _WalletIllustration extends StatelessWidget {
                     width: 2.2,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B),
+                      color: AppColors.amberWarning,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1639,7 +1639,7 @@ class _WalletIllustration extends StatelessWidget {
               height: 14,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF93C5FD), Color(0xFF3B82F6)],
+                  colors: [AppColors.blueSkyLight, AppColors.blueHighlightText],
                 ),
                 borderRadius: BorderRadius.circular(4),
               ),
@@ -1653,7 +1653,7 @@ class _WalletIllustration extends StatelessWidget {
               width: 28,
               height: 12,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: AppColors.slateLightBg,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -1671,14 +1671,14 @@ class _WalletIllustration extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF3D414D),
-                    Color(0xFF262830),
+                    AppColors.darkBadgeGradientStart,
+                    AppColors.darkBadgeGradientEnd,
                   ],
                 ),
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.35),
+                    color: AppColors.pureBlack.withOpacity(0.35),
                     blurRadius: 8,
                     offset: const Offset(0, 4),
                   ),
@@ -1694,7 +1694,7 @@ class _WalletIllustration extends StatelessWidget {
                       width: 17,
                       height: 14,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF1E2026),
+                        color: AppColors.darkBadgeBorder,
                         borderRadius: BorderRadius.only(
                           topLeft: Radius.circular(5),
                           bottomLeft: Radius.circular(5),
@@ -1706,7 +1706,7 @@ class _WalletIllustration extends StatelessWidget {
                         width: 5,
                         height: 5,
                         decoration: const BoxDecoration(
-                          color: Color(0xFFCBD5E1),
+                          color: AppColors.slateBorderLight,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -1730,18 +1730,18 @@ class _WalletIllustration extends StatelessWidget {
                   center: Alignment(-0.2, -0.3),
                   radius: 0.9,
                   colors: [
-                    Color(0xFFFFFFFF),
-                    Color(0xFFCBD5E1),
-                    Color(0xFF94A3B8),
+                    AppColors.white,
+                    AppColors.slateBorderLight,
+                    AppColors.neutralPlaceholder,
                   ],
                 ),
                 border: Border.all(
-                  color: const Color(0xFFF8FAFC),
+                  color: AppColors.neutralInputBg,
                   width: 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.35),
+                    color: AppColors.pureBlack.withOpacity(0.35),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -1753,7 +1753,7 @@ class _WalletIllustration extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
-                  color: const Color(0xFF334155),
+                  color: AppColors.slateDarkSecondary,
                 ),
               ),
             ),

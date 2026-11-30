@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:seddo/core/maps/seddo_maps.dart';
+import 'package:seddo/core/utils/app_colors.dart';
 
 /// Exemple concret d'intégration dans l'écran de réservation VTC Seddo.
 /// Démontre :
@@ -44,15 +45,15 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
         position: _pickupLocation,
         widget: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFFB5B00),
+            color: AppColors.primary,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 3),
+            border: Border.all(color: AppColors.white, width: 3),
             boxShadow: const [
-              BoxShadow(color: Colors.black26, blurRadius: 6),
+              BoxShadow(color: AppColors.black26, blurRadius: 6),
             ],
           ),
           child: const Center(
-            child: Icon(Icons.my_location, color: Colors.white, size: 20),
+            child: Icon(Icons.my_location, color: AppColors.white, size: 20),
           ),
         ),
       ),
@@ -66,15 +67,15 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
           position: _destinationLocation!,
           widget: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
+              color: AppColors.slateDark,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: AppColors.white, width: 3),
               boxShadow: const [
-                BoxShadow(color: Colors.black26, blurRadius: 6),
+                BoxShadow(color: AppColors.black26, blurRadius: 6),
               ],
             ),
             child: const Center(
-              child: Icon(Icons.flag_rounded, color: Colors.white, size: 20),
+              child: Icon(Icons.flag_rounded, color: AppColors.white, size: 20),
             ),
           ),
         ),
@@ -154,7 +155,7 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
                 AppMapPolyline(
                   id: 'ride_route',
                   points: _routePoints,
-                  color: const Color(0xFFFB5B00),
+                  color: AppColors.primary,
                   width: 5,
                 ),
             },
@@ -166,11 +167,11 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
             top: 50,
             left: 16,
             child: Material(
-              color: Colors.white,
+              color: AppColors.white,
               elevation: 4,
               shape: const CircleBorder(),
               child: IconButton(
-                icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
+                icon: const Icon(Icons.arrow_back, color: AppColors.slateDark),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),
@@ -184,11 +185,11 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.white,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x1A000000),
+                    color: AppColors.shadowBlack10,
                     blurRadius: 16,
                     offset: Offset(0, 4),
                   ),
@@ -203,7 +204,7 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -231,7 +232,7 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: AppColors.neutralInputBg,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -239,15 +240,15 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
                         children: [
                           Column(
                             children: [
-                              const Text('Distance', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                              const Text('Distance', style: TextStyle(color: AppColors.neutralIconGrey, fontSize: 12)),
                               const SizedBox(height: 2),
                               Text(_distanceText, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                             ],
                           ),
-                          Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
+                          Container(width: 1, height: 28, color: AppColors.slateBorder),
                           Column(
                             children: [
-                              const Text('Durée estimée', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                              const Text('Durée estimée', style: TextStyle(color: AppColors.neutralIconGrey, fontSize: 12)),
                               const SizedBox(height: 2),
                               Text(_durationText, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                             ],
@@ -261,7 +262,7 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
                       height: 48,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F172A),
+                          backgroundColor: AppColors.slateDark,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -273,7 +274,7 @@ class _RideBookingMapExamplePageState extends State<RideBookingMapExamplePage> {
                         },
                         child: const Text(
                           'Confirmer la commande',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),

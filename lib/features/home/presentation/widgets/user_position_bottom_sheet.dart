@@ -412,7 +412,7 @@ class _UserPositionBottomSheetState extends State<UserPositionBottomSheet> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       SvgPicture.asset(
-                                        'assets/icons/edit-pencil-line-01-svgrepo-com.svg',
+                                        AppConstants.assetEditPencilIcon,
                                         width: AppConstants.iconSizeSm,
                                         height: AppConstants.iconSizeSm,
                                         colorFilter: const ColorFilter.mode(
@@ -499,7 +499,7 @@ class _UserPositionBottomSheetState extends State<UserPositionBottomSheet> {
                   Expanded(
                     child: _buildActionButton(
                       title: 'common.share'.tr(),
-                      svgAsset: 'assets/icons/share-svgrepo-com.svg',
+                      svgAsset: AppConstants.assetShareIcon,
                       onTap: _shareLocation,
                     ),
                   ),

@@ -2,7 +2,7 @@ name: seddo
 description: "A new Flutter project."
 publish_to: 'none' 
 
-version: 1.0.0+32
+version: 1.0.0+33
 
 environment:
   sdk: ^3.12.2
@@ -58,13 +58,42 @@ flutter:
 
   uses-material-design: true
 
-  # Assets
+  # Assets (liste explicite des images utilisées pour exclure ~6 Mo d'assets inutilisés du bundle final sans rien supprimer du dépôt)
   assets:
     - assets/icons/
-    - assets/images/
-    - assets/images/tcu/
-    - assets/transit/
-    - assets/transit/icons/
+    - assets/images/box.jpg
+    - assets/images/bus-removebg.png
+    - assets/images/car.png
+    - assets/images/cargo.png
+    - assets/images/carr.png
+    - assets/images/cash_banknotes.png
+    - assets/images/confort_car_marker.png
+    - assets/images/course_car.png
+    - assets/images/express.png
+    - assets/images/expresscar.png
+    - assets/images/fr.jpg
+    - assets/images/images.png
+    - assets/images/livcarnodimensions.png
+    - assets/images/livraison.png
+    - assets/images/livrcar.png
+    - assets/images/motodim.webp
+    - assets/images/motosansdim.png
+    - assets/images/onboarding_bg_hd.png
+    - assets/images/orange_logo_sq.png
+    - assets/images/seddo_car.png
+    - assets/images/sn.jpg
+    - assets/images/unnamed.png
+    - assets/images/vectorclass.png
+    - assets/images/wave_logo_sq.png
+    - assets/images/tcu/aftu_bus.png
+    - assets/images/tcu/brt_bus.png
+    - assets/images/tcu/ddd_bus.png
+    - assets/images/tcu/ter_train.png
+    - assets/transit/aftu.png
+    - assets/transit/arretbus.png
+    - assets/transit/brt.png
+    - assets/transit/dddk.png
+    - assets/transit/switch.svg
     - assets/translations/
     - assets/map_style.json
     - shorebird.yaml

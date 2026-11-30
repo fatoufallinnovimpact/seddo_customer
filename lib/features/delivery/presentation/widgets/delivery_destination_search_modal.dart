@@ -4,9 +4,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/core/utils/map_config.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
 import 'package:seddo/features/home/presentation/pages/pickup_map_location_picker_page.dart';
+import 'package:seddo/services/app_params_service.dart';
 import 'package:seddo/services/places_service.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Modal de recherche d'adresse de livraison avec autocomplétion Google Places
 class DeliveryDestinationSearchModal extends StatefulWidget {
@@ -36,7 +39,7 @@ class DeliveryDestinationSearchModal extends StatefulWidget {
     return showModalBottomSheet<PlaceSearchResult>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -63,10 +66,14 @@ class _DeliveryDestinationSearchModalState
   List<PlaceSuggestion> _suggestions = [];
   bool _isLoading = false;
   Timer? _debounceTimer;
+  int _searchRequestId = 0;
 
   @override
   void initState() {
     super.initState();
+    if (!MapConfig.hasRemoteKeys) {
+      AppParamsService().initParams();
+    }
     if (widget.initialSearch != null && widget.initialSearch!.isNotEmpty) {
       _searchController.text = widget.initialSearch!;
       _performSearch(widget.initialSearch!);
@@ -84,6 +91,7 @@ class _DeliveryDestinationSearchModalState
   void _onSearchChanged(String query) {
     _debounceTimer?.cancel();
     if (query.trim().isEmpty) {
+      _searchRequestId++;
       setState(() {
         _suggestions = [];
         _isLoading = false;
@@ -91,26 +99,28 @@ class _DeliveryDestinationSearchModalState
       return;
     }
 
+    setState(() {});
     _debounceTimer = Timer(const Duration(milliseconds: 250), () {
       _performSearch(query.trim());
     });
   }
 
   Future<void> _performSearch(String query) async {
+    final requestId = ++_searchRequestId;
     setState(() => _isLoading = true);
     try {
       final results = await widget.placesService.autocomplete(
         query,
         userLocation: widget.pickupLocation,
       );
-      if (mounted) {
+      if (mounted && requestId == _searchRequestId) {
         setState(() {
           _suggestions = results;
           _isLoading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && requestId == _searchRequestId) {
         setState(() => _isLoading = false);
       }
     }
@@ -189,7 +199,7 @@ class _DeliveryDestinationSearchModalState
               width: 40,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -201,7 +211,7 @@ class _DeliveryDestinationSearchModalState
             child: Row(
               children: [
                 Material(
-                  color: const Color(0xFFF1F5F9),
+                  color: AppColors.slateLightBg,
                   shape: const CircleBorder(),
                   child: InkWell(
                     onTap: () => Navigator.of(context).pop(),
@@ -211,7 +221,7 @@ class _DeliveryDestinationSearchModalState
                       height: 36,
                       child: Icon(
                         Icons.close_rounded,
-                        color: Color(0xFF1E293B),
+                        color: AppColors.licensePlateBg,
                         size: 20,
                       ),
                     ),
@@ -227,7 +237,7 @@ class _DeliveryDestinationSearchModalState
                     style: GoogleFonts.inter(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                 ),
@@ -242,9 +252,9 @@ class _DeliveryDestinationSearchModalState
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.neutralInputBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                border: Border.all(color: AppColors.slateBorder, width: 1),
               ),
               child: Row(
                 children: [
@@ -253,7 +263,7 @@ class _DeliveryDestinationSearchModalState
                     const Icon(
                       Icons.inventory_2_outlined,
                       size: 20,
-                      color: Color(0xFF64748B),
+                      color: AppColors.neutralIconGrey,
                     )
                   else
                     SizedBox(
@@ -261,11 +271,11 @@ class _DeliveryDestinationSearchModalState
                       height: 22,
                       child: Center(
                         child: SvgPicture.asset(
-                          'assets/icons/flag-svgrepo-com.svg',
+                          AppConstants.assetFlagIcon,
                           width: 18,
                           height: 18,
                           colorFilter: const ColorFilter.mode(
-                            Color(0xFF64748B),
+                            AppColors.neutralIconGrey,
                             BlendMode.srcIn,
                           ),
                         ),
@@ -281,7 +291,7 @@ class _DeliveryDestinationSearchModalState
                       style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                       ),
                       decoration: InputDecoration(
                         hintText: widget.isPickup
@@ -290,7 +300,7 @@ class _DeliveryDestinationSearchModalState
                         hintStyle: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w400,
-                          color: const Color(0xFF94A3B8),
+                          color: AppColors.neutralPlaceholder,
                         ),
                         border: InputBorder.none,
                         isDense: true,
@@ -304,7 +314,7 @@ class _DeliveryDestinationSearchModalState
                       icon: const Icon(
                         Icons.clear_rounded,
                         size: 18,
-                        color: Color(0xFF94A3B8),
+                        color: AppColors.neutralPlaceholder,
                       ),
                       onPressed: () {
                         _searchController.clear();
@@ -349,7 +359,7 @@ class _DeliveryDestinationSearchModalState
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         Text(
@@ -359,7 +369,7 @@ class _DeliveryDestinationSearchModalState
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -367,7 +377,7 @@ class _DeliveryDestinationSearchModalState
                   ),
                   const Icon(
                     Icons.chevron_right_rounded,
-                    color: Color(0xFF94A3B8),
+                    color: AppColors.neutralPlaceholder,
                     size: 20,
                   ),
                 ],
@@ -375,7 +385,7 @@ class _DeliveryDestinationSearchModalState
             ),
           ),
 
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 1, color: AppColors.slateLightBg),
 
           if (_isLoading)
             const Padding(
@@ -402,7 +412,7 @@ class _DeliveryDestinationSearchModalState
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
                           fontSize: 14,
-                          color: const Color(0xFF94A3B8),
+                          color: AppColors.neutralPlaceholder,
                         ),
                       ),
                     ),
@@ -414,7 +424,7 @@ class _DeliveryDestinationSearchModalState
                       height: 1,
                       indent: 64,
                       endIndent: 16,
-                      color: Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                     ),
                     itemBuilder: (context, index) {
                       final item = _suggestions[index];
@@ -428,13 +438,13 @@ class _DeliveryDestinationSearchModalState
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
+                            color: AppColors.slateLightBg,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           alignment: Alignment.center,
                           child: const Icon(
                             Icons.location_on_rounded,
-                            color: Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                             size: 20,
                           ),
                         ),
@@ -443,7 +453,7 @@ class _DeliveryDestinationSearchModalState
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -454,7 +464,7 @@ class _DeliveryDestinationSearchModalState
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w400,
-                                  color: const Color(0xFF64748B),
+                                  color: AppColors.neutralIconGrey,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -466,7 +476,7 @@ class _DeliveryDestinationSearchModalState
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF94A3B8),
+                                  color: AppColors.neutralPlaceholder,
                                 ),
                               )
                             : null,

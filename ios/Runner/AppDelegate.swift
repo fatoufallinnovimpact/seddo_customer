@@ -180,7 +180,7 @@ import ActivityKit
     let status = args["phase"] as? String ?? "driverAssigned"
     let statusLabel = args["statusLabel"] as? String ?? "Chauffeur assigné"
     let etaMinutes = args["etaMinutes"] as? Int ?? 5
-    let progress = (args["progress"] as? NSNumber)?.doubleValue ?? (args["progress"] as? Double) ?? 0.05
+    let progress = (args["progress"] as? NSNumber)?.doubleValue ?? (args["progress"] as? Double) ?? 0.0
     let timestamp = args["updatedAtTimestamp"] as? Int ?? Int(Date().timeIntervalSince1970 * 1000)
 
     let attributes = RideActivityAttributes(
@@ -291,7 +291,7 @@ import ActivityKit
     let status = args["phase"] as? String ?? "inProgress"
     let statusLabel = args["statusLabel"] as? String ?? ""
     let etaMinutes = args["etaMinutes"] as? Int ?? 0
-    let progress = (args["progress"] as? NSNumber)?.doubleValue ?? (args["progress"] as? Double) ?? 0.05
+    let progress = (args["progress"] as? NSNumber)?.doubleValue ?? (args["progress"] as? Double) ?? 0.0
     let timestamp = args["updatedAtTimestamp"] as? Int ?? Int(Date().timeIntervalSince1970 * 1000)
     let driverName = args["driverName"] as? String
     let carModel = args["carModel"] as? String

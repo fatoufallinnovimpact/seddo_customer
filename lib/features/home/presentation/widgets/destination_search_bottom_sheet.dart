@@ -14,6 +14,7 @@ import 'package:seddo/services/network_connectivity_service.dart';
 import 'package:seddo/services/places_service.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/ride/presentation/widgets/offline_modal_sheet.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Résultat retourné par le bottom sheet de recherche :
 /// Contient le point de départ (potentiellement modifié/rechoisi par l'utilisateur)
@@ -753,7 +754,7 @@ class _DestinationSearchBottomSheetState
                     child: Row(
                       children: [
                         SvgPicture.asset(
-                          'assets/icons/flag-svgrepo-com.svg',
+                          AppConstants.assetFlagIcon,
                           width: 24,
                           height: 24,
                           colorFilter: const ColorFilter.mode(
@@ -933,7 +934,7 @@ class _DestinationSearchBottomSheetState
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF3F4F6),
+                                      color: AppColors.grayBgLight,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     alignment: Alignment.center,
@@ -948,7 +949,7 @@ class _DestinationSearchBottomSheetState
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF3F4F6),
+                                      color: AppColors.grayBgLight,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     alignment: Alignment.center,
@@ -963,7 +964,7 @@ class _DestinationSearchBottomSheetState
                                     width: 44,
                                     height: 44,
                                     decoration: const BoxDecoration(
-                                      color: Color(0xFFF3F4F6),
+                                      color: AppColors.grayBgLight,
                                       shape: BoxShape.circle,
                                     ),
                                     child: const Icon(
@@ -1068,7 +1069,7 @@ class _DestinationSearchBottomSheetState
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF3F4F6),
+                                      color: AppColors.grayBgLight,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     alignment: Alignment.center,
@@ -1083,7 +1084,7 @@ class _DestinationSearchBottomSheetState
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF3F4F6),
+                                      color: AppColors.grayBgLight,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     alignment: Alignment.center,
@@ -1098,7 +1099,7 @@ class _DestinationSearchBottomSheetState
                                     width: 44,
                                     height: 44,
                                     decoration: const BoxDecoration(
-                                      color: Color(0xFFF3F4F6),
+                                      color: AppColors.grayBgLight,
                                       shape: BoxShape.circle,
                                     ),
                                     child: const Icon(

@@ -129,7 +129,7 @@ class _NotificationsModalState extends State<NotificationsModal> {
       decoration: const BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppConstants.radiusTwentyFour),
+          top: Radius.circular(AppConstants.radiusSheet),
         ),
         boxShadow: [
           BoxShadow(
@@ -141,7 +141,7 @@ class _NotificationsModalState extends State<NotificationsModal> {
       ),
       padding: EdgeInsets.fromLTRB(
         AppConstants.spacingTwenty,
-        AppConstants.spacingUnitXl,
+        AppConstants.spacingUnitLg,
         AppConstants.spacingTwenty,
         bottomPadding > 0
             ? bottomPadding + AppConstants.spacingMd
@@ -157,37 +157,59 @@ class _NotificationsModalState extends State<NotificationsModal> {
               width: AppConstants.handleWidth,
               height: AppConstants.handleHeight,
               decoration: BoxDecoration(
-                color: AppColors.grayBorderDivider,
+                color: AppColors.dragHandle,
                 borderRadius: BorderRadius.circular(AppConstants.radiusXs),
               ),
             ),
           ),
-          const SizedBox(height: AppConstants.spacingMd),
+          const SizedBox(height: AppConstants.spacingTwenty),
 
-          // Header: Icon + "Préférences de notification" + Close button
+          // Header: Monochrome icon + Title + Saving indicator + Close button
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(AppConstants.spacingS),
+                width: AppConstants.circularButtonSize,
+                height: AppConstants.circularButtonSize,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                  color: AppColors.surfaceGrey,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+                  border: Border.all(
+                    color: AppColors.cardBorder,
+                    width: 1,
+                  ),
                 ),
+                alignment: Alignment.center,
                 child: const Icon(
-                  Icons.notifications_active_rounded,
-                  size: AppConstants.iconSizeDefault,
-                  color: AppColors.primary,
+                  Icons.notifications_none_rounded,
+                  size: AppConstants.iconSizeLg,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(width: AppConstants.spacingUnit),
+              const SizedBox(width: AppConstants.spacingUnitLg),
               Expanded(
-                child: Text(
-                  'Préférences de notification',
-                  style: GoogleFonts.inter(
-                    fontSize: AppConstants.fontLg,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Préférences de notification',
+                      style: GoogleFonts.inter(
+                        fontSize: AppConstants.fontXl,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: AppConstants.spacingXxs),
+                    Text(
+                      'Choisissez comment Seddo vous informe',
+                      style: GoogleFonts.inter(
+                        fontSize: AppConstants.fontSm,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (_isSaving)
@@ -199,7 +221,7 @@ class _NotificationsModalState extends State<NotificationsModal> {
                     child: CircularProgressIndicator(
                       strokeWidth: AppConstants.spacingXxs,
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        AppColors.primary,
+                        AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -209,42 +231,64 @@ class _NotificationsModalState extends State<NotificationsModal> {
                 onTap: () => Navigator.of(context).pop(_user),
                 behavior: HitTestBehavior.opaque,
                 child: Container(
-                  padding: const EdgeInsets.all(AppConstants.spacingXs),
-                  decoration: const BoxDecoration(shape: BoxShape.circle),
+                  width: AppConstants.accountMenuIconCircleSize,
+                  height: AppConstants.accountMenuIconCircleSize,
+                  decoration: const BoxDecoration(
+                    color: AppColors.surfaceGrey,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
                   child: const Icon(
-                    Icons.close,
+                    Icons.close_rounded,
                     color: AppColors.textPrimary,
-                    size: AppConstants.iconSizeLg,
+                    size: AppConstants.iconSizeMd,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppConstants.spacingMd),
+          const SizedBox(height: AppConstants.spacingTwenty),
 
-          // Switch 1: Notifications push
-          _buildSwitchTile(
-            key: const Key('notifications_modal_push_switch'),
-            title: 'Notifications push',
-            subtitle: 'Alertes en direct lors des courses et messages',
-            value: _notifyPush,
-            onChanged: (val) => _updatePreference(notifyPush: val),
-            icon: Icons.notifications_none_rounded,
-          ),
-          const Divider(
-            height: AppConstants.spacingTwenty,
-            thickness: AppConstants.spacingTiny,
-            color: AppColors.subtleDivider,
-          ),
-
-          // Switch 2: SMS de secours
-          _buildSwitchTile(
-            key: const Key('notifications_modal_sms_switch'),
-            title: 'SMS de secours',
-            subtitle: 'Recevoir un SMS en cas de perte de connexion réseau',
-            value: _notifySms,
-            onChanged: (val) => _updatePreference(notifySms: val),
-            icon: Icons.sms_outlined,
+          // Grouped monochrome preferences card
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.grayBgSubtle,
+              borderRadius: BorderRadius.circular(AppConstants.radiusCard),
+              border: Border.all(
+                color: AppColors.cardBorder,
+                width: 1,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Switch 1: Notifications push
+                _buildSwitchTile(
+                  key: const Key('notifications_modal_push_switch'),
+                  title: 'Notifications push',
+                  subtitle: 'Alertes en direct lors des courses et messages',
+                  value: _notifyPush,
+                  onChanged: (val) => _updatePreference(notifyPush: val),
+                  icon: Icons.notifications_active_outlined,
+                ),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: AppConstants.spacingMd,
+                  endIndent: AppConstants.spacingMd,
+                  color: AppColors.divider,
+                ),
+                // Switch 2: SMS de secours
+                _buildSwitchTile(
+                  key: const Key('notifications_modal_sms_switch'),
+                  title: 'SMS de secours',
+                  subtitle: 'Recevoir un SMS en cas de perte de connexion réseau',
+                  value: _notifySms,
+                  onChanged: (val) => _updatePreference(notifySms: val),
+                  icon: Icons.sms_outlined,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -260,20 +304,29 @@ class _NotificationsModalState extends State<NotificationsModal> {
     required IconData icon,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingXs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingMd,
+        vertical: AppConstants.spacingUnitXl,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(AppConstants.spacingSm),
+            width: AppConstants.circularButtonSize,
+            height: AppConstants.circularButtonSize,
             decoration: BoxDecoration(
-              color: AppColors.surfaceGrey,
-              borderRadius: BorderRadius.circular(AppConstants.radiusItem),
+              color: value ? AppColors.buttonBlack : AppColors.white,
+              borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+              border: Border.all(
+                color: value ? AppColors.buttonBlack : AppColors.cardBorder,
+                width: 1,
+              ),
             ),
+            alignment: Alignment.center,
             child: Icon(
               icon,
               size: AppConstants.iconSizeMd,
-              color: AppColors.textPrimary,
+              color: value ? AppColors.white : AppColors.textSecondary,
             ),
           ),
           const SizedBox(width: AppConstants.spacingUnitXl),
@@ -289,24 +342,28 @@ class _NotificationsModalState extends State<NotificationsModal> {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: AppConstants.spacingXxs),
+                const SizedBox(height: AppConstants.spacingXs),
                 Text(
                   subtitle,
                   style: GoogleFonts.inter(
                     fontSize: AppConstants.fontSm,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
+                    height: 1.35,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: AppConstants.spacingSm),
+          const SizedBox(width: AppConstants.spacingUnit),
           Switch.adaptive(
             key: key,
             value: value,
-            activeThumbColor: AppColors.primary,
-            activeTrackColor: AppColors.primary.withValues(alpha: 0.35),
+            activeThumbColor: AppColors.white,
+            activeTrackColor: AppColors.buttonBlack,
+            inactiveThumbColor: AppColors.white,
+            inactiveTrackColor: AppColors.grayBorderMedium,
+            trackOutlineColor: WidgetStateProperty.all(AppColors.transparent),
             onChanged: onChanged,
           ),
         ],

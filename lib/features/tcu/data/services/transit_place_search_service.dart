@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:seddo/core/utils/map_config.dart';
+import 'package:seddo/services/app_params_service.dart';
 import 'package:seddo/services/places_service.dart';
 import '../models/transit/PlaceModel.dart';
 
@@ -27,7 +28,10 @@ class TransitPlaceSearchService {
     final clean = query.trim().toLowerCase();
     if (clean.isEmpty) return [];
 
-    // 1. Recherche en direct avec les vraies clés Google Maps (Places API New)
+    // 1. Recherche en direct avec les clés Google Maps récupérées depuis GET /v1/app/params
+    if (!MapConfig.hasRemoteKeys) {
+      await AppParamsService().initParams();
+    }
     List<PlaceModel> remoteMatches = [];
     final apiKey = MapConfig.apiKey;
     if (apiKey.isNotEmpty) {
@@ -189,7 +193,10 @@ class TransitPlaceSearchService {
 
   /// Géocodage inverse : Coordonnées GPS -> PlaceModel (Google Geocoding d'abord, Nominatim en secours)
   Future<PlaceModel> reverseGeocode(double lat, double lon) async {
-    // 1. Google Maps Geocoding officiel avec la vraie clé Maps
+    // 1. Google Maps Geocoding officiel avec la clé Maps de GET /v1/app/params
+    if (!MapConfig.hasRemoteKeys) {
+      await AppParamsService().initParams();
+    }
     final apiKey = MapConfig.apiKey;
     if (apiKey.isNotEmpty) {
       try {

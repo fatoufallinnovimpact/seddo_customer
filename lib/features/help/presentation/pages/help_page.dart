@@ -119,12 +119,12 @@ class _HelpPageView extends StatelessWidget {
               width: AppConstants.circularButtonSize,
               height: AppConstants.circularButtonSize,
               decoration: const BoxDecoration(
-                color: Color(0xFFF1F5F9),
+                color: AppColors.slateLightBg,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.arrow_back_rounded,
-                color: Color(0xFF0F172A),
+                color: AppColors.slateDark,
                 size: AppConstants.iconSizeMd,
               ),
             ),

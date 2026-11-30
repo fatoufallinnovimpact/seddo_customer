@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:latlong2/latlong.dart' as osm;
+import 'package:seddo/core/utils/app_colors.dart';
 
 /// Coordonnées géographiques universelles (indépendantes du fournisseur).
 class MapLatLng {
@@ -156,7 +157,7 @@ class AppMapPolyline {
   const AppMapPolyline({
     required this.id,
     required this.points,
-    this.color = const Color(0xFFFB5B00),
+    this.color = AppColors.primary,
     this.width = 5,
   });
 }

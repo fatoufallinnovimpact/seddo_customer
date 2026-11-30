@@ -163,7 +163,7 @@ class _RideMapCameraToggleButtonState extends State<RideMapCameraToggleButton> {
       case RideMapCameraMode.tripOverview:
         // La carte affiche tout le trajet -> Le bouton montre le drapeau d'arrivée
         return SvgPicture.asset(
-          'assets/icons/flag-svgrepo-com.svg',
+          AppConstants.assetFlagIcon,
           width: 22,
           height: 22,
           colorFilter: const ColorFilter.mode(
@@ -183,7 +183,7 @@ class _RideMapCameraToggleButtonState extends State<RideMapCameraToggleButton> {
       case RideMapCameraMode.departure:
         // La carte est au départ -> Le bouton montre l'icône de vue d'ensemble du trajet
         return SvgPicture.asset(
-          'assets/icons/trip-svgrepo-com.svg',
+          AppConstants.assetTripIcon,
           width: 24,
           height: 24,
           colorFilter: const ColorFilter.mode(

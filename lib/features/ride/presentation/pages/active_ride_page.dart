@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:seddo/core/navigation/slide_page_route.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
@@ -21,9 +20,13 @@ import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
 import 'package:seddo/features/ride/presentation/pages/driver_chat_page.dart';
 import 'package:seddo/features/ride/presentation/pages/in_app_call_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_booking_page.dart';
+import 'package:seddo/features/ride/presentation/pages/ride_help_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_rating_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_cancelled_page.dart';
 import 'package:seddo/features/ride/presentation/pages/shared_ride_tracking_page.dart';
+import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
+import 'package:seddo/features/safety/data/models/safety_contact_model.dart';
+import 'package:seddo/features/safety/data/services/safety_service.dart';
 import 'package:seddo/features/ride/data/services/active_ride_offline_storage.dart';
 import 'package:seddo/features/ride/presentation/widgets/active_ride_offline_banner.dart';
 import 'package:seddo/services/network_connectivity_service.dart';
@@ -38,15 +41,16 @@ import 'package:seddo/services/route_service.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:seddo/features/ride/presentation/utils/vehicle_color_helper.dart';
 import 'package:seddo/features/ride/presentation/widgets/active_driver_card_widget.dart';
+import 'package:seddo/features/ride/presentation/widgets/driver_avatar_widget.dart';
 import 'package:seddo/features/ride/presentation/widgets/driver_action_buttons_widget.dart';
 import 'package:seddo/features/ride/presentation/widgets/ride_map_camera_toggle_button.dart';
 import 'package:seddo/features/home/presentation/widgets/map_marker_helper.dart';
 import 'package:seddo/features/ride/presentation/widgets/offline_emergency_sheet.dart';
 import 'package:seddo/features/safety/presentation/widgets/safety_modal_widget.dart';
 import 'package:seddo/features/ride/presentation/widgets/ride_sos_bottom_sheet.dart';
+import 'package:seddo/features/ride/presentation/widgets/ride_share_modal.dart';
 import 'package:seddo/features/ride/data/services/ride_live_update_service_impl.dart';
 import 'package:seddo/features/ride/domain/models/ride_live_update_data.dart';
-import 'package:seddo/features/ride/presentation/widgets/ride_action_tile_widget.dart';
 
 /// Écran de suivi du trajet en cours avec chauffeur :
 /// - Floating top bar with back button, center status, and red safety siren button
@@ -128,7 +132,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
         canPop: false,
         child: Dialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.white,
           insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
           child: Padding(
             padding: const EdgeInsets.all(22),
@@ -139,14 +143,14 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                   width: 64,
                   height: 64,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFFEE2E2),
+                    color: AppColors.cancelLightBg,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
                   child: const Icon(
                     Icons.cancel_rounded,
                     size: 38,
-                    color: Color(0xFFDC2626),
+                    color: AppColors.cancelRed,
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -156,7 +160,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                   style: GoogleFonts.inter(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     letterSpacing: -0.4,
                   ),
                 ),
@@ -167,7 +171,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w400,
-                    color: const Color(0xFF64748B),
+                    color: AppColors.neutralIconGrey,
                     height: 1.45,
                   ),
                 ),
@@ -199,7 +203,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                       style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: AppColors.white,
                       ),
                     ),
                   ),
@@ -229,7 +233,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralIconGrey,
                       ),
                     ),
                   ),
@@ -320,6 +324,14 @@ class _ActiveRidePageState extends State<ActiveRidePage>
   bool _isCheckingConnectivity = false;
   String? _paymentMethod;
   String? _paymentPhone;
+  bool _shareLocationWithDriver = true;
+  bool _isRideShared = false;
+  String? _sharedRideUrl;
+  String? _sharedRideToken;
+  final List<String> _sharedContactNames = [];
+  final Set<String> _sharedContactPhones = {};
+  List<SafetyContactModel> _trustedContacts = const [];
+  late final DateTime _rideStartedAt;
   DateTime _lastLiveUpdateSync = DateTime.fromMillisecondsSinceEpoch(0);
 
   // Realtime Socket.IO streams & stale location tracking (PDF Seddo)
@@ -349,6 +361,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
     _isOffline = widget.isOffline;
     _paymentMethod = widget.paymentMethod;
     _paymentPhone = widget.paymentPhone;
+    _rideStartedAt = DateTime.now();
     _traffic = List<TrafficSegmentModel>.from(widget.rideOption.traffic);
     _currentSheetExtent = _isOffline ? 0.25 : 0.38;
     _initRoute();
@@ -370,6 +383,16 @@ class _ActiveRidePageState extends State<ActiveRidePage>
           _onNetworkRestored();
         }
       });
+    }
+
+    if (!isTest) {
+      SafetyService().fetchEmergencyContacts().then((contacts) {
+        if (mounted && contacts.isNotEmpty) {
+          setState(() {
+            _trustedContacts = contacts;
+          });
+        }
+      }).catchError((_) {});
     }
 
     final effectiveRideId =
@@ -538,6 +561,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
 
           if (event.remainingPoints.length >= 2 && !isOlderVersion) {
             final remainingDistM = event.remainingM ??
+                event.distanceMeters ??
                 _calculatePolylineDistanceMeters(event.remainingPoints);
             setState(() {
               _hasBackendRemainingPoints = true;
@@ -549,7 +573,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                 _traffic = event.traffic;
               }
               _recordLiveTripRemaining(remainingDistM, fromTelemetry: true);
-              _progressRatio = _computeLiveTripProgress();
+              _progressRatio = _computeRouteProgress(remainingDistM);
               _remainingDistanceKm = remainingDistM / 1000.0;
             });
           } else if (event.traffic.isNotEmpty) {
@@ -570,7 +594,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
           if (effectiveRemainingM != null && effectiveRemainingM > 0) {
             _telemetryRemainingMeters = effectiveRemainingM;
             _recordLiveTripRemaining(effectiveRemainingM, fromTelemetry: true);
-            final progressFromRemaining = _computeLiveTripProgress();
+            final progressFromRemaining = _computeRouteProgress(effectiveRemainingM);
             setState(() {
               _progressRatio = progressFromRemaining;
               _remainingDistanceKm = effectiveRemainingM > 100
@@ -620,7 +644,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
             final distM = event.distanceMeters!.toDouble();
             _telemetryRemainingMeters = distM;
             _recordLiveTripRemaining(distM, fromTelemetry: false);
-            _progressRatio = _computeLiveTripProgress();
+            _progressRatio = _computeRouteProgress(distM);
             setState(() {
               _remainingDistanceKm = distM / 1000.0;
             });
@@ -1346,9 +1370,9 @@ class _ActiveRidePageState extends State<ActiveRidePage>
       }
       if (_telemetryRemainingMeters != null &&
           _telemetryRemainingMeters! > 0) {
-        _progressRatio = _computeLiveTripProgress();
+        _progressRatio = _computeRouteProgress(_telemetryRemainingMeters);
       } else {
-        final calculatedRatio = (traveledM / totalM).clamp(0.05, 0.98);
+        final calculatedRatio = (traveledM / totalM).clamp(0.0, 0.98);
         _progressRatio = calculatedRatio;
       }
       if (effectiveRideId.isEmpty && widget.driver.distanceKm <= 0) {
@@ -1457,7 +1481,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
       statusLabel: 'En route vers ${widget.destination.mainText}',
       phase: RideLiveUpdatePhase.inProgress,
       etaMinutes: _remainingEtaMinutes,
-      progress: 0.05,
+      progress: 0.0,
       updatedAtTimestamp: DateTime.now().millisecondsSinceEpoch,
     );
     try {
@@ -1468,21 +1492,26 @@ class _ActiveRidePageState extends State<ActiveRidePage>
   }
 
   /// Enregistre une distance restante reçue par WebSocket pour la notification live.
-  /// - La première valeur reçue sert STRICTEMENT de référence initiale (début de la ligne horizontale à 0.05).
-  /// - La voiture ne saute jamais à 50% au début du trajet : la ligne commence toujours à 0 comme côté chauffeur.
+  /// - La première valeur GPS reçue sert STRICTEMENT de référence initiale (début de la ligne horizontale à 0.0).
+  /// - Totalement découplée de `_totalTripDistanceMeters` (estimation pré-course / polyline planifiée) afin que
+  ///   la ligne ne soit jamais pré-remplie avant que la voiture ne commence réellement à avancer.
   /// - Si un nouvel itinéraire rallonge le trajet, la référence est agrandie pour garder une progression fluide.
   void _recordLiveTripRemaining(double remainingM, {required bool fromTelemetry}) {
     if (remainingM <= 0) return;
     if (!fromTelemetry && _liveTripHasTelemetry) return;
-    if (fromTelemetry && !_liveTripHasTelemetry) {
-      _liveTripHasTelemetry = true;
-    }
 
     final rideKey = _liveTripRideKey;
+    if (fromTelemetry && !_liveTripHasTelemetry) {
+      // Premier paquet GPS réel du trajet : ancrer strictement la ligne à 0% (aucun saut initial)
+      _liveTripHasTelemetry = true;
+      _liveTripBaselineM = remainingM;
+    } else if (_liveTripBaselineM <= 0 || remainingM > _liveTripBaselineM) {
+      _liveTripBaselineM = remainingM;
+    }
+
     if (_totalTripDistanceMeters <= 0 || remainingM > _totalTripDistanceMeters) {
       _totalTripDistanceMeters = remainingM;
     }
-    _liveTripBaselineM = _totalTripDistanceMeters;
     _liveTripBaselineByRide[rideKey] = _liveTripBaselineM;
     _liveTripRemainingM = remainingM;
   }
@@ -1490,16 +1519,24 @@ class _ActiveRidePageState extends State<ActiveRidePage>
   String get _liveTripRideKey =>
       widget.rideId ?? RideService.lastCreatedRideId ?? 'seddo_active_ride';
 
-  /// Progression 0.05 → 0.98 de la notification live, basée sur le WebSocket :
-  /// Au démarrage de la course, la voiture part toujours du tout début (0.05),
+  /// Progression 0.0 → 0.98 de la notification live, basée strictement sur le déplacement réel WebSocket :
+  /// Au démarrage de la course, la voiture part toujours du tout début (0.0),
   /// et n'avance qu'au rythme réel de la distance restante reçue par WebSocket.
   double _computeLiveTripProgress() {
     final baseline = _liveTripBaselineM;
     final remaining = _liveTripRemainingM ?? _telemetryRemainingMeters;
     if (remaining == null || baseline <= 0) {
-      return 0.05;
+      return 0.0;
     }
-    return (1.0 - (remaining / baseline)).clamp(0.05, 0.98);
+    return (1.0 - (remaining / baseline)).clamp(0.0, 0.98);
+  }
+
+  /// Progression 0.0 → 0.98 par rapport à la distance totale planifiée du trajet (affichage carte/page).
+  double _computeRouteProgress(double? remainingM) {
+    if (remainingM == null || _totalTripDistanceMeters <= 0) {
+      return 0.0;
+    }
+    return (1.0 - (remainingM / _totalTripDistanceMeters)).clamp(0.0, 0.98);
   }
 
   void _syncLiveUpdate({double? progress, int? etaMinutes, String? statusLabel}) {
@@ -1659,17 +1696,233 @@ class _ActiveRidePageState extends State<ActiveRidePage>
     }
   }
 
-  Future<void> _callDriver() async {
-    if (_isOffline) {
-      final phone = widget.driver.phoneNumber;
-      final uri =
-          Uri.parse('tel:${phone.isNotEmpty ? phone : "+221770000000"}');
+  Future<void> _launchPhoneDialer() async {
+    final rawPhone = _currentDriver.phoneNumber.isNotEmpty
+        ? _currentDriver.phoneNumber
+        : '+221770000000';
+    final cleanPhone = rawPhone.replaceAll(' ', '');
+    final uri = Uri.parse('tel:$cleanPhone');
+    try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri);
+      } else {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Impossible d\'ouvrir le numéroteur : $rawPhone'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _callDriver() async {
+    if (_isOffline) {
+      await _launchPhoneDialer();
       return;
     }
-    await InAppCallPage.show(context, driver: widget.driver, rideId: widget.rideId);
+
+    final displayPhone = _currentDriver.phoneNumber.isNotEmpty
+        ? _currentDriver.phoneNumber
+        : '+221 77 000 00 00';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.transparent,
+      builder: (modalCtx) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          MediaQuery.of(modalCtx).padding.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4.5,
+                decoration: BoxDecoration(
+                  color: AppColors.slateBorder,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Appeler le conducteur',
+              style: GoogleFonts.inter(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppColors.slateDark,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${_currentDriver.name} · $displayPhone',
+              style: GoogleFonts.inter(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w400,
+                color: AppColors.neutralIconGrey,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Option 1 : Appeler dans l'application (VoIP)
+            InkWell(
+              onTap: () {
+                Navigator.of(modalCtx).pop();
+                InAppCallPage.show(
+                  context,
+                  driver: _currentDriver,
+                  rideId: widget.rideId,
+                );
+              },
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.neutralInputBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.slateBorder,
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      padding: const EdgeInsets.all(12),
+                      child: SvgPicture.asset(
+                        AppConstants.assetCallIcon,
+                        colorFilter: const ColorFilter.mode(
+                          AppColors.white,
+                          BlendMode.srcIn,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Appeler dans l\'application',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.slateDark,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.greenSoftBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Gratuit',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.greenSuccess,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Option 2 : Appeler par téléphone (vrai téléphone)
+            InkWell(
+              onTap: () {
+                Navigator.of(modalCtx).pop();
+                _launchPhoneDialer();
+              },
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.neutralInputBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.slateBorder,
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: const BoxDecoration(
+                        color: AppColors.slateDark,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.phone_iphone_rounded,
+                        color: AppColors.white,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Appeler par téléphone',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.slateDark,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.neutralPlaceholder,
+                      size: 22,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _sendSmsDriver() async {
@@ -1706,12 +1959,17 @@ class _ActiveRidePageState extends State<ActiveRidePage>
           'Suis mon trajet Seddo en direct vers ${widget.destination.mainText} avec ${widget.driver.name} (${widget.driver.carModel} ${widget.driver.licensePlate})';
       final uri = Uri.parse('sms:?body=${Uri.encodeComponent(text)}');
       if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        final launched =
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (launched && mounted) {
+          setState(() => _isRideShared = true);
+        }
       }
       return;
     }
-    String shareUrl = 'https://suivi.seddo.sn/t/8K02F';
-    String? token;
+
+    String shareUrl = _sharedRideUrl ?? 'https://suivi.seddo.sn/t/8K02F';
+    String? token = _sharedRideToken;
 
     try {
       final result = await _rideService.shareRide(effectiveRideId);
@@ -1721,142 +1979,78 @@ class _ActiveRidePageState extends State<ActiveRidePage>
       }
     } catch (_) {}
 
-    final shareText =
-        'Suis mon trajet Seddo en direct vers ${widget.destination.mainText} avec ${widget.driver.name} (${widget.driver.carModel} ${widget.driver.licensePlate}) : $shareUrl';
-
-    try {
-      await SharePlus.instance.share(
-        ShareParams(
-          text: shareText,
-          subject: 'Mon trajet Seddo en direct',
-        ),
-      );
-    } catch (_) {}
-
-    if (mounted) {
-      _showShareOptionsSheet(shareUrl, token: token);
-    }
+    if (!mounted) return;
+    await _showShareOptionsSheet(shareUrl, token: token);
   }
 
-  void _showShareOptionsSheet(String shareUrl, {String? token}) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppConstants.radiusSheet),
+  Future<void> _showShareOptionsSheet(String shareUrl, {String? token}) async {
+    final effectiveRideId =
+        widget.rideId ?? RideService.lastCreatedRideId ?? 'current';
+    final shareText =
+        'Suis mon trajet Seddo en direct vers ${widget.destination.mainText} avec ${_currentDriver.name} (${_currentDriver.carModel} ${_currentDriver.licensePlate}) : $shareUrl';
+
+    final outcome = await RideShareModal.show(
+      context,
+      shareUrl: shareUrl,
+      shareText: shareText,
+      trustedContacts: _trustedContacts,
+      alreadySharedPhones: _sharedContactPhones,
+      onShareToContactsInBackground: (names, phones) async {
+        // Appel backend POST /v1/rides/{id}/share en arrière-plan
+        _rideService
+            .shareRide(
+              effectiveRideId,
+              contactName: names.join(', '),
+              contactPhone: phones.join(', '),
+            )
+            .then((res) {
+          if (res != null && res.url.isNotEmpty && mounted) {
+            setState(() {
+              _sharedRideUrl = res.url;
+              _sharedRideToken = res.token;
+            });
+          }
+        }).catchError((_) {});
+      },
+      onPreviewWeb: () {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          SlideRightToLeftRoute(
+            page: SharedRideTrackingPage(
+              departure: widget.departure,
+              destination: widget.destination,
+              driver: widget.driver,
+              polylinePoints: widget.polylinePoints,
+              etaText: widget.rideOption.estimatedArrival,
+              shareUrl: shareUrl,
+              token: token,
+              rideService: _rideService,
+            ),
           ),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.dragHandle,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'ride.live_tracking_link'.tr(),
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'ride.live_tracking_desc'.tr(),
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceGrey,
-                borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.link_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      shareUrl,
-                      style: GoogleFonts.inter(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusLg,
-                        ),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.of(ctx).pop();
-                      Navigator.of(context).push(
-                        SlideRightToLeftRoute(
-                          page: SharedRideTrackingPage(
-                            departure: widget.departure,
-                            destination: widget.destination,
-                            driver: widget.driver,
-                            polylinePoints: widget.polylinePoints,
-                            etaText: widget.rideOption.estimatedArrival,
-                            shareUrl: shareUrl,
-                            token: token,
-                            rideService: _rideService,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Text(
-                      'ride.web_tracking_preview'.tr(),
-                      style: GoogleFonts.inter(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
+
+    if (outcome != null && outcome.shared && mounted) {
+      setState(() {
+        _isRideShared = true;
+        _sharedRideUrl = shareUrl;
+        _sharedRideToken = token;
+        // Cumuler les nouveaux contacts sans jamais supprimer ceux déjà sélectionnés
+        for (final name in outcome.contactNames) {
+          final clean = name.trim();
+          if (clean.isNotEmpty && !_sharedContactNames.contains(clean)) {
+            _sharedContactNames.add(clean);
+          }
+        }
+        for (final phone in outcome.contactPhones) {
+          final clean = phone.trim();
+          if (clean.isNotEmpty) {
+            _sharedContactPhones.add(clean);
+          }
+        }
+      });
+    }
   }
 
   void _openOfflineEmergency() {
@@ -2223,7 +2417,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                         width: AppConstants.circularButtonSize,
                         height: AppConstants.circularButtonSize,
                         decoration: const BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.white,
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
@@ -2236,7 +2430,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                         child: IconButton(
                           icon: const Icon(
                             Icons.arrow_back_rounded,
-                            color: Color(0xFF1E293B),
+                            color: AppColors.licensePlateBg,
                             size: 20,
                           ),
                           onPressed: _handleBackNavigation,
@@ -2365,19 +2559,21 @@ class _ActiveRidePageState extends State<ActiveRidePage>
             child: DraggableScrollableSheet(
               initialChildSize: _isOffline ? 0.25 : 0.38,
               minChildSize: 0.14,
-              maxChildSize: 0.78,
+              maxChildSize: _isOffline ? 0.78 : 0.86,
               snap: true,
               snapSizes: _isOffline
                   ? const [0.14, 0.25, 0.78]
-                  : const [0.14, 0.38, 0.78],
+                  : const [0.14, 0.38, 0.86],
               builder: (context, scrollController) {
               return Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.vertical(
+                decoration: BoxDecoration(
+                  color: _isOffline
+                      ? AppColors.white
+                      : AppColors.grayBgLight,
+                  borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(AppConstants.radiusSheet),
                   ),
-                  boxShadow: [
+                  boxShadow: const [
                     BoxShadow(
                       color: AppColors.shadowCardBlack,
                       blurRadius: 24,
@@ -2387,29 +2583,31 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                 ),
                 child: ListView(
                   controller: scrollController,
-                  padding: EdgeInsets.fromLTRB(
-                    AppConstants.spacingLg,
-                    10,
-                    AppConstants.spacingLg,
-                    systemBottom + 16,
-                  ),
+                  padding: _isOffline
+                      ? EdgeInsets.fromLTRB(
+                          AppConstants.spacingLg,
+                          10,
+                          AppConstants.spacingLg,
+                          systemBottom + 16,
+                        )
+                      : EdgeInsets.only(bottom: systemBottom + 20),
                   children: [
-                    // Drag handle
-                    Center(
-                      child: Container(
-                        width: AppConstants.circularIconContainerSize,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.dragHandle,
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusXs,
+                    if (_isOffline) ...[
+                      // Drag handle
+                      Center(
+                        child: Container(
+                          width: AppConstants.circularIconContainerSize,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.dragHandle,
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusXs,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
 
-                    if (_isOffline) ...[
                       // Vue détaillée en mode hors-ligne :
                       Text(
                         'Dernière position il y a 40 s',
@@ -2450,7 +2648,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                                 ),
                                 alignment: Alignment.center,
                                 child: SvgPicture.asset(
-                                  'assets/icons/caution-mark-8-svgrepo-com.svg',
+                                  AppConstants.assetCautionIcon,
                                   width: 22,
                                   height: 22,
                                   colorFilter: const ColorFilter.mode(
@@ -2505,7 +2703,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                         rideId: widget.rideId,
                         isPaid: false, // Badge "Payé" masqué une fois la course démarrée
                         isOffline: true,
-                        vehicleImagePath: 'assets/icons/vectoreco.svg',
+                        vehicleImagePath: AppConstants.assetVectorEcoIcon,
                       ),
 
                       const SizedBox(height: 10),
@@ -2539,232 +2737,1096 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                         ),
                       ],
                     ] else ...[
-
-                    // Header: "En route vers [Destination]" with Yango-style live badge & progress
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      // Carte supérieure blanche : poignée, en-tête live, carte chauffeur et 3 boutons d'action
+                      Container(
+                        decoration: const BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(AppConstants.radiusSheet),
+                            bottom: Radius.circular(22),
+                          ),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppConstants.spacingLg,
+                          10,
+                          AppConstants.spacingLg,
+                          16,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _isStopped
-                                    ? AppColors.peachContainer
-                                    : AppColors.liveStatusBg,
-                                borderRadius: BorderRadius.circular(
-                                  AppConstants.radiusPill,
+                            // Drag handle
+                            Center(
+                              child: Container(
+                                width: AppConstants.circularIconContainerSize,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: AppColors.dragHandle,
+                                  borderRadius: BorderRadius.circular(
+                                    AppConstants.radiusXs,
+                                  ),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: _isStopped
-                                          ? AppColors.orangeMoneyOrange
-                                          : (_driverArrivedAtDestination
-                                              ? AppColors.success
-                                              : AppColors.yangoRouteGreen),
-                                      shape: BoxShape.circle,
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Header: "En route vers [Destination]" with Yango-style live badge & progress
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isStopped
+                                        ? AppColors.peachContainer
+                                        : AppColors.liveStatusBg,
+                                    borderRadius: BorderRadius.circular(
+                                      AppConstants.radiusPill,
                                     ),
                                   ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    _driverArrivedAtDestination
-                                        ? 'ride.arrived'.tr()
-                                        : (_isStopped
-                                            ? _stopReason
-                                            : 'En direct'),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: _isStopped
+                                              ? AppColors.orangeMoneyOrange
+                                              : (_driverArrivedAtDestination
+                                                  ? AppColors.success
+                                                  : AppColors.yangoRouteGreen),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        _driverArrivedAtDestination
+                                            ? 'ride.arrived'.tr()
+                                            : (_isStopped
+                                                ? _stopReason
+                                                : 'En direct'),
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: _isStopped
+                                              ? AppColors.primaryDark
+                                              : AppColors.liveStatusText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  widget.rideOption.formattedPrice,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'En route vers ${widget.destination.mainText}',
+                              style: GoogleFonts.inter(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.textPrimary,
+                                letterSpacing: -0.4,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 3),
+                            if (!_driverArrivedAtDestination)
+                              Text(
+                                'Arrivée prévue ${widget.rideOption.estimatedArrival} · ${_remainingDistanceKm.toStringAsFixed(1)} km restants',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
 
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: _isStopped
-                                          ? AppColors.primaryDark
-                                          : AppColors.liveStatusText,
+                            const SizedBox(height: 14),
+
+                            // Driver Summary Card with initials avatar and 3D vehicle
+                            ActiveDriverCardWidget(
+                              driver: _currentDriver,
+                              rideId: widget.rideId,
+                              isPaid: false,
+                              isOffline: _isOffline,
+                              vehicleImagePath: AppConstants.assetVectorEcoIcon,
+                            ),
+
+                            const SizedBox(height: 14),
+
+                            // Rangée défilable d'actions : Appeler (vert), Discussion, Partager, Sécurité
+                            _buildActiveActionButtonsRow(),
+                          ],
+                        ),
+                      ),
+
+                      // Carte 1 : Contacts de confiance / Partage de la course
+                      // Affichée uniquement après avoir cliqué sur "Partager" et partagé le trajet
+                      if (_isRideShared) ...[
+                        const SizedBox(height: 8),
+                        _buildModalSectionCard(
+                          child: InkWell(
+                            onTap: () {
+                              if (_sharedRideUrl != null) {
+                                _showShareOptionsSheet(
+                                  _sharedRideUrl!,
+                                  token: _sharedRideToken,
+                                );
+                              } else {
+                                _openSafetyModal();
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 36,
+                                    height: 36,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.people_alt_rounded,
+                                        color: AppColors.darkMarker,
+                                        size: 22,
+                                      ),
                                     ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Contacts de confiance',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.neutralCoolGrey,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _sharedContactNames.isNotEmpty
+                                              ? 'Partage de la course · ${_sharedContactNames.join(', ')}'
+                                              : (_trustedContacts.isNotEmpty
+                                                  ? 'Partage de la course · ${_trustedContacts.first.name}'
+                                                  : 'Partage de la course'),
+                                          style: GoogleFonts.inter(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.darkMarker,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  _buildInlinePillBadge(
+                                    label: 'Détails',
+                                    onTap: () {
+                                      if (_sharedRideUrl != null) {
+                                        _showShareOptionsSheet(
+                                          _sharedRideUrl!,
+                                          token: _sharedRideToken,
+                                        );
+                                      } else {
+                                        _openSafetyModal();
+                                      }
+                                    },
                                   ),
                                 ],
                               ),
                             ),
-                            Text(
-                              widget.rideOption.formattedPrice,
-                              style: GoogleFonts.inter(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 8),
+
+                      // Carte 2 : Itinéraire (Prise en charge & Destination)
+                      _buildModalSectionCard(
+                        child: Column(
+                          children: [
+                            // Point de départ (même icône point de départ que dans livraison)
+                            InkWell(
+                              onTap: () => _focusOnLocation(
+                                LatLng(
+                                  widget.departure.latitude,
+                                  widget.departure.longitude,
+                                ),
+                              ),
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(20),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.hail_rounded,
+                                        color: AppColors.white,
+                                        size: 21,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Prise en charge à ≈${_formatPickupTime()}',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.neutralCoolGrey,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            widget.departure.mainText.isNotEmpty
+                                                ? widget.departure.mainText
+                                                : widget.departure.fullAddress,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.darkMarker,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: AppColors.neutralIconGrey,
+                                      size: 20,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+
+                            const Divider(
+                              height: 1,
+                              thickness: 0.8,
+                              indent: 62,
+                              endIndent: 16,
+                              color: AppColors.slateLightBg,
+                            ),
+
+                            // Point d'arrivée (même icône flag que dans livraison)
+                            InkWell(
+                              onTap: () => _focusOnLocation(
+                                LatLng(
+                                  widget.destination.latitude,
+                                  widget.destination.longitude,
+                                ),
+                              ),
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(20),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: Center(
+                                        child: SvgPicture.asset(
+                                          AppConstants.assetFlagIcon,
+                                          width: 22,
+                                          height: 22,
+                                          colorFilter: const ColorFilter.mode(
+                                            AppColors.darkMarker,
+                                            BlendMode.srcIn,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Destination',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.neutralCoolGrey,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            widget.destination.mainText
+                                                    .isNotEmpty
+                                                ? widget.destination.mainText
+                                                : widget
+                                                    .destination.fullAddress,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.darkMarker,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: AppColors.neutralIconGrey,
+                                      size: 20,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'En route vers ${widget.destination.mainText}',
-                          style: GoogleFonts.inter(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.textPrimary,
-                            letterSpacing: -0.4,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 3),
-                        if (!_driverArrivedAtDestination)
-                        Text(
-                          'Arrivée prévue ${widget.rideOption.estimatedArrival} · ${_remainingDistanceKm.toStringAsFixed(1)} km restants',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Driver Summary Card with initials avatar, 3D vehicle and "✓ Payé" badge
-                    ActiveDriverCardWidget(
-                      driver: _currentDriver,
-                      rideId: widget.rideId,
-                      isPaid: false, // Badge "Payé" masqué une fois la course démarrée
-                      isOffline: _isOffline,
-                      vehicleImagePath: 'assets/icons/vectoreco.svg',
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // Quick Communication Row (Message & Appeler)
-                    DriverActionButtonsWidget(
-                      onMessagePressed: _openChat,
-                      onCallPressed: _callDriver,
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Trip Route Summary Card (Yango-style)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceGrey,
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusCard,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.yangoRouteGreen,
-                                  shape: BoxShape.circle,
-                                ),
+
+                      const SizedBox(height: 8),
+
+                      // Carte 3 : Problème, Paiement, Partage position, Transporteur
+                      _buildModalSectionCard(
+                        child: Column(
+                          children: [
+                            // 1. J'ai un problème avec cette course
+                            InkWell(
+                              onTap: _openRideHelp,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(20),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  widget.departure.mainText,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
                                 ),
-                              ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 3.5),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                width: 1.5,
-                                height: 14,
-                                color: AppColors.border,
+                                child: Row(
+                                  children: [
+                                    const SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.headset_mic_outlined,
+                                          color: AppColors.darkMarker,
+                                          size: 22,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        'J\'ai un problème avec cette course',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.darkMarker,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: AppColors.neutralIconGrey,
+                                      size: 20,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          Row(
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.buttonBlack,
-                                  shape: BoxShape.circle,
+
+                            const Divider(
+                              height: 1,
+                              thickness: 0.8,
+                              indent: 62,
+                              endIndent: 16,
+                              color: AppColors.slateLightBg,
+                            ),
+
+                            // 2. Moyen de paiement et tarif + bouton Modifier
+                            InkWell(
+                              onTap: _openPaymentMethodModal,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: Center(
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          child: Image.asset(
+                                            _getPaymentAsset(),
+                                            width: 28,
+                                            height: 28,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, _, _) =>
+                                                const Icon(
+                                              Icons.payments_rounded,
+                                              color: AppColors.callGreen,
+                                              size: 24,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        '${_getPaymentMethodDisplay()}: ${widget.rideOption.price} F',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.darkMarker,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    _buildInlinePillBadge(
+                                      label: 'Modifier',
+                                      onTap: _openPaymentMethodModal,
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  widget.destination.mainText,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
+                            ),
+
+                            const Divider(
+                              height: 1,
+                              thickness: 0.8,
+                              indent: 62,
+                              endIndent: 16,
+                              color: AppColors.slateLightBg,
+                            ),
+
+                            // 3. Montrer ma position au conducteur (Switch)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 36,
+                                    height: 36,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.near_me_outlined,
+                                        color: AppColors.darkMarker,
+                                        size: 22,
+                                      ),
+                                    ),
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'Montrer ma position au conducteur',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.darkMarker,
+                                      ),
+                                    ),
+                                  ),
+                                  Switch.adaptive(
+                                    value: _shareLocationWithDriver,
+                                    activeTrackColor: AppColors.primary,
+                                    activeThumbColor: AppColors.white,
+                                    onChanged: (val) {
+                                      setState(() {
+                                        _shareLocationWithDriver = val;
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const Divider(
+                              height: 1,
+                              thickness: 0.8,
+                              indent: 62,
+                              endIndent: 16,
+                              color: AppColors.slateLightBg,
+                            ),
+
+                            // 4. Transporteur et coordonnées
+                            InkWell(
+                              onTap: _showCarrierDetailsSheet,
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(20),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.info_outline_rounded,
+                                          color: AppColors.darkMarker,
+                                          size: 22,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Transporteur et coordonnées',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.darkMarker,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'SEDDO · ${_currentDriver.name}',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.neutralCoolGrey,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: AppColors.neutralIconGrey,
+                                      size: 20,
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+}
+
+  /// Rangée horizontale défilable des boutons d'action : Appeler (vert), Discussion, Partager, Sécurité
+  Widget _buildActiveActionButtonsRow() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          // 1. Bouton Appeler (Vert)
+          Material(
+            color: AppColors.callGreen,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              key: const ValueKey('active_btn_call'),
+              onTap: _callDriver,
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.phone_rounded,
+                      color: AppColors.white,
+                      size: 19,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Appeler',
+                      style: GoogleFonts.inter(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // 2. Bouton Discussion (Gris clair)
+          _buildActionPillButton(
+            key: const ValueKey('active_btn_discussion'),
+            svgAsset: AppConstants.assetChatIcon,
+            label: 'Discussion',
+            onTap: _openChat,
+          ),
+          const SizedBox(width: 8),
+
+          // 3. Bouton Partager (Gris clair - même icône que dans DriverApproachingPage)
+          _buildActionPillButton(
+            key: const ValueKey('active_btn_share'),
+            icon: Icons.share_rounded,
+            label: 'Partager',
+            onTap: _shareRide,
+          ),
+          const SizedBox(width: 8),
+
+          // 4. Bouton Sécurité (Gris clair, aligné sur DriverApproachingPage)
+          _buildActionPillButton(
+            key: const ValueKey('active_btn_safety'),
+            icon: Icons.shield_outlined,
+            label: 'drawer.safety'.tr(),
+            onTap: _openSafetyModal,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionPillButton({
+    Key? key,
+    IconData? icon,
+    String? svgAsset,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      key: key,
+      color: AppColors.rideCardUnselectedTint,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (svgAsset != null)
+                SvgPicture.asset(
+                  svgAsset,
+                  width: 18,
+                  height: 18,
+                  colorFilter: const ColorFilter.mode(
+                    AppColors.darkMarker,
+                    BlendMode.srcIn,
+                  ),
+                )
+              else if (icon != null)
+                Icon(
+                  icon,
+                  color: AppColors.darkMarker,
+                  size: 19,
+                ),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.darkMarker,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModalSectionCard({required Widget child}) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildInlinePillBadge({
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.rideCardUnselectedTint,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.darkMarker,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatPickupTime() {
+    final hh = _rideStartedAt.hour.toString().padLeft(2, '0');
+    final mm = _rideStartedAt.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  String _getPaymentMethodDisplay() {
+    final m = (_paymentMethod ?? widget.paymentMethod ?? 'CASH').toUpperCase();
+    if (m.contains('ORANGE')) return 'Orange Money';
+    if (m.contains('WAVE')) return 'Wave';
+    return 'Espèces';
+  }
+
+  String _getPaymentAsset() {
+    final m = (_paymentMethod ?? widget.paymentMethod ?? 'CASH').toUpperCase();
+    if (m.contains('WAVE')) return AppConstants.assetWaveLogo;
+    if (m.contains('ORANGE')) return AppConstants.assetOrangeMoneyLogo;
+    return AppConstants.assetCashLogo;
+  }
+
+  void _focusOnLocation(LatLng target) {
+    setState(() => _followCar = false);
+    _isProgrammaticCameraMove = true;
+    _mapController?.animateCamera(
+      CameraUpdate.newLatLngZoom(target, 16.0),
+    );
+  }
+
+  void _openRideHelp() {
+    final effectiveRideId =
+        widget.rideId ?? RideService.lastCreatedRideId;
+    Navigator.of(context).push(
+      SlideRightToLeftRoute(
+        page: RideHelpPage(
+          rideId: effectiveRideId,
+          destination: widget.destination,
+          priceText: widget.rideOption.formattedPrice,
+          dateText: 'Course en cours',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPaymentMethodModal() async {
+    final selected = await PaymentMethodModal.show(context);
+    if (selected != null && selected.isNotEmpty && mounted) {
+      setState(() {
+        _paymentMethod = selected;
+      });
+    }
+  }
+
+  void _showCarrierDetailsSheet() {
+    final ratingValue =
+        _currentDriver.rating > 0 ? _currentDriver.rating : 4.9;
+    final ratingDisplay =
+        (ratingValue * 10 == (ratingValue * 10).roundToDouble())
+            ? ratingValue.toStringAsFixed(1)
+            : ratingValue.toStringAsFixed(2);
+    final plateDisplay =
+        _currentDriver.licensePlate.trim().replaceAll('-', ' ');
+    final vehicleDisplay = _currentDriver.carColor.trim().isNotEmpty
+        ? '${_currentDriver.carModel} · ${_currentDriver.carColor}'
+        : _currentDriver.carModel;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(28),
+          ),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          MediaQuery.of(ctx).padding.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Poignée supérieure
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: AppColors.slateBorder,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Photo du chauffeur dans un cercle avec pastille de note
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.slateBorder,
+                        width: 2,
+                      ),
+                    ),
+                    child: DriverAvatarWidget(
+                      photoUrl: _currentDriver.photoUrl,
+                      rideId: widget.rideId,
+                      name: _currentDriver.name,
+                      size: 78,
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.slateBorder,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            ratingDisplay,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.slateDark,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 13,
+                            color: AppColors.slateDark,
                           ),
                         ],
                       ),
                     ),
-
-                    const SizedBox(height: 12),
-                    const Divider(height: 1, color: AppColors.divider),
-                    const SizedBox(height: 6),
-
-                    // Row 1: "Partager le trajet"
-                    RideActionTileWidget(
-                      icon: Icons.share_outlined,
-                      iconColor: AppColors.textPrimary,
-                      iconBgColor: AppColors.surfaceGrey,
-                      title: 'ride.share_ride'.tr(),
-                      subtitle: 'ride.live_tracking_desc'.tr(),
-                      onTap: _shareRide,
-                    ),
-
-                    const Divider(height: 1, color: AppColors.divider),
-                    const SizedBox(height: 6),
-
-                    // Row 2: "Sécurité"
-                    RideActionTileWidget(
-                      svgPath: 'assets/icons/security-svgrepo-com.svg',
-                      iconColor: AppColors.sirenRed,
-                      iconBgColor: AppColors.walletContainerBg,
-                      title: 'drawer.safety'.tr(),
-                      subtitle: 'drawer.safety_sub'.tr(),
-                      onTap: _openSafetyModal,
-                    ),
-                  ],
+                  ),
                 ],
               ),
-            );
-          },
+              const SizedBox(height: 18),
+
+              // Nom complet du chauffeur (intégral, sans troncature)
+              Text(
+                _currentDriver.name,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.slateDark,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+
+              // Sous-titre simple en gris (intégral, sans troncature)
+              Text(
+                'Transporteur partenaire · SEDDO',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.neutralIconGrey,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Liste simple et épurée (noir, blanc, gris - tous les textes en intégralité)
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.neutralInputBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: AppColors.slateBorder,
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    _buildCarrierDetailTile(
+                      icon: Icons.business_rounded,
+                      label: 'Partenaire',
+                      value: 'SEDDO',
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 60,
+                      endIndent: 16,
+                      color: AppColors.slateBorder,
+                    ),
+                    _buildCarrierDetailTile(
+                      icon: Icons.directions_car_rounded,
+                      label: 'Véhicule',
+                      value: vehicleDisplay,
+                    ),
+                    const Divider(
+                      height: 1,
+                      indent: 60,
+                      endIndent: 16,
+                      color: AppColors.slateBorder,
+                    ),
+                    _buildCarrierDetailTile(
+                      icon: Icons.confirmation_number_outlined,
+                      label: 'Immatriculation',
+                      value: plateDisplay,
+                    ),
+                    if (_currentDriver.phoneNumber.isNotEmpty) ...[
+                      const Divider(
+                        height: 1,
+                        indent: 60,
+                        endIndent: 16,
+                        color: AppColors.slateBorder,
+                      ),
+                      _buildCarrierDetailTile(
+                        icon: Icons.phone_outlined,
+                        label: 'Téléphone',
+                        value: _currentDriver.phoneNumber,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ],
-  ),
-),
-);
-}
+    );
+  }
+
+  Widget _buildCarrierDetailTile({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceCoolDivider,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, color: AppColors.slateDark, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: AppColors.neutralIconGrey,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    color: AppColors.slateDark,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

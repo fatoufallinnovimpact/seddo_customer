@@ -126,6 +126,8 @@ struct SeddoLockScreenLiveView: View {
     let context: ActivityViewContext<RideActivityAttributes>
 
     private var isArrivedAtPickup: Bool {
+        !context.state.status.localizedCaseInsensitiveContains("progress") &&
+        !context.state.status.localizedCaseInsensitiveContains("tripin") &&
         !context.state.statusLabel.localizedCaseInsensitiveContains("terminée") &&
         !context.state.statusLabel.localizedCaseInsensitiveContains("terminé") && (
             context.state.status.localizedCaseInsensitiveContains("arrived") ||
@@ -423,7 +425,7 @@ struct SeddoRouteTrackView: View {
             let startX: CGFloat = 8
             let endX: CGFloat = totalWidth - 14
             let trackWidth = endX - startX
-            let clampedProgress = min(max(progress, 0.05), 0.95)
+            let clampedProgress = min(max(progress, 0.0), 0.98)
             let carX = startX + trackWidth * CGFloat(clampedProgress)
 
             ZStack(alignment: .leading) {
@@ -437,15 +439,17 @@ struct SeddoRouteTrackView: View {
                     style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
                 )
 
-                // 2. Traveled portion: Solid Seddo Orange line from start
-                Path { path in
-                    path.move(to: CGPoint(x: startX, y: centerY))
-                    path.addLine(to: CGPoint(x: min(carX, endX), y: centerY))
+                // 2. Traveled portion: Solid Seddo Orange line from start (n'apparaît que lorsque la voiture avance)
+                if clampedProgress > 0.005 {
+                    Path { path in
+                        path.move(to: CGPoint(x: startX, y: centerY))
+                        path.addLine(to: CGPoint(x: min(carX, endX), y: centerY))
+                    }
+                    .stroke(
+                        Color(red: 251/255, green: 91/255, blue: 0/255),
+                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                    )
                 }
-                .stroke(
-                    Color(red: 251/255, green: 91/255, blue: 0/255),
-                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
-                )
 
                 // 3. Destination white flag sitting directly at the end of the horizontal line
                 Image(systemName: "flag.fill")

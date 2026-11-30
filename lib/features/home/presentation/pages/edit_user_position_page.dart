@@ -9,6 +9,7 @@ import 'package:seddo/features/home/domain/models/place_search_result.dart';
 import 'package:seddo/features/home/presentation/pages/pickup_map_location_picker_page.dart';
 import 'package:seddo/features/saved_places/presentation/pages/saved_places_page.dart';
 import 'package:seddo/services/places_service.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Page élégante et moderne pour modifier l'adresse de prise en charge / départ :
 /// - Champ de recherche textuelle avec autocomplétion instantanée
@@ -211,11 +212,11 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
     final isSearching = _searchController.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.white,
         elevation: 0,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_rounded,
@@ -243,10 +244,10 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF6F7F9),
+                  color: AppColors.accountScaffoldBg,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: const Color(0xFFE5E7EB),
+                    color: AppColors.grayBorderDivider,
                     width: 1,
                   ),
                 ),
@@ -273,7 +274,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                         width: 18,
                         height: 18,
                         colorFilter: const ColorFilter.mode(
-                          Color(0xFF6B7280),
+                          AppColors.slateMuted,
                           BlendMode.srcIn,
                         ),
                       ),
@@ -283,7 +284,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                             icon: const Icon(
                               Icons.cancel_rounded,
                               size: 18,
-                              color: Color(0xFF9CA3AF),
+                              color: AppColors.textMutedGrey,
                             ),
                             onPressed: () {
                               _searchController.clear();
@@ -318,7 +319,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                         ),
                         alignment: Alignment.center,
                         child: SvgPicture.asset(
-                          'assets/icons/map-svgrepo-com.svg',
+                          AppConstants.assetMapIcon,
                           width: 22,
                           height: 22,
                           colorFilter: const ColorFilter.mode(
@@ -341,7 +342,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
+                          color: AppColors.blueHighlightBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         alignment: Alignment.center,
@@ -351,12 +352,12 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Color(0xFF3B82F6),
+                                  color: AppColors.blueHighlightText,
                                 ),
                               )
                             : const Icon(
                                 Icons.my_location_rounded,
-                                color: Color(0xFF3B82F6),
+                                color: AppColors.blueHighlightText,
                                 size: 22,
                               ),
                       ),
@@ -373,16 +374,16 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
+                          color: AppColors.amberHighlightBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         alignment: Alignment.center,
                         child: SvgPicture.asset(
-                          'assets/icons/star-svgrepo-com.svg',
+                          AppConstants.assetStarIcon,
                           width: 20,
                           height: 20,
                           colorFilter: const ColorFilter.mode(
-                            Color(0xFFD97706),
+                            AppColors.amberHighlightText,
                             BlendMode.srcIn,
                           ),
                         ),
@@ -395,7 +396,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Divider(height: 1, color: Color(0xFFF3F4F6)),
+              const Divider(height: 1, color: AppColors.grayBgLight),
             ],
 
             // 3. Titre de section suggestions
@@ -445,7 +446,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                       itemCount: _suggestions.length,
                       separatorBuilder: (_, _) => const Divider(
                         height: 1,
-                        color: Color(0xFFF3F4F6),
+                        color: AppColors.grayBgLight,
                       ),
                       itemBuilder: (context, index) {
                         final item = _suggestions[index];
@@ -463,16 +464,16 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                                   width: 38,
                                   height: 38,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF3F4F6),
+                                    color: AppColors.grayBgLight,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   alignment: Alignment.center,
                                   child: SvgPicture.asset(
-                                    'assets/icons/location.svg',
+                                    AppConstants.assetLocationIcon,
                                     width: 18,
                                     height: 18,
                                     colorFilter: const ColorFilter.mode(
-                                      Color(0xFF4B5563),
+                                      AppColors.textLabelGrey,
                                       BlendMode.srcIn,
                                     ),
                                   ),
@@ -511,7 +512,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
                                 const Icon(
                                   Icons.chevron_right_rounded,
                                   size: 18,
-                                  color: Color(0xFF9CA3AF),
+                                  color: AppColors.textMutedGrey,
                                 ),
                               ],
                             ),
@@ -541,12 +542,12 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
         decoration: BoxDecoration(
           color: highlighted
               ? AppColors.primary.withValues(alpha: 0.05)
-              : const Color(0xFFF9FAFB),
+              : AppColors.grayBgSubtle,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: highlighted
                 ? AppColors.primary.withValues(alpha: 0.25)
-                : const Color(0xFFE5E7EB),
+                : AppColors.grayBorderDivider,
             width: 1,
           ),
         ),
@@ -583,7 +584,7 @@ class _EditUserPositionPageState extends State<EditUserPositionPage> {
             ),
             Icon(
               Icons.chevron_right_rounded,
-              color: highlighted ? AppColors.primary : const Color(0xFF9CA3AF),
+              color: highlighted ? AppColors.primary : AppColors.textMutedGrey,
               size: 20,
             ),
           ],

@@ -14,6 +14,7 @@ import 'package:seddo/features/delivery/presentation/widgets/delivery_time_optio
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
 import 'package:seddo/services/places_service.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Modal / Page Formulaire de commande Express (Express Moto & Express Cargo)
 /// Conforme aux spécifications et maquettes :
@@ -80,7 +81,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       enableDrag: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => DeliveryOrderFormModal(
         pickupAddress: pickupAddress,
         destinationAddress: destinationAddress,
@@ -190,11 +191,11 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (modalCtx) => StatefulBuilder(
         builder: (ctx, setModalState) => Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: AppColors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: EdgeInsets.fromLTRB(
@@ -212,7 +213,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   width: 40,
                   height: 4.5,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
+                    color: AppColors.slateBorder,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -223,7 +224,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                 style: GoogleFonts.inter(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
               const SizedBox(height: 16),
@@ -236,14 +237,14 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                       ),
                     ),
                   ),
                   CupertinoSwitch(
                     value: _isThermalBagEnabled,
                     activeColor: AppColors.primary,
-                    trackColor: const Color(0xFFD1D5DB),
+                    trackColor: AppColors.grayBorderMedium,
                     onChanged: (val) {
                       setModalState(() => _isThermalBagEnabled = val);
                       setState(() => _isThermalBagEnabled = val);
@@ -251,7 +252,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   ),
                 ],
               ),
-              const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+              const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
               const SizedBox(height: 4),
 
               // Instructions du Coursier >
@@ -269,13 +270,13 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                           style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                       ),
                       const Icon(
                         Icons.chevron_right,
-                        color: Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                         size: 24,
                       ),
                     ],
@@ -291,7 +292,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   onPressed: () => Navigator.of(ctx).pop(),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -302,7 +303,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: AppColors.white,
                     ),
                   ),
                 ),
@@ -321,7 +322,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (modalCtx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
@@ -329,7 +330,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
 
           return Container(
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: EdgeInsets.fromLTRB(
@@ -348,7 +349,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       width: 40,
                       height: 4.5,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE2E8F0),
+                        color: AppColors.slateBorder,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -359,7 +360,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     style: GoogleFonts.inter(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -368,14 +369,14 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     style: GoogleFonts.inter(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w400,
-                      color: const Color(0xFF334155),
+                      color: AppColors.slateDarkSecondary,
                       height: 1.35,
                     ),
                   ),
                   const SizedBox(height: 16),
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     padding: const EdgeInsets.all(14),
@@ -388,13 +389,13 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                           onChanged: (_) => setModalState(() {}),
                           style: GoogleFonts.inter(
                             fontSize: 15,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                           decoration: InputDecoration(
                             hintText: 'Saisissez les instructions...',
                             hintStyle: GoogleFonts.inter(
                               fontSize: 15,
-                              color: const Color(0xFF94A3B8),
+                              color: AppColors.neutralPlaceholder,
                             ),
                             border: InputBorder.none,
                             isDense: true,
@@ -408,7 +409,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                             '${controller.text.length}/4000',
                             style: GoogleFonts.inter(
                               fontSize: 12.5,
-                              color: const Color(0xFF94A3B8),
+                              color: AppColors.neutralPlaceholder,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -423,7 +424,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       vertical: 14,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: AppColors.neutralInputBg,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
@@ -437,7 +438,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                                 style: GoogleFonts.inter(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
+                                  color: AppColors.slateDark,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -445,7 +446,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                                 'If you need to pick up an order or run an errand',
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
-                                  color: const Color(0xFF64748B),
+                                  color: AppColors.neutralIconGrey,
                                 ),
                               ),
                             ],
@@ -453,7 +454,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                         ),
                         const Icon(
                           Icons.chevron_right,
-                          color: Color(0xFF94A3B8),
+                          color: AppColors.neutralPlaceholder,
                           size: 22,
                         ),
                       ],
@@ -472,7 +473,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppColors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -483,7 +484,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       ),
                     ),
@@ -502,11 +503,11 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (modalCtx) => StatefulBuilder(
         builder: (ctx, setModalState) => Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: AppColors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: EdgeInsets.fromLTRB(
@@ -524,7 +525,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   width: 40,
                   height: 4.5,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
+                    color: AppColors.slateBorder,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -535,7 +536,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                 style: GoogleFonts.inter(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
               const SizedBox(height: 18),
@@ -559,7 +560,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                                 style: GoogleFonts.inter(
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F172A),
+                                  color: AppColors.slateDark,
                                 ),
                               ),
                             ),
@@ -567,7 +568,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                             const Icon(
                               Icons.info_outline_rounded,
                               size: 18,
-                              color: Color(0xFF94A3B8),
+                              color: AppColors.neutralPlaceholder,
                             ),
                           ],
                         ),
@@ -580,12 +581,12 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                           shape: BoxShape.circle,
                           color: _courierChoice == 'any'
                               ? AppColors.primary
-                              : const Color(0xFFF1F5F9),
+                              : AppColors.slateLightBg,
                         ),
                         child: _courierChoice == 'any'
                             ? const Icon(
                                 Icons.check,
-                                color: Colors.white,
+                                color: AppColors.white,
                                 size: 16,
                               )
                             : null,
@@ -594,7 +595,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   ),
                 ),
               ),
-              const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+              const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
               // Option 2: Coursier en voiture
               InkWell(
@@ -612,7 +613,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                           style: GoogleFonts.inter(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                       ),
@@ -624,12 +625,12 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                           shape: BoxShape.circle,
                           color: _courierChoice == 'car'
                               ? AppColors.primary
-                              : const Color(0xFFF1F5F9),
+                              : AppColors.slateLightBg,
                         ),
                         child: _courierChoice == 'car'
                             ? const Icon(
                                 Icons.check,
-                                color: Colors.white,
+                                color: AppColors.white,
                                 size: 16,
                               )
                             : null,
@@ -646,7 +647,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   onPressed: () => Navigator.of(ctx).pop(),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -657,7 +658,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: AppColors.white,
                     ),
                   ),
                 ),
@@ -909,7 +910,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     return Container(
       height: mediaQuery.size.height * 0.94,
       decoration: const BoxDecoration(
-        color: Color(0xFFF1F5F9),
+        color: AppColors.slateLightBg,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -970,11 +971,11 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   Widget _buildVehicleAndOptionsCard(bool isMoto) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.pureBlack.withOpacity(0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -1010,7 +1011,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     style: GoogleFonts.inter(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -1021,7 +1022,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w400,
-                      color: const Color(0xFF64748B),
+                      color: AppColors.neutralIconGrey,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -1031,7 +1032,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
           ),
 
           const SizedBox(height: 18),
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // 1. Créneau : Dès que possible
           _buildTimeOptionTile(
@@ -1045,7 +1046,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
             thickness: 0.8,
             indent: 16,
             endIndent: 16,
-            color: Color(0xFFF1F5F9),
+            color: AppColors.slateLightBg,
           ),
 
           // 2. Créneau : 30 minutes de plus (i)
@@ -1060,7 +1061,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
             thickness: 0.8,
             indent: 16,
             endIndent: 16,
-            color: Color(0xFFF1F5F9),
+            color: AppColors.slateLightBg,
           ),
 
           // 3. Créneau : Dans 2 heures (i)
@@ -1079,18 +1080,18 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   Widget _buildCourierCard() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.pureBlack.withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: _openCourierModal,
@@ -1108,7 +1109,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                           style: GoogleFonts.inter(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         TextSpan(
@@ -1118,7 +1119,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                           style: GoogleFonts.inter(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -1128,7 +1129,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                 const SizedBox(width: 8),
                 const Icon(
                   Icons.chevron_right,
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                   size: 22,
                 ),
               ],
@@ -1143,18 +1144,18 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   Widget _buildOptionsCard() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.pureBlack.withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: _openOptionsModal,
@@ -1168,7 +1169,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                   ),
                 ),
                 const Spacer(),
@@ -1180,7 +1181,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -1194,7 +1195,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   ),
                 const Icon(
                   Icons.chevron_right,
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                   size: 22,
                 ),
               ],
@@ -1210,11 +1211,11 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     return Container(
       padding: EdgeInsets.fromLTRB(18, 14, 18, bottomPadding + 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: AppColors.pureBlack.withOpacity(0.08),
             blurRadius: 16,
             offset: const Offset(0, -4),
           ),
@@ -1236,7 +1237,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -1246,7 +1247,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralIconGrey,
                       ),
                     ),
                   ],
@@ -1258,7 +1259,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                   letterSpacing: -0.3,
                 ),
               ),
@@ -1279,7 +1280,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   final isCash = code.toUpperCase().trim() == 'CASH';
 
                   return Material(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                     borderRadius: BorderRadius.circular(16),
                     child: InkWell(
                       onTap: () => PaymentMethodModal.show(context),
@@ -1319,7 +1320,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                                   style: GoogleFonts.inter(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF94A3B8),
+                                    color: AppColors.neutralPlaceholder,
                                   ),
                                 ),
                                 Text(
@@ -1327,7 +1328,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                                   style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: AppColors.slateDark,
                                   ),
                                 ),
                               ],
@@ -1350,7 +1351,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     onPressed: _submitOrder,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       shape: RoundedRectangleBorder(
@@ -1364,7 +1365,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: AppColors.white,
                         height: 1.2,
                       ),
                     ),
@@ -1418,7 +1419,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                         style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                     ),
@@ -1427,7 +1428,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                       const Icon(
                         Icons.info_outline_rounded,
                         size: 17,
-                        color: Color(0xFF94A3B8),
+                        color: AppColors.neutralPlaceholder,
                       ),
                     ],
                   ],
@@ -1450,7 +1451,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1459,12 +1460,12 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     height: 24,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isSelected ? AppColors.primary : const Color(0xFFF1F5F9),
+                      color: isSelected ? AppColors.primary : AppColors.slateLightBg,
                     ),
                     child: isSelected
                         ? const Icon(
                             Icons.check,
-                            color: Colors.white,
+                            color: AppColors.white,
                             size: 15,
                           )
                         : null,
@@ -1517,16 +1518,16 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
     final progress = (shrinkOffset / (246.0 - 60.0)).clamp(0.0, 1.0);
 
     return Container(
-      color: const Color(0xFFF1F5F9),
+      color: AppColors.slateLightBg,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: Container(
         height: currentCardHeight,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.white,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: AppColors.pureBlack.withOpacity(0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -1550,7 +1551,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                       const Divider(
                         height: 1,
                         thickness: 0.8,
-                        color: Color(0xFFF1F5F9),
+                        color: AppColors.slateLightBg,
                       ),
 
                       // Point de départ (toute la ligne horizontale ouvre le modal de détails)
@@ -1567,13 +1568,13 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                 width: 36,
                                 height: 36,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF1E1E1E),
+                                  color: AppColors.darkMarker,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 alignment: Alignment.center,
                                 child: const Icon(
                                   Icons.inventory_2_outlined,
-                                  color: Colors.white,
+                                  color: AppColors.white,
                                   size: 20,
                                 ),
                               ),
@@ -1587,7 +1588,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                       style: GoogleFonts.inter(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w500,
-                                        color: const Color(0xFF94A3B8),
+                                        color: AppColors.neutralPlaceholder,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -1598,7 +1599,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                       style: GoogleFonts.inter(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
+                                        color: AppColors.slateDark,
                                       ),
                                     ),
                                   ],
@@ -1606,7 +1607,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                               ),
                               const Icon(
                                 Icons.chevron_right,
-                                color: Color(0xFF94A3B8),
+                                color: AppColors.neutralPlaceholder,
                                 size: 22,
                               ),
                             ],
@@ -1619,7 +1620,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                         thickness: 0.8,
                         indent: 64,
                         endIndent: 16,
-                        color: Color(0xFFF1F5F9),
+                        color: AppColors.slateLightBg,
                       ),
 
                       // Destination (toute la ligne horizontale ouvre le modal de détails)
@@ -1637,11 +1638,11 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                 height: 36,
                                 child: Center(
                                   child: SvgPicture.asset(
-                                    'assets/icons/flag-svgrepo-com.svg',
+                                    AppConstants.assetFlagIcon,
                                     width: 22,
                                     height: 22,
                                     colorFilter: const ColorFilter.mode(
-                                      Color(0xFF1E1E1E),
+                                      AppColors.darkMarker,
                                       BlendMode.srcIn,
                                     ),
                                   ),
@@ -1657,7 +1658,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                       style: GoogleFonts.inter(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w500,
-                                        color: const Color(0xFF94A3B8),
+                                        color: AppColors.neutralPlaceholder,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -1668,7 +1669,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                       style: GoogleFonts.inter(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
+                                        color: AppColors.slateDark,
                                       ),
                                     ),
                                   ],
@@ -1676,7 +1677,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                               ),
                               const Icon(
                                 Icons.chevron_right,
-                                color: Color(0xFF94A3B8),
+                                color: AppColors.neutralPlaceholder,
                                 size: 22,
                               ),
                             ],
@@ -1687,7 +1688,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                       const Divider(
                         height: 1,
                         thickness: 0.8,
-                        color: Color(0xFFF1F5F9),
+                        color: AppColors.slateLightBg,
                       ),
 
                       // Boutons capsules : + Adresse & Itinéraire
@@ -1697,7 +1698,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                         child: Row(
                           children: [
                             Material(
-                              color: const Color(0xFFF1F5F9),
+                              color: AppColors.slateLightBg,
                               borderRadius: BorderRadius.circular(20),
                               child: InkWell(
                                 onTap: onAddAddress ?? onEditDestination,
@@ -1713,7 +1714,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                       const Icon(
                                         Icons.add,
                                         size: 18,
-                                        color: Color(0xFF0F172A),
+                                        color: AppColors.slateDark,
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
@@ -1721,7 +1722,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                         style: GoogleFonts.inter(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF0F172A),
+                                          color: AppColors.slateDark,
                                         ),
                                       ),
                                     ],
@@ -1731,7 +1732,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                             ),
                             const SizedBox(width: 10),
                             Material(
-                              color: const Color(0xFFF1F5F9),
+                              color: AppColors.slateLightBg,
                               borderRadius: BorderRadius.circular(20),
                               child: InkWell(
                                 onTap: onOpenItinerary ?? onClose,
@@ -1747,7 +1748,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                       const Icon(
                                         Icons.menu_book_outlined,
                                         size: 18,
-                                        color: Color(0xFF0F172A),
+                                        color: AppColors.slateDark,
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
@@ -1755,7 +1756,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                         style: GoogleFonts.inter(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF0F172A),
+                                          color: AppColors.slateDark,
                                         ),
                                       ),
                                     ],
@@ -1778,7 +1779,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                 right: 0,
                 height: 60.0,
                 child: Container(
-                  color: Colors.white,
+                  color: AppColors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
@@ -1800,13 +1801,13 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                         style: GoogleFonts.inter(
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                           letterSpacing: -0.4,
                         ),
                       ),
                       const Spacer(),
                       Material(
-                        color: const Color(0xFFF1F5F9),
+                        color: AppColors.slateLightBg,
                         shape: const CircleBorder(),
                         child: InkWell(
                           onTap: onClose,
@@ -1817,7 +1818,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                             child: Center(
                               child: Icon(
                                 Icons.close,
-                                color: Color(0xFF64748B),
+                                color: AppColors.neutralIconGrey,
                                 size: 18,
                               ),
                             ),

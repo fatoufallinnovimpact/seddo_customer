@@ -49,11 +49,11 @@ enum PaymentMethodType {
   String get assetPath {
     switch (this) {
       case PaymentMethodType.wave:
-        return 'assets/images/images.png';
+        return AppConstants.assetWaveBrandLogo;
       case PaymentMethodType.orangeMoney:
-        return 'assets/images/unnamed.png';
+        return AppConstants.assetOrangeBrandLogo;
       case PaymentMethodType.cash:
-        return 'assets/images/cash_banknotes.png';
+        return AppConstants.assetCashLogo;
     }
   }
 
@@ -855,7 +855,7 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: widget.paymentMethod == PaymentMethodType.wave
-                        ? const Color(0xFF0284C7)
+                        ? AppColors.skyBlue
                         : AppColors.primary,
                     foregroundColor: AppColors.white,
                     elevation: 0,
@@ -1070,7 +1070,7 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
                     color: isCash
                         ? AppColors.peachLight
                         : (widget.paymentMethod == PaymentMethodType.wave
-                            ? const Color(0xFFE0F2FE)
+                            ? AppColors.contactAvatarBlueBg
                             : AppColors.peachLight),
                     borderRadius: BorderRadius.circular(AppConstants.radiusItem),
                   ),
@@ -1082,7 +1082,7 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
                     color: isCash
                         ? AppColors.primary
                         : (widget.paymentMethod == PaymentMethodType.wave
-                            ? const Color(0xFF0284C7)
+                            ? AppColors.skyBlue
                             : AppColors.primary),
                     size: AppConstants.iconSizeMd,
                   ),

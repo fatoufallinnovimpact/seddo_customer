@@ -16,6 +16,7 @@ import 'package:seddo/features/delivery/presentation/widgets/delivery_update_ord
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
 import 'package:seddo/features/ride/presentation/pages/driver_chat_page.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Modal / Feuille inférieure de suivi en direct de la livraison (Images 1, 2 & 3)
 class DeliveryTrackingSheet extends StatefulWidget {
@@ -237,10 +238,10 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
     final stepAtOpen = _currentStep;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: AppColors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: EdgeInsets.fromLTRB(
@@ -258,7 +259,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               style: GoogleFonts.inter(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
                 letterSpacing: -0.4,
               ),
             ),
@@ -268,7 +269,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               style: GoogleFonts.inter(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w400,
-                color: const Color(0xFF64748B),
+                color: AppColors.neutralIconGrey,
               ),
             ),
             const SizedBox(height: 20),
@@ -287,7 +288,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 },
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(
-                    color: Color(0xFFE2E8F0),
+                    color: AppColors.slateBorder,
                     width: 1.2,
                   ),
                   shape: RoundedRectangleBorder(
@@ -299,7 +300,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                   ),
                 ),
               ),
@@ -312,7 +313,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 onPressed: () => Navigator.of(ctx).pop(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -323,7 +324,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: AppColors.white,
                   ),
                 ),
               ),
@@ -360,11 +361,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
 
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black12,
+            color: AppColors.shadowMarker,
             blurRadius: 16,
             offset: Offset(0, -4),
           ),
@@ -380,7 +381,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               width: 38,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -392,14 +393,14 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
                 'Livraison d\'autres commandes\nen route dans votre direction',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  color: Colors.white,
+                  color: AppColors.white,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   height: 1.25,
@@ -424,7 +425,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                           letterSpacing: -0.4,
                         ),
                       ),
@@ -435,7 +436,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -446,7 +447,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -454,7 +455,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                         fontFeatures: [const FontFeature.tabularFigures()],
                       ),
                     ),
@@ -495,7 +496,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         size: 40,
                         color: index < _driverRatingSelected
                             ? AppColors.primary
-                            : const Color(0xFFE2E8F0),
+                            : AppColors.slateBorder,
                       ),
                     ),
                   ),
@@ -534,7 +535,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               children: [
                 const Icon(
                   Icons.near_me_rounded,
-                  color: Color(0xFF2563EB),
+                  color: AppColors.privacyLocationBlueIcon,
                   size: 22,
                 ),
                 const SizedBox(width: 12),
@@ -544,13 +545,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                 ),
                 CupertinoSwitch(
                   value: _showMyPosition,
-                  activeColor: const Color(0xFF2563EB),
+                  activeColor: AppColors.privacyLocationBlueIcon,
                   onChanged: (val) {
                     setState(() => _showMyPosition = val);
                   },
@@ -560,7 +561,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
           ),
 
           const SizedBox(height: 10),
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Modalité de paiement
           Padding(
@@ -568,13 +569,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             child: Row(
               children: [
                 Image.asset(
-                  'assets/images/cash_banknotes.png',
+                  AppConstants.assetCashLogo,
                   width: 32,
                   height: 24,
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Icon(
                     Icons.payments_outlined,
-                    color: Color(0xFF22C55E),
+                    color: AppColors.greenVibrant,
                     size: 26,
                   ),
                 ),
@@ -588,7 +589,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -597,7 +598,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w400,
-                          color: const Color(0xFF64748B),
+                          color: AppColors.neutralIconGrey,
                         ),
                       ),
                     ],
@@ -608,14 +609,14 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                   ),
                 ),
               ],
             ),
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne "Détails de la commande" (Image 3)
           InkWell(
@@ -626,7 +627,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 children: [
                   const Icon(
                     Icons.info_outline_rounded,
-                    color: Color(0xFF64748B),
+                    color: AppColors.neutralIconGrey,
                     size: 22,
                   ),
                   const SizedBox(width: 14),
@@ -639,7 +640,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -648,7 +649,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -656,7 +657,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   ),
                   const Icon(
                     Icons.chevron_right,
-                    color: Color(0xFF94A3B8),
+                    color: AppColors.neutralPlaceholder,
                     size: 22,
                   ),
                 ],
@@ -704,7 +705,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               child: OutlinedButton(
                 onPressed: _handleCancelOrder,
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.2),
+                  side: const BorderSide(color: AppColors.slateBorder, width: 1.2),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -714,7 +715,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFFEF4444),
+                    color: AppColors.carTaillight,
                   ),
                 ),
               ),
@@ -787,8 +788,8 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
     required bool isActive,
     required bool isCurrent,
   }) {
-    final bgColor = isActive ? AppColors.primary : const Color(0xFFF1F5F9);
-    final iconColor = isActive ? Colors.white : const Color(0xFF64748B);
+    final bgColor = isActive ? AppColors.primary : AppColors.slateLightBg;
+    final iconColor = isActive ? AppColors.white : AppColors.neutralIconGrey;
 
     return Container(
       width: 38,
@@ -818,7 +819,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
     return Expanded(
       child: Container(
         height: 2.5,
-        color: isActive ? AppColors.primary : const Color(0xFFE2E8F0),
+        color: isActive ? AppColors.primary : AppColors.slateBorder,
       ),
     );
   }
@@ -831,11 +832,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
       children: [
         _buildCircularActionButton(
           iconWidget: SvgPicture.asset(
-            'assets/icons/edit-pencil-line-01-svgrepo-com.svg',
+            AppConstants.assetEditPencilIcon,
             width: 22,
             height: 22,
             colorFilter: const ColorFilter.mode(
-              Color(0xFF0F172A),
+              AppColors.slateDark,
               BlendMode.srcIn,
             ),
           ),
@@ -845,11 +846,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
         const SizedBox(width: 48),
         _buildCircularActionButton(
           iconWidget: SvgPicture.asset(
-            'assets/icons/share-svgrepo-com.svg',
+            AppConstants.assetShareIcon,
             width: 22,
             height: 22,
             colorFilter: const ColorFilter.mode(
-              Color(0xFF0F172A),
+              AppColors.slateDark,
               BlendMode.srcIn,
             ),
           ),
@@ -880,11 +881,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                     height: 52,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Color(0xFFCBD5E1),
+                      color: AppColors.slateBorderLight,
                     ),
                     child: ClipOval(
                       child: Image.asset(
-                        'assets/images/driver_profile.png',
+                        AppConstants.assetDriverProfilePlaceholder,
                         width: 52,
                         height: 52,
                         fit: BoxFit.cover,
@@ -892,7 +893,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                           child: Icon(
                             Icons.person,
                             size: 32,
-                            color: Color(0xFF475569),
+                            color: AppColors.slateTextSecondary,
                           ),
                         ),
                       ),
@@ -904,11 +905,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.white,
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
+                            color: AppColors.pureBlack.withOpacity(0.12),
                             blurRadius: 4,
                             offset: const Offset(0, 1),
                           ),
@@ -922,7 +923,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                           ),
                         ],
@@ -941,7 +942,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     height: 1.15,
                   ),
                 ),
@@ -952,11 +953,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
           // 2. Appeler le coursier
           _buildCircularActionButton(
             iconWidget: SvgPicture.asset(
-              'assets/icons/call-svgrepo-com.svg',
+              AppConstants.assetCallIcon,
               width: 22,
               height: 22,
               colorFilter: const ColorFilter.mode(
-                Color(0xFF0F172A),
+                AppColors.slateDark,
                 BlendMode.srcIn,
               ),
             ),
@@ -967,11 +968,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
           // 3. Chat avec le coursier
           _buildCircularActionButton(
             iconWidget: SvgPicture.asset(
-              'assets/icons/chat-round-svgrepo-com.svg',
+              AppConstants.assetChatIcon,
               width: 22,
               height: 22,
               colorFilter: const ColorFilter.mode(
-                Color(0xFF0F172A),
+                AppColors.slateDark,
                 BlendMode.srcIn,
               ),
             ),
@@ -982,11 +983,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
           // 4. Partager
           _buildCircularActionButton(
             iconWidget: SvgPicture.asset(
-              'assets/icons/share-svgrepo-com.svg',
+              AppConstants.assetShareIcon,
               width: 22,
               height: 22,
               colorFilter: const ColorFilter.mode(
-                Color(0xFF0F172A),
+                AppColors.slateDark,
                 BlendMode.srcIn,
               ),
             ),
@@ -1011,7 +1012,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Material(
-            color: const Color(0xFFF1F5F9),
+            color: AppColors.slateLightBg,
             shape: const CircleBorder(),
             child: InkWell(
               onTap: onTap,
@@ -1023,7 +1024,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   child: iconWidget ??
                       Icon(
                         icon ?? Icons.help_outline,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                         size: 22,
                       ),
                 ),
@@ -1039,7 +1040,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF475569),
+                color: AppColors.slateTextSecondary,
                 height: 1.2,
               ),
             ),
@@ -1064,13 +1065,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
-          color: const Color(0xFFF8FAFC),
+          color: AppColors.neutralInputBg,
           child: Text(
             sectionTitle,
             style: GoogleFonts.inter(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF64748B),
+              color: AppColors.neutralIconGrey,
             ),
           ),
         ),
@@ -1084,7 +1085,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               children: [
                 const Icon(
                   Icons.phone_outlined,
-                  color: Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                   size: 20,
                 ),
                 const SizedBox(width: 14),
@@ -1097,7 +1098,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w400,
-                          color: const Color(0xFF64748B),
+                          color: AppColors.neutralIconGrey,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1106,7 +1107,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                     ],
@@ -1114,7 +1115,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 ),
                 const Icon(
                   Icons.chevron_right,
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                   size: 20,
                 ),
               ],
@@ -1124,7 +1125,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
 
         const Padding(
           padding: EdgeInsets.only(left: 54, right: 20),
-          child: Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          child: Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
         ),
 
         // Ligne Adresse - Cliquer ouvre le modal de mise à jour (désactivé lors de l'annulation)
@@ -1140,7 +1141,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isPickup ? AppColors.primary : const Color(0xFF0F172A),
+                      color: isPickup ? AppColors.primary : AppColors.slateDark,
                       width: 3.5,
                     ),
                   ),
@@ -1154,13 +1155,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                     style: GoogleFonts.inter(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                 ),
                 const Icon(
                   Icons.chevron_right,
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                   size: 20,
                 ),
               ],
@@ -1195,7 +1196,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 style: GoogleFonts.inter(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
             ),
@@ -1206,7 +1207,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               decoration: BoxDecoration(
                 color: isSelected
                     ? AppColors.primary
-                    : const Color(0xFFF1F5F9),
+                    : AppColors.slateLightBg,
                 borderRadius: BorderRadius.circular(6),
               ),
               alignment: Alignment.center,
@@ -1214,7 +1215,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   ? const Icon(
                       Icons.check,
                       size: 16,
-                      color: Colors.white,
+                      color: AppColors.white,
                     )
                   : null,
             ),
@@ -1232,11 +1233,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
       behavior: HitTestBehavior.translucent,
       child: Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black12,
+            color: AppColors.shadowMarker,
             blurRadius: 16,
             offset: Offset(0, -4),
           ),
@@ -1253,7 +1254,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               width: 38,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -1267,7 +1268,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               style: GoogleFonts.inter(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
                 letterSpacing: -0.4,
               ),
             ),
@@ -1282,11 +1283,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                 ),
               ),
             ),
-            const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+            const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
           ],
 
           // Si chauffeur assigné (Images 1 & 2) : Stepper figé, Profil chauffeur, Raisons d'annulation, Champ problème
@@ -1308,11 +1309,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         height: 52,
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Color(0xFFCBD5E1),
+                          color: AppColors.slateBorderLight,
                         ),
                         child: ClipOval(
                           child: Image.asset(
-                            'assets/images/driver_profile.png',
+                            AppConstants.assetDriverProfilePlaceholder,
                             width: 52,
                             height: 52,
                             fit: BoxFit.cover,
@@ -1320,7 +1321,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                               child: Icon(
                                 Icons.person,
                                 size: 32,
-                                color: Color(0xFF475569),
+                                color: AppColors.slateTextSecondary,
                               ),
                             ),
                           ),
@@ -1335,11 +1336,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.white,
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.12),
+                                color: AppColors.pureBlack.withOpacity(0.12),
                                 blurRadius: 4,
                                 offset: const Offset(0, 1),
                               ),
@@ -1350,7 +1351,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                           ),
                         ),
@@ -1367,7 +1368,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF475569),
+                        color: AppColors.slateTextSecondary,
                         height: 1.15,
                       ),
                     ),
@@ -1377,7 +1378,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             ),
 
             const SizedBox(height: 14),
-            const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+            const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
             // Liste des raisons d'annulation
             ..._cancelReasons.map((reason) => Column(
@@ -1389,7 +1390,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       child: Divider(
                         height: 1,
                         thickness: 0.8,
-                        color: Color(0xFFF1F5F9),
+                        color: AppColors.slateLightBg,
                       ),
                     ),
                   ],
@@ -1400,7 +1401,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: AppColors.neutralInputBg,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 padding:
@@ -1414,7 +1415,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       style: GoogleFonts.inter(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1422,7 +1423,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       controller: _problemDescriptionController,
                       style: GoogleFonts.inter(
                         fontSize: 14.5,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                       ),
                       maxLines: null,
                       onChanged: (val) {
@@ -1433,7 +1434,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         hintText: 'Décrivez ici...',
                         hintStyle: GoogleFonts.inter(
                           fontSize: 14.5,
-                          color: const Color(0xFFCBD5E1),
+                          color: AppColors.slateBorderLight,
                         ),
                         isDense: true,
                         contentPadding: EdgeInsets.zero,
@@ -1451,13 +1452,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             child: Row(
               children: [
                 Image.asset(
-                  'assets/images/cash_banknotes.png',
+                  AppConstants.assetCashLogo,
                   width: 32,
                   height: 24,
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Icon(
                     Icons.payments_outlined,
-                    color: Color(0xFF22C55E),
+                    color: AppColors.greenVibrant,
                     size: 26,
                   ),
                 ),
@@ -1471,7 +1472,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1480,7 +1481,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w400,
-                          color: const Color(0xFF64748B),
+                          color: AppColors.neutralIconGrey,
                         ),
                       ),
                     ],
@@ -1491,14 +1492,14 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                   ),
                 ),
               ],
             ),
           ),
 
-          const Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
           // Ligne "Détails de la commande" (Image 2 & 3)
           InkWell(
@@ -1518,7 +1519,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 children: [
                   const Icon(
                     Icons.info_outline_rounded,
-                    color: Color(0xFF64748B),
+                    color: AppColors.neutralIconGrey,
                     size: 22,
                   ),
                   const SizedBox(width: 14),
@@ -1531,7 +1532,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1542,7 +1543,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -1550,7 +1551,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   ),
                   const Icon(
                     Icons.chevron_right,
-                    color: Color(0xFF94A3B8),
+                    color: AppColors.neutralPlaceholder,
                     size: 22,
                   ),
                 ],
@@ -1603,7 +1604,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -1614,7 +1615,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: AppColors.white,
                   ),
                 ),
               ),
@@ -1699,7 +1700,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
           'Lien copié !',
           style: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
-        backgroundColor: Colors.green.shade700,
+        backgroundColor: AppColors.green700,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 2),
@@ -1727,7 +1728,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -1741,7 +1742,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
               width: 38,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -1754,7 +1755,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
               style: GoogleFonts.inter(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
                 letterSpacing: -0.4,
               ),
             ),
@@ -1766,9 +1767,9 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.neutralInputBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppColors.slateBorder),
               ),
               child: Row(
                 children: [
@@ -1781,7 +1782,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                     ),
                     alignment: Alignment.center,
                     child: SvgPicture.asset(
-                      'assets/icons/seddo_logo_orange.svg',
+                      AppConstants.assetSeddoLogoOrange,
                       width: 22,
                       height: 22,
                       colorFilter: ColorFilter.mode(
@@ -1800,7 +1801,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.slateDark,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1810,7 +1811,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -1822,7 +1823,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -1830,7 +1831,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       ),
                     ),
@@ -1860,7 +1861,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -1880,7 +1881,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: AppColors.neutralIconGrey,
               ),
             ),
           ),
@@ -1899,7 +1900,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                 'Aucun contact disponible',
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
-                  color: const Color(0xFF94A3B8),
+                  color: AppColors.neutralPlaceholder,
                 ),
               ),
             )
@@ -1926,7 +1927,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
+                            color: AppColors.slateLightBg,
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
@@ -1935,7 +1936,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                             style: GoogleFonts.inter(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                           ),
                         ),
@@ -1950,7 +1951,7 @@ class _ShareDeliveryModalState extends State<_ShareDeliveryModal> {
                             style: GoogleFonts.inter(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF475569),
+                              color: AppColors.slateTextSecondary,
                             ),
                           ),
                         ),

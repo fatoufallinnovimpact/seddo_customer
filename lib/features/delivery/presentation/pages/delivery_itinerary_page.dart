@@ -186,7 +186,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
       Polyline(
         polylineId: const PolylineId('itinerary_polyline'),
         points: routePoints,
-        color: const Color(0xFF22C55E), // Vert éclatant conforme à l'image
+        color: AppColors.greenVibrant, // Vert éclatant conforme à l'image
         width: 5,
         startCap: Cap.roundCap,
         endCap: Cap.roundCap,
@@ -287,7 +287,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         math.max(mediaQuery.padding.top, mediaQuery.viewPadding.top);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.white,
       body: Stack(
         children: [
           // 1. Google Map en plein écran (clipped vers le bas pour masquer le logo Google sur Android)
@@ -324,10 +324,10 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
             top: safeTop > 0 ? safeTop + 8 : 20,
             left: 16,
             child: Material(
-              color: Colors.white,
+              color: AppColors.white,
               shape: const CircleBorder(),
               elevation: 4,
-              shadowColor: Colors.black.withOpacity(0.18),
+              shadowColor: AppColors.pureBlack.withOpacity(0.18),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => Navigator.of(context).pop(),
@@ -335,7 +335,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                   padding: EdgeInsets.all(10.0),
                   child: Icon(
                     Icons.arrow_back,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     size: 22,
                   ),
                 ),
@@ -348,10 +348,10 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
             bottom: 236,
             right: 16,
             child: Material(
-              color: Colors.white,
+              color: AppColors.white,
               shape: const CircleBorder(),
               elevation: 4,
-              shadowColor: Colors.black.withOpacity(0.18),
+              shadowColor: AppColors.pureBlack.withOpacity(0.18),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: _fitBounds,
@@ -359,7 +359,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                   padding: EdgeInsets.all(10.0),
                   child: Icon(
                     Icons.near_me,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     size: 22,
                   ),
                 ),
@@ -374,12 +374,12 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
             bottom: 0,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.white,
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(24)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.12),
+                    color: AppColors.pureBlack.withOpacity(0.12),
                     blurRadius: 16,
                     offset: const Offset(0, -4),
                   ),
@@ -400,7 +400,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                     style: GoogleFonts.inter(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -417,13 +417,13 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
+                              color: AppColors.slateLightBg,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
                             child: const Icon(
                               Icons.inventory_2_outlined,
-                              color: Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                               size: 20,
                             ),
                           ),
@@ -437,7 +437,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF94A3B8),
+                                    color: AppColors.neutralPlaceholder,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -448,7 +448,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                                   style: GoogleFonts.inter(
                                     fontSize: 15.5,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: AppColors.slateDark,
                                   ),
                                 ),
                               ],
@@ -460,7 +460,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                               padding: EdgeInsets.all(8.0),
                               child: Icon(
                                 Icons.menu,
-                                color: Color(0xFF94A3B8),
+                                color: AppColors.neutralPlaceholder,
                                 size: 22,
                               ),
                             ),
@@ -474,7 +474,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                     height: 14,
                     thickness: 0.8,
                     indent: 50,
-                    color: Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                   ),
 
                   // Ligne 2 : Vers (Destination)
@@ -489,7 +489,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
+                              color: AppColors.slateLightBg,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
@@ -498,7 +498,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                               style: GoogleFonts.inter(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F172A),
+                                color: AppColors.slateDark,
                               ),
                             ),
                           ),
@@ -512,7 +512,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF94A3B8),
+                                    color: AppColors.neutralPlaceholder,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -523,7 +523,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                                   style: GoogleFonts.inter(
                                     fontSize: 15.5,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: AppColors.slateDark,
                                   ),
                                 ),
                               ],
@@ -536,7 +536,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                               padding: EdgeInsets.all(6.0),
                               child: Icon(
                                 Icons.cancel,
-                                color: Color(0xFFEF4444),
+                                color: AppColors.carTaillight,
                                 size: 22,
                               ),
                             ),
@@ -549,7 +549,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                               padding: EdgeInsets.all(6.0),
                               child: Icon(
                                 Icons.menu,
-                                color: Color(0xFF94A3B8),
+                                color: AppColors.neutralPlaceholder,
                                 size: 22,
                               ),
                             ),
@@ -569,7 +569,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                       onPressed: _finishAndReturn,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppColors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),

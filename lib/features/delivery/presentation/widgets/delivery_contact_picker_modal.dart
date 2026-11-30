@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Contact élémentaire pour la sélection
 class ContactItem {
@@ -24,25 +26,29 @@ class ContactItem {
 class DeliveryContactPickerModal extends StatefulWidget {
   final bool isExpediteur;
   final String? currentPhone;
+  final List<ContactItem>? initialContacts;
 
   const DeliveryContactPickerModal({
     super.key,
     required this.isExpediteur,
     this.currentPhone,
+    this.initialContacts,
   });
 
   static Future<ContactItem?> show(
     BuildContext context, {
     required bool isExpediteur,
     String? currentPhone,
+    List<ContactItem>? initialContacts,
   }) {
     return showModalBottomSheet<ContactItem>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => DeliveryContactPickerModal(
         isExpediteur: isExpediteur,
         currentPhone: currentPhone,
+        initialContacts: initialContacts,
       ),
     );
   }
@@ -59,32 +65,43 @@ class _DeliveryContactPickerModalState
   List<ContactItem> _filteredContacts = [];
   bool _isLoading = true;
   String _selectedPhone = '';
-
-  // Contacts par défaut conformes aux captures d'écran pour les environnements de test / émulateur
-  static const List<ContactItem> _defaultPhoneContacts = [
-    ContactItem(name: 'Abibatou diao innov', phone: '+221774477966'),
-    ContactItem(name: 'Adja 🥰❤️', phone: '781004313'),
-    ContactItem(name: 'Adja 🥰❤️', phone: '+221765819651'),
-    ContactItem(name: 'Adjaa 💗', phone: '+33758226877'),
-    ContactItem(name: 'Ahmadou I3', phone: '+221777516006'),
-    ContactItem(name: 'Aicha Mint', phone: '+221774857572'),
-    ContactItem(name: 'Aïda Top', phone: '+221774111178'),
-    ContactItem(name: 'Aïssatou Sow', phone: '+221771234567'),
-    ContactItem(name: 'Babacar Diop', phone: '+221776543210'),
-    ContactItem(name: 'Cheikh Ndiaye', phone: '+221781234567'),
-    ContactItem(name: 'Fatou Diallo', phone: '+221701234567'),
-    ContactItem(name: 'Mamadou Ba', phone: '+221761234567'),
-    ContactItem(name: 'Ousmane Sene', phone: '+221779876543'),
-  ];
+  String _myPhone = '';
 
   @override
   void initState() {
     super.initState();
-    _selectedPhone = widget.currentPhone ?? '+221784226719';
-    _allContacts = List.from(_defaultPhoneContacts);
-    _filteredContacts = List.from(_defaultPhoneContacts);
-    _isLoading = false;
+    final authPhone = AuthRepository().currentUser?.phone.trim() ?? '';
+    _myPhone = authPhone.isNotEmpty
+        ? authPhone
+        : (widget.currentPhone?.trim() ?? '');
+    _selectedPhone = widget.currentPhone ?? _myPhone;
+    if (widget.initialContacts != null) {
+      _allContacts = List<ContactItem>.from(widget.initialContacts!);
+      _filteredContacts = List<ContactItem>.from(widget.initialContacts!);
+      _isLoading = false;
+    } else {
+      _allContacts = [];
+      _filteredContacts = [];
+      _isLoading = true;
+    }
+    _loadUserPhoneIfNeeded();
     _loadDeviceContacts();
+  }
+
+  Future<void> _loadUserPhoneIfNeeded() async {
+    if (_myPhone.isNotEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getString('user_phone')?.trim() ?? '';
+      if (stored.isNotEmpty && mounted) {
+        setState(() {
+          _myPhone = stored;
+          if (_selectedPhone.isEmpty) {
+            _selectedPhone = stored;
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -94,8 +111,13 @@ class _DeliveryContactPickerModalState
   }
 
   Future<void> _loadDeviceContacts() async {
-    // En environnement de test automatisé, utiliser les contacts représentatifs
+    if (widget.initialContacts != null) {
+      return;
+    }
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
       return;
     }
 
@@ -125,7 +147,7 @@ class _DeliveryContactPickerModalState
           }
         }
 
-        if (items.isNotEmpty && mounted) {
+        if (mounted) {
           items.sort((a, b) =>
               a.name.toLowerCase().compareTo(b.name.toLowerCase()));
           setState(() {
@@ -134,7 +156,12 @@ class _DeliveryContactPickerModalState
           });
         }
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   void _onSearchChanged(String query) {
@@ -170,10 +197,10 @@ class _DeliveryContactPickerModalState
             top: -50,
             right: 16,
             child: Material(
-              color: Colors.white,
+              color: AppColors.white,
               shape: const CircleBorder(),
               elevation: 4,
-              shadowColor: Colors.black.withOpacity(0.2),
+              shadowColor: AppColors.pureBlack.withValues(alpha: 0.2),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => Navigator.of(context).pop(),
@@ -183,7 +210,7 @@ class _DeliveryContactPickerModalState
                   child: Center(
                     child: Icon(
                       Icons.close,
-                      color: Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                       size: 20,
                     ),
                   ),
@@ -196,7 +223,7 @@ class _DeliveryContactPickerModalState
           Container(
             height: sheetHeight,
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: Column(
@@ -213,7 +240,7 @@ class _DeliveryContactPickerModalState
                         style: GoogleFonts.inter(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -222,7 +249,7 @@ class _DeliveryContactPickerModalState
                         style: GoogleFonts.inter(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w400,
-                          color: const Color(0xFF64748B),
+                          color: AppColors.neutralIconGrey,
                           height: 1.35,
                         ),
                       ),
@@ -239,17 +266,17 @@ class _DeliveryContactPickerModalState
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Saisissez un nom ou un numéro de téléphone',
                       hintStyle: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w400,
-                        color: const Color(0xFF94A3B8),
+                        color: AppColors.neutralPlaceholder,
                       ),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: AppColors.neutralInputBg,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 14,
@@ -257,21 +284,21 @@ class _DeliveryContactPickerModalState
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: const BorderSide(
-                          color: Color(0xFFE2E8F0),
+                          color: AppColors.slateBorder,
                           width: 1,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: const BorderSide(
-                          color: Color(0xFFE2E8F0),
+                          color: AppColors.slateBorder,
                           width: 1,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: const BorderSide(
-                          color: Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                           width: 1.5,
                         ),
                       ),
@@ -295,19 +322,22 @@ class _DeliveryContactPickerModalState
                       // Option 1 : Moi
                       _buildPresetTile(
                         title: 'Moi',
-                        subtitle: '+221784226719',
-                        isSelected: _selectedPhone == '+221784226719',
+                        subtitle: _myPhone.isNotEmpty
+                            ? _myPhone
+                            : 'Mon numéro de téléphone',
+                        isSelected: _myPhone.isNotEmpty &&
+                            _selectedPhone == _myPhone,
                         onTap: () => _selectContact(
-                          const ContactItem(
+                          ContactItem(
                             name: 'Moi',
-                            phone: '+221784226719',
+                            phone: _myPhone,
                           ),
                         ),
                       ),
                       const Divider(
                         height: 1,
                         thickness: 0.8,
-                        color: Color(0xFFF1F5F9),
+                        color: AppColors.slateLightBg,
                       ),
 
                       // Option 2 : Ne pas lui communiquer
@@ -324,12 +354,6 @@ class _DeliveryContactPickerModalState
                       ),
 
                       const SizedBox(height: 14),
-
-                      // En-tête de section alphabétique
-                      if (_filteredContacts.isNotEmpty) ...[
-                        _buildSectionHeader('A'),
-                        const SizedBox(height: 4),
-                      ],
 
                       // Contacts listés
                       if (_isLoading)
@@ -350,7 +374,7 @@ class _DeliveryContactPickerModalState
                               'Aucun contact trouvé',
                               style: GoogleFonts.inter(
                                 fontSize: 14.5,
-                                color: const Color(0xFF94A3B8),
+                                color: AppColors.neutralPlaceholder,
                               ),
                             ),
                           ),
@@ -389,7 +413,7 @@ class _DeliveryContactPickerModalState
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -398,7 +422,7 @@ class _DeliveryContactPickerModalState
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w400,
-                      color: const Color(0xFF64748B),
+                      color: AppColors.neutralIconGrey,
                     ),
                   ),
                 ],
@@ -412,10 +436,10 @@ class _DeliveryContactPickerModalState
                 border: Border.all(
                   color: isSelected
                       ? AppColors.primary
-                      : const Color(0xFFE2E8F0),
+                      : AppColors.slateBorder,
                   width: isSelected ? 6.5 : 2,
                 ),
-                color: Colors.white,
+                color: AppColors.white,
               ),
             ),
           ],
@@ -429,7 +453,7 @@ class _DeliveryContactPickerModalState
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.neutralInputBg,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -437,7 +461,7 @@ class _DeliveryContactPickerModalState
         style: GoogleFonts.inter(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFF64748B),
+          color: AppColors.neutralIconGrey,
         ),
       ),
     );
@@ -453,9 +477,11 @@ class _DeliveryContactPickerModalState
           ? contact.name[0].toUpperCase()
           : '#';
 
-      if (firstChar != currentLetter && firstChar != 'A') {
+      if (firstChar != currentLetter) {
+        if (currentLetter.isNotEmpty) {
+          widgets.add(const SizedBox(height: 10));
+        }
         currentLetter = firstChar;
-        widgets.add(const SizedBox(height: 10));
         widgets.add(_buildSectionHeader(currentLetter));
         widgets.add(const SizedBox(height: 4));
       }
@@ -480,7 +506,7 @@ class _DeliveryContactPickerModalState
                         style: GoogleFonts.inter(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                       if (contact.phone.isNotEmpty) ...[
@@ -490,7 +516,7 @@ class _DeliveryContactPickerModalState
                           style: GoogleFonts.inter(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralIconGrey,
                           ),
                         ),
                       ],
@@ -505,10 +531,10 @@ class _DeliveryContactPickerModalState
                     border: Border.all(
                       color: isSelected
                           ? AppColors.primary
-                          : const Color(0xFFE2E8F0),
+                          : AppColors.slateBorder,
                       width: isSelected ? 6.5 : 2,
                     ),
-                    color: Colors.white,
+                    color: AppColors.white,
                   ),
                 ),
               ],
@@ -522,7 +548,7 @@ class _DeliveryContactPickerModalState
           const Divider(
             height: 1,
             thickness: 0.8,
-            color: Color(0xFFF1F5F9),
+            color: AppColors.slateLightBg,
           ),
         );
       }

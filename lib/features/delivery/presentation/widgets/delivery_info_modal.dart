@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:seddo/core/utils/app_colors.dart';
 
 class DeliveryInfoModal extends StatelessWidget {
   final String deliveryType; // 'moto' ou 'cargo'
@@ -17,7 +18,7 @@ class DeliveryInfoModal extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       enableDrag: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => DeliveryInfoModal(deliveryType: deliveryType),
     );
   }
@@ -89,10 +90,10 @@ class DeliveryInfoModal extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 18, bottom: 10),
             child: Material(
-              color: Colors.white,
+              color: AppColors.white,
               shape: const CircleBorder(),
               elevation: 4,
-              shadowColor: Colors.black.withOpacity(0.25),
+              shadowColor: AppColors.pureBlack.withOpacity(0.25),
               child: InkWell(
                 onTap: () => Navigator.of(context).pop(),
                 customBorder: const CircleBorder(),
@@ -102,7 +103,7 @@ class DeliveryInfoModal extends StatelessWidget {
                   child: Center(
                     child: Icon(
                       Icons.close,
-                      color: Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                       size: 22,
                     ),
                   ),
@@ -118,11 +119,11 @@ class DeliveryInfoModal extends StatelessWidget {
               maxHeight: MediaQuery.of(context).size.height * 0.88,
             ),
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black12,
+                  color: AppColors.shadowMarker,
                   blurRadius: 20,
                   offset: Offset(0, -4),
                 ),
@@ -141,7 +142,7 @@ class DeliveryInfoModal extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 24,
                       fontWeight: FontWeight.w900,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                       letterSpacing: -0.6,
                     ),
                   ),
@@ -153,7 +154,7 @@ class DeliveryInfoModal extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
+                      color: AppColors.neutralIconGrey,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -170,8 +171,8 @@ class DeliveryInfoModal extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: () => Navigator.of(context).pop(),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF1F5F9),
-                        foregroundColor: const Color(0xFF0F172A),
+                        backgroundColor: AppColors.slateLightBg,
+                        foregroundColor: AppColors.slateDark,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -182,7 +183,7 @@ class DeliveryInfoModal extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                       ),
                     ),
@@ -202,7 +203,7 @@ class DeliveryInfoModal extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.neutralInputBg,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -214,15 +215,15 @@ class DeliveryInfoModal extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: const Color(0xFFCBD5E1),
+                color: AppColors.slateBorderLight,
                 width: 1.2,
               ),
-              color: Colors.white,
+              color: AppColors.white,
             ),
             alignment: Alignment.center,
             child: Icon(
               item.icon,
-              color: const Color(0xFF334155),
+              color: AppColors.slateDarkSecondary,
               size: 22,
             ),
           ),
@@ -233,7 +234,7 @@ class DeliveryInfoModal extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF1E293B),
+                color: AppColors.licensePlateBg,
                 height: 1.3,
               ),
             ),

@@ -875,7 +875,7 @@ class _PlaceSearchPageState extends State<PlaceSearchPage> {
                             ),
                             alignment: Alignment.center,
                             child: SvgPicture.asset(
-                              'assets/icons/flag-svgrepo-com.svg',
+                              AppConstants.assetFlagIcon,
                               width: AppConstants.iconSizeSm,
                               height: AppConstants.iconSizeSm,
                               colorFilter: const ColorFilter.mode(

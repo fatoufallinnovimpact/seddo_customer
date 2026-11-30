@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Supported public transport types in Dakar TCU network
 enum TcuTransportType {
@@ -62,13 +63,13 @@ enum TcuTransportType {
     switch (this) {
       case TcuTransportType.all:
       case TcuTransportType.ddd:
-        return 'assets/images/tcu/ddd_bus.png';
+        return AppConstants.assetTcuDddBus;
       case TcuTransportType.aftu:
-        return 'assets/images/tcu/aftu_bus.png';
+        return AppConstants.assetTcuAftuBus;
       case TcuTransportType.brt:
-        return 'assets/images/tcu/brt_bus.png';
+        return AppConstants.assetTcuBrtBus;
       case TcuTransportType.ter:
-        return 'assets/images/tcu/ter_train.png';
+        return AppConstants.assetTcuTerTrain;
     }
   }
 

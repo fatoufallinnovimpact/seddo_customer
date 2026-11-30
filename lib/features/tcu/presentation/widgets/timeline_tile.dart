@@ -8,6 +8,8 @@ import 'WalkingDurationWidget.dart';
 import '../../data/models/transit/Stop.dart';
 import '../../data/models/transit/StopTimeResponse.dart';
 import '../../data/models/transit/TransitResponseModel.dart';
+import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 String formatTimeToHHmm(String? time) {
   if (time == null) return '';
@@ -136,7 +138,7 @@ class _TimelineTileState extends State<TimelineTile> {
               children: [
                 widget.nextStop != null
                     ? Image.asset(
-                      "assets/transit/arretbus.png",
+                      AppConstants.assetTransitBusStop,
                       width: 25,
                       height: 25,
                     )
@@ -146,7 +148,7 @@ class _TimelineTileState extends State<TimelineTile> {
                       margin: EdgeInsets.only(right: 7),
                       decoration: BoxDecoration(
                         image: DecorationImage(
-                          image: AssetImage("assets/transit/arretbus.png"),
+                          image: AssetImage(AppConstants.assetTransitBusStop),
                         ),
                         borderRadius: BorderRadius.circular(3),
                       ),
@@ -177,7 +179,7 @@ class _TimelineTileState extends State<TimelineTile> {
                       : _showStops
                       ? timelineHeight
                       : 150,
-              color: Colors.grey,
+              color: AppColors.grey500,
             ),
             Row(
               children: [
@@ -191,7 +193,7 @@ class _TimelineTileState extends State<TimelineTile> {
                         child: Container(
                           width: 2,
                           margin: EdgeInsets.only(left: 10),
-                          color: Colors.grey,
+                          color: AppColors.grey500,
                         ),
                       ),
                       Expanded(
@@ -203,15 +205,15 @@ class _TimelineTileState extends State<TimelineTile> {
                                   ? widget.stopTimeResponse != null
                                       ? const Icon(
                                         Icons.train_outlined,
-                                        color: Colors.grey,
+                                        color: AppColors.grey500,
                                       )
                                       : Icon(
                                         Icons.train_outlined,
-                                        color: Colors.grey,
+                                        color: AppColors.grey500,
                                       )
                                   : Icon(
                                     Icons.trip_origin_sharp,
-                                    color: Color(0xFFE65100),
+                                    color: AppColors.tcuDeepOrange,
                                   ),
                               SizedBox(width: 8),
                               Expanded(
@@ -263,7 +265,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                   children: [
                                     Icon(
                                       Icons.directions_walk,
-                                      color: Colors.grey,
+                                      color: AppColors.grey500,
                                     ),
                                     SizedBox(width: 4),
                                     WalkingDurationWidget(
@@ -310,7 +312,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                   children: [
                                     Icon(
                                       Icons.directions_walk,
-                                      color: Colors.grey,
+                                      color: AppColors.grey500,
                                     ),
                                     SizedBox(width: 4),
                                     WalkingDurationWidget(
@@ -351,9 +353,9 @@ class _TimelineTileState extends State<TimelineTile> {
             margin: EdgeInsets.only(bottom: 20),
             width: 300,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.grey.shade300, width: .4),
+              border: Border.all(color: AppColors.grey300, width: .4),
             ),
             child:
                 widget.nextStop != null
@@ -367,11 +369,11 @@ class _TimelineTileState extends State<TimelineTile> {
                               child:
                                   widget.stopTimeResponse == null
                                       ? Image.asset(
-                                        "assets/transit/aftu.png",
+                                        AppConstants.assetTransitAftu,
                                         width: 100,
                                       )
                                       : Image.asset(
-                                        "assets/transit/aftu.png",
+                                        AppConstants.assetTransitAftu,
                                         width: 100,
                                       ),
                             ),
@@ -421,7 +423,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                   Container(
                                     height: 26,
                                     decoration: BoxDecoration(
-                                      color: Colors.black,
+                                      color: AppColors.pureBlack,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     padding: EdgeInsets.only(left: 5, right: 5),
@@ -429,7 +431,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                       children: [
                                         const Icon(
                                           Icons.schedule,
-                                          color: Colors.white,
+                                          color: AppColors.white,
                                           size: 18,
                                         ),
                                         SizedBox(width: 5),
@@ -445,7 +447,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                   Container(
                                     height: 26,
                                     decoration: BoxDecoration(
-                                      color: Colors.black,
+                                      color: AppColors.pureBlack,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     padding: EdgeInsets.only(left: 5, right: 5),
@@ -453,7 +455,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                       children: [
                                         const Icon(
                                           Icons.place_outlined,
-                                          color: Colors.white,
+                                          color: AppColors.white,
                                           size: 18,
                                         ),
                                         SizedBox(width: 5),
@@ -483,7 +485,7 @@ class _TimelineTileState extends State<TimelineTile> {
                           children: [
                             widget.nextStop != null
                                 ? Image.asset(
-                                  "assets/transit/aftu.png",
+                                  AppConstants.assetTransitAftu,
                                   width: 60,
                                 )
                                 : widget
@@ -493,7 +495,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                         .transitType ==
                                     "BRT"
                                 ? Image.asset(
-                                  "assets/transit/brt.png",
+                                  AppConstants.assetTransitBrt,
                                   width: 90,
                                 )
                                 : widget
@@ -503,11 +505,11 @@ class _TimelineTileState extends State<TimelineTile> {
                                         .transitType ==
                                     "DDD"
                                 ? Image.asset(
-                                  "assets/transit/dddk.png",
+                                  AppConstants.assetTransitDddk,
                                   width: 60,
                                 )
                                 : Image.asset(
-                                  "assets/transit/aftu.png",
+                                  AppConstants.assetTransitAftu,
                                   width: 60,
                                 ),
 
@@ -523,7 +525,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                       Text(
                                         "Ligne de bus : ",
                                         style: TextStyle(
-                                          color: Colors.grey,
+                                          color: AppColors.grey500,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -536,7 +538,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                               .routeId,
                                         ),
                                         style: TextStyle(
-                                          color: Colors.black,
+                                          color: AppColors.pureBlack,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -551,14 +553,14 @@ class _TimelineTileState extends State<TimelineTile> {
                                   Text(
                                     "Distance : ",
                                     style: TextStyle(
-                                      color: Colors.grey,
+                                      color: AppColors.grey500,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                   Text(
                                     "${(double.parse(transit.destinationStopTime!.shapeDistTraveled) - double.parse(transit.departureStopTime!.shapeDistTraveled)).toStringAsFixed(2)} KM",
                                     style: TextStyle(
-                                      color: Colors.black,
+                                      color: AppColors.pureBlack,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -573,7 +575,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                       Text(
                                         "Heure de départ: ",
                                         style: TextStyle(
-                                          color: Colors.grey,
+                                          color: AppColors.grey500,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -588,7 +590,7 @@ class _TimelineTileState extends State<TimelineTile> {
 
                                         // "${getFormattedTravelDuration(transit.mainTripInfo!.departureStopTime!.departureTime, transit.mainTripInfo!.destinationStopTime!.arrivalTime)}",
                                         style: TextStyle(
-                                          color: Colors.black,
+                                          color: AppColors.pureBlack,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -625,10 +627,10 @@ class _TimelineTileState extends State<TimelineTile> {
                                   padding: EdgeInsets.only(left: 10, right: 10),
                                   decoration: BoxDecoration(
                                     border: Border.all(
-                                      color: Colors.grey.shade200,
+                                      color: AppColors.cardBorder,
                                       width: .2,
                                     ),
-                                    color: Colors.grey.shade200,
+                                    color: AppColors.cardBorder,
                                     borderRadius: BorderRadius.circular(100),
                                   ),
                                   child: Row(
@@ -639,7 +641,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                         child: Text(
                                           "( ${widget.transit.intermediateStopsWithTimes.length - 2} ) Arrêts intermédiaires",
                                           style: TextStyle(
-                                            color: Colors.black,
+                                            color: AppColors.pureBlack,
                                             fontWeight: FontWeight.normal,
                                           ),
                                         ),
@@ -649,7 +651,7 @@ class _TimelineTileState extends State<TimelineTile> {
                                             ? Icons.keyboard_arrow_up_outlined
                                             : Icons
                                                 .keyboard_arrow_down_outlined,
-                                        color: Colors.black,
+                                        color: AppColors.pureBlack,
                                       ),
                                     ],
                                   ),
@@ -701,7 +703,7 @@ class DashPainter extends CustomPainter {
   DashPainter({
     this.dashWidth = 5,
     this.dashSpace = 3,
-    this.color = Colors.grey,
+    this.color = AppColors.grey500,
   });
 
   @override

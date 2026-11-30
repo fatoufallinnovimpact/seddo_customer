@@ -162,10 +162,10 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF0D47A1),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Colors.black,
+              primary: AppColors.tcuSecondaryBlue,
+              onPrimary: AppColors.white,
+              surface: AppColors.white,
+              onSurface: AppColors.pureBlack,
             ),
           ),
           child: child!,
@@ -187,10 +187,10 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF0D47A1),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Colors.black,
+              primary: AppColors.tcuSecondaryBlue,
+              onPrimary: AppColors.white,
+              surface: AppColors.white,
+              onSurface: AppColors.pureBlack,
             ),
           ),
           child: child!,
@@ -221,7 +221,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
         const SnackBar(
           content: Text('Veuillez sélectionner un lieu de destination.'),
           duration: Duration(seconds: 2),
-          backgroundColor: Color(0xFF0D47A1),
+          backgroundColor: AppColors.tcuSecondaryBlue,
         ),
       );
       return;
@@ -250,7 +250,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.white,
       body: SafeArea(
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
@@ -269,7 +269,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back_ios,
-                        color: Colors.black, size: 20),
+                        color: AppColors.pureBlack, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   const Expanded(
@@ -278,7 +278,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
-                        color: Colors.black,
+                        color: AppColors.pureBlack,
                       ),
                     ),
                   ),
@@ -297,12 +297,12 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                       vertical: 14,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: AppColors.grey300),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
+                          color: AppColors.pureBlack.withValues(alpha: 0.04),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -352,10 +352,10 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 4),
                                   decoration: BoxDecoration(
-                                    color: Colors.grey.shade100,
+                                    color: AppColors.grey100,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                        color: Colors.grey.shade300),
+                                        color: AppColors.grey300),
                                   ),
                                   child: Center(
                                     child: FittedBox(
@@ -367,7 +367,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                                           const Icon(
                                             Icons.calendar_month,
                                             size: 16,
-                                            color: Color(0xFF0D47A1),
+                                            color: AppColors.tcuSecondaryBlue,
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
@@ -398,10 +398,10 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 4),
                                   decoration: BoxDecoration(
-                                    color: Colors.grey.shade100,
+                                    color: AppColors.grey100,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                        color: Colors.grey.shade300),
+                                        color: AppColors.grey300),
                                   ),
                                   child: Center(
                                     child: FittedBox(
@@ -413,7 +413,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                                           const Icon(
                                             Icons.access_time,
                                             size: 16,
-                                            color: Color(0xFF0D47A1),
+                                            color: AppColors.tcuSecondaryBlue,
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
@@ -444,11 +444,11 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFD95C18),
+                                    color: AppColors.tcuPrimaryOrange,
                                     borderRadius: BorderRadius.circular(12),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFFD95C18)
+                                        color: AppColors.tcuPrimaryOrange
                                             .withValues(alpha: 0.35),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
@@ -463,12 +463,12 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                                             MainAxisAlignment.center,
                                         children: [
                                           Icon(Icons.search,
-                                              size: 16, color: Colors.white),
+                                              size: 16, color: AppColors.white),
                                           SizedBox(width: 4),
                                           Text(
                                             'Rechercher',
                                             style: TextStyle(
-                                              color: Colors.white,
+                                              color: AppColors.white,
                                               fontWeight: FontWeight.bold,
                                               fontSize: 13,
                                             ),
@@ -491,7 +491,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                     top: 60,
                     right: 26,
                     child: Material(
-                      color: Colors.transparent,
+                      color: AppColors.transparent,
                       shape: const CircleBorder(),
                       child: InkWell(
                         key: const Key('tcu_swap_button'),
@@ -502,7 +502,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
+                                color: AppColors.pureBlack.withValues(alpha: 0.08),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
@@ -524,7 +524,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
             // 3. Corps : Résultats de l'itinéraire
             if (_hasSearched && destination != null)
               Container(
-                color: Colors.transparent,
+                color: AppColors.transparent,
                 padding: const EdgeInsets.only(top: 8),
                 child: RouteTimelinePage(
                   key: _searchKey,
@@ -637,11 +637,11 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
   Widget _buildFloatingSeddoCard() {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF141414),
+        color: AppColors.offlineDark,
         borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x55000000),
+            color: AppColors.shadowCarCanvas,
             blurRadius: 16,
             offset: Offset(0, 6),
           ),
@@ -663,7 +663,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                 // Car icon
                 const Icon(
                   Icons.directions_car_outlined,
-                  color: Colors.white,
+                  color: AppColors.white,
                   size: 22,
                 ),
                 const SizedBox(width: 8),
@@ -678,7 +678,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: AppColors.white,
                         letterSpacing: -0.2,
                       ),
                       maxLines: 1,
@@ -694,7 +694,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                   onPressed: _openSeddoRideSearch,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.white,
                     elevation: AppConstants.elevationNone,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -709,7 +709,7 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: AppColors.white,
                     ),
                   ),
                 ),
@@ -734,14 +734,14 @@ class _PublicTransportPageState extends State<PublicTransportPage> {
                 width: 20,
                 height: 20,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2A2A2A),
+                  color: AppColors.charcoalSurface,
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF444444), width: 1),
+                  border: Border.all(color: AppColors.charcoalBorder, width: 1),
                 ),
                 child: const Icon(
                   Icons.close,
                   size: 11,
-                  color: Color(0xFFCCCCCC),
+                  color: AppColors.lightGreyText,
                 ),
               ),
             ),

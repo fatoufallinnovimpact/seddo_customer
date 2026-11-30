@@ -14,6 +14,7 @@ import 'package:seddo/features/delivery/presentation/widgets/delivery_destinatio
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
 import 'package:seddo/services/places_service.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 
 /// Page de récapitulatif des détails de livraison (Porte-à-porte / À l'entrée)
 /// avec rattachement complet des détails de départ et de destination dans un grand card blanc.
@@ -392,7 +393,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             'Veuillez sélectionner une option de livraison (Porte-à-porte ou À l\'entrée).',
             style: GoogleFonts.inter(fontWeight: FontWeight.w600),
           ),
-          backgroundColor: Colors.orange.shade800,
+          backgroundColor: AppColors.orange800,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
@@ -405,7 +406,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white),
+            const Icon(Icons.check_circle_rounded, color: AppColors.white),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -415,7 +416,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             ),
           ],
         ),
-        backgroundColor: Colors.green.shade700,
+        backgroundColor: AppColors.green700,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -467,12 +468,12 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: AppColors.neutralInputBg,
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.white,
           elevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
+            icon: const Icon(Icons.arrow_back, color: AppColors.slateDark),
             onPressed: () {
               _notifyDetailsUpdated();
               Navigator.of(context).pop();
@@ -486,7 +487,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
               style: GoogleFonts.inter(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
             ),
             const SizedBox(height: 2),
@@ -495,7 +496,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w400,
-                color: const Color(0xFF64748B),
+                color: AppColors.neutralIconGrey,
               ),
             ),
           ],
@@ -516,7 +517,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                   style: GoogleFonts.inter(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
+                    color: AppColors.slateDark,
                     letterSpacing: -0.4,
                   ),
                 ),
@@ -596,7 +597,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9).withOpacity(0.85),
+          color: AppColors.slateLightBg.withOpacity(0.85),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -604,7 +605,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             Icon(
               icon,
               size: 24,
-              color: const Color(0xFF0F172A),
+              color: AppColors.slateDark,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -616,7 +617,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -625,7 +626,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w400,
-                      color: const Color(0xFF64748B),
+                      color: AppColors.neutralIconGrey,
                     ),
                   ),
                 ],
@@ -637,7 +638,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
               style: GoogleFonts.inter(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
             ),
             const SizedBox(width: 12),
@@ -646,13 +647,13 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
               height: 24,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
+                color: isSelected ? AppColors.primary : AppColors.slateBorder,
               ),
               child: isSelected
                   ? const Icon(
                       Icons.check,
                       size: 15,
-                      color: Colors.white,
+                      color: AppColors.white,
                     )
                   : null,
             ),
@@ -666,11 +667,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
   Widget _buildUnifiedAddressDetailsCard() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.pureBlack.withOpacity(0.04),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -756,7 +757,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             child: Divider(
               height: 1,
               thickness: 0.8,
-              color: Color(0xFFF1F5F9),
+              color: AppColors.slateLightBg,
             ),
           ),
 
@@ -837,13 +838,13 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E1E1E),
+                  color: AppColors.darkMarker,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
                   Icons.inventory_2_outlined,
-                  color: Colors.white,
+                  color: AppColors.white,
                   size: 20,
                 ),
               )
@@ -853,11 +854,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                 height: 36,
                 child: Center(
                   child: SvgPicture.asset(
-                    'assets/icons/flag-svgrepo-com.svg',
+                    AppConstants.assetFlagIcon,
                     width: 22,
                     height: 22,
                     colorFilter: const ColorFilter.mode(
-                      Color(0xFF1E1E1E),
+                      AppColors.darkMarker,
                       BlendMode.srcIn,
                     ),
                   ),
@@ -873,7 +874,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
+                      color: AppColors.neutralIconGrey,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -884,7 +885,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                     style: GoogleFonts.inter(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.slateDark,
                     ),
                   ),
                 ],
@@ -892,7 +893,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             ),
             const Icon(
               Icons.chevron_right,
-              color: Color(0xFF0F172A),
+              color: AppColors.slateDark,
               size: 24,
             ),
           ],
@@ -915,7 +916,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
         child: Container(
           height: 135,
           width: double.infinity,
-          color: const Color(0xFFE2E8F0),
+          color: AppColors.slateBorder,
           child: Stack(
             clipBehavior: Clip.hardEdge,
             alignment: Alignment.center,
@@ -956,11 +957,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E1E1E),
+                        color: AppColors.darkMarker,
                         borderRadius: BorderRadius.circular(11),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.25),
+                            color: AppColors.pureBlack.withOpacity(0.25),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -969,7 +970,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                       alignment: Alignment.center,
                       child: const Icon(
                         Icons.inventory_2_outlined,
-                        color: Colors.white,
+                        color: AppColors.white,
                         size: 20,
                       ),
                     )
@@ -978,11 +979,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.white,
                         borderRadius: BorderRadius.circular(11),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.18),
+                            color: AppColors.pureBlack.withOpacity(0.18),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -990,11 +991,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                       ),
                       alignment: Alignment.center,
                       child: SvgPicture.asset(
-                        'assets/icons/flag-svgrepo-com.svg',
+                        AppConstants.assetFlagIcon,
                         width: 20,
                         height: 20,
                         colorFilter: const ColorFilter.mode(
-                          Color(0xFF1E1E1E),
+                          AppColors.darkMarker,
                           BlendMode.srcIn,
                         ),
                       ),
@@ -1004,12 +1005,12 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1E1E1E),
+                      color: AppColors.darkMarker,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2.2),
+                      border: Border.all(color: AppColors.white, width: 2.2),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.3),
+                          color: AppColors.pureBlack.withOpacity(0.3),
                           blurRadius: 3,
                           offset: const Offset(0, 1),
                         ),
@@ -1093,13 +1094,13 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
           right: 0,
           bottom: 4,
           child: Material(
-            color: const Color(0xFFF1F5F9),
+            color: AppColors.slateLightBg,
             shape: const CircleBorder(),
             child: Theme(
               data: Theme.of(context).copyWith(
                 popupMenuTheme: const PopupMenuThemeData(
-                  color: Colors.white,
-                  surfaceTintColor: Colors.transparent,
+                  color: AppColors.white,
+                  surfaceTintColor: AppColors.transparent,
                   elevation: 6,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.all(Radius.circular(16)),
@@ -1111,7 +1112,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                 padding: EdgeInsets.zero,
                 icon: const Icon(
                   Icons.attach_file,
-                  color: Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                   size: 20,
                 ),
                 offset: const Offset(0, -150),
@@ -1132,7 +1133,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                         const Icon(
                           Icons.photo_library_outlined,
                           size: 20,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1143,7 +1144,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                             style: GoogleFonts.inter(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                           ),
                         ),
@@ -1158,7 +1159,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                         const Icon(
                           Icons.camera_alt_outlined,
                           size: 20,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1169,7 +1170,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                             style: GoogleFonts.inter(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                           ),
                         ),
@@ -1184,7 +1185,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                         const Icon(
                           Icons.folder_open_outlined,
                           size: 20,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.slateDark,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1195,7 +1196,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                             style: GoogleFonts.inter(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF0F172A),
+                              color: AppColors.slateDark,
                             ),
                           ),
                         ),
@@ -1243,7 +1244,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
               style: GoogleFonts.inter(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
+                color: AppColors.slateDark,
               ),
             ),
             const SizedBox(width: 8),
@@ -1256,14 +1257,14 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                 style: GoogleFonts.inter(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                 ),
               ),
             ),
             const SizedBox(width: 4),
             const Icon(
               Icons.chevron_right,
-              color: Color(0xFF94A3B8),
+              color: AppColors.neutralPlaceholder,
               size: 22,
             ),
           ],
@@ -1282,17 +1283,17 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
       style: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w500,
-        color: const Color(0xFF0F172A),
+        color: AppColors.slateDark,
       ),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: GoogleFonts.inter(
           fontSize: 14.5,
           fontWeight: FontWeight.w400,
-          color: const Color(0xFF94A3B8),
+          color: AppColors.neutralPlaceholder,
         ),
         enabledBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
+          borderSide: BorderSide(color: AppColors.slateBorder, width: 1.0),
         ),
         focusedBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: AppColors.primary, width: 1.5),
@@ -1313,10 +1314,10 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     return Container(
       padding: EdgeInsets.fromLTRB(18, 14, 18, bottomPadding + 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: AppColors.pureBlack.withOpacity(0.06),
             blurRadius: 12,
             offset: const Offset(0, -3),
           ),
@@ -1337,7 +1338,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                       style: GoogleFonts.inter(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.slateDark,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1346,7 +1347,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w400,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralIconGrey,
                       ),
                     ),
                   ],
@@ -1358,7 +1359,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                 style: GoogleFonts.inter(
                   fontSize: 17.5,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                   letterSpacing: -0.3,
                 ),
               ),
@@ -1378,7 +1379,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                   final isCash = code.toUpperCase().trim() == 'CASH';
 
                   return Material(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slateLightBg,
                     borderRadius: BorderRadius.circular(16),
                     child: InkWell(
                       onTap: () => PaymentMethodModal.show(context),
@@ -1418,7 +1419,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                                   style: GoogleFonts.inter(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF94A3B8),
+                                    color: AppColors.neutralPlaceholder,
                                   ),
                                 ),
                                 Text(
@@ -1426,7 +1427,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                                   style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: AppColors.slateDark,
                                   ),
                                 ),
                               ],
@@ -1449,7 +1450,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                     onPressed: _submitFinalOrder,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -1470,7 +1471,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           height: 1.15,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       ),
                     ),

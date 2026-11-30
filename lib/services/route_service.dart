@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/map_config.dart';
+import 'package:seddo/services/app_params_service.dart';
 
 class RouteDetails {
   final List<LatLng> polylinePoints;
@@ -18,14 +19,17 @@ class RouteDetails {
 /// Service that computes optimal route polylines following real roads (never through buildings)
 class RouteService {
   final Dio _dio;
-  final String _apiKey;
+  final String? _explicitApiKey;
 
   RouteService([Dio? dio, String? apiKey])
       : _dio = dio ?? Dio(),
-        _apiKey = apiKey ??
-            (const String.fromEnvironment('PLACES_API_KEY').isNotEmpty
+        _explicitApiKey = (apiKey != null && apiKey.isNotEmpty)
+            ? apiKey
+            : (const String.fromEnvironment('PLACES_API_KEY').isNotEmpty
                 ? const String.fromEnvironment('PLACES_API_KEY')
-                : MapConfig.apiKey);
+                : null);
+
+  String get _apiKey => _explicitApiKey ?? MapConfig.apiKey;
 
   /// Computes walking route following real sidewalks, avenues, and streets
   Future<RouteDetails> getWalkingRoute({
@@ -41,20 +45,27 @@ class RouteService {
     required LatLng destination,
     bool isWalking = false,
   }) async {
+    if (_explicitApiKey == null && !MapConfig.hasRemoteKeys) {
+      await AppParamsService().initParams();
+    }
+
+    final activeKey = _apiKey;
+
     // 1. Google Routes API (v2 computeRoutes) - Official real road & street network
-    try {
-      final response = await _dio.post(
-        'https://routes.googleapis.com/directions/v2:computeRoutes',
-        options: Options(
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': _apiKey,
-            'X-Goog-FieldMask':
-                'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
-          },
-          sendTimeout: const Duration(seconds: 12),
-          receiveTimeout: const Duration(seconds: 12),
-        ),
+    if (activeKey.isNotEmpty) {
+      try {
+        final response = await _dio.post(
+          'https://routes.googleapis.com/directions/v2:computeRoutes',
+          options: Options(
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': activeKey,
+              'X-Goog-FieldMask':
+                  'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
+            },
+            sendTimeout: const Duration(seconds: 12),
+            receiveTimeout: const Duration(seconds: 12),
+          ),
         data: {
           'origin': {
             'location': {
@@ -101,8 +112,9 @@ class RouteService {
           }
         }
       }
-    } catch (_) {
-      // Fallback to OSRM real road network
+      } catch (_) {
+        // Fallback to OSRM real road network
+      }
     }
 
     // 2. Open Source Routing Machine (OSRM) - Real road networks & pedestrian walkways

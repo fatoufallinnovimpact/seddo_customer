@@ -622,6 +622,10 @@ void main() {
                     context,
                     isExpediteur: true,
                     currentPhone: '+221784226719',
+                    initialContacts: const [
+                      ContactItem(name: 'Aïda Top', phone: '+221774111178'),
+                      ContactItem(name: 'Babacar Diop', phone: '+221776543210'),
+                    ],
                   );
                 },
                 child: const Text('Open Contacts'),
@@ -643,7 +647,8 @@ void main() {
       );
       expect(find.text('Moi'), findsOneWidget);
       expect(find.text('Ne pas lui communiquer'), findsOneWidget);
-      expect(find.text('Abibatou diao innov'), findsOneWidget);
+      expect(find.text('Abibatou diao innov'), findsNothing);
+      expect(find.text('Aïda Top'), findsOneWidget);
 
       // Search for specific contact
       await tester.enterText(

@@ -41,7 +41,7 @@ class HelpClaimsCard extends StatelessWidget {
                 width: orangeTabProtrusion + 12,
                 child: Container(
                   decoration: const BoxDecoration(
-                    color: Color(0xFFFB5B00),
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.only(
                       topLeft: Radius.circular(8),
                       bottomLeft: Radius.circular(8),
@@ -57,14 +57,14 @@ class HelpClaimsCard extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color(0xFF222632),
-                      Color(0xFF161822),
+                      AppColors.claimsCardGradientStart,
+                      AppColors.claimsCardGradientEnd,
                     ],
                   ),
                   borderRadius: BorderRadius.circular(cardRadius),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x28000000),
+                      color: AppColors.shadowBlack16,
                       blurRadius: 16,
                       offset: Offset(0, 5),
                     ),
@@ -99,7 +99,7 @@ class HelpClaimsCard extends StatelessWidget {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xE6262C38),
+                              color: AppColors.claimsCardOverlay,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Column(
@@ -112,7 +112,7 @@ class HelpClaimsCard extends StatelessWidget {
                                       width: 5,
                                       height: 5,
                                       decoration: const BoxDecoration(
-                                        color: Color(0xFF3B4455),
+                                        color: AppColors.claimsCardBorder,
                                         shape: BoxShape.circle,
                                       ),
                                     ),
@@ -121,7 +121,7 @@ class HelpClaimsCard extends StatelessWidget {
                                       child: Container(
                                         height: 3.5,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF3B4455),
+                                          color: AppColors.claimsCardBorder,
                                           borderRadius:
                                               BorderRadius.circular(2),
                                         ),
@@ -157,7 +157,7 @@ class HelpClaimsCard extends StatelessWidget {
                                     style: GoogleFonts.inter(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                                      color: AppColors.white,
                                       letterSpacing: -0.2,
                                     ),
                                   ),
@@ -167,7 +167,7 @@ class HelpClaimsCard extends StatelessWidget {
                                     style: GoogleFonts.inter(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w400,
-                                      color: const Color(0xFFCBD5E1),
+                                      color: AppColors.slateBorderLight,
                                       height: 1.3,
                                     ),
                                   ),
@@ -182,11 +182,11 @@ class HelpClaimsCard extends StatelessWidget {
                               width: 36,
                               height: 36,
                               decoration: const BoxDecoration(
-                                color: Colors.white,
+                                color: AppColors.white,
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Color(0x26000000),
+                                    color: AppColors.carShadow,
                                     blurRadius: 6,
                                     offset: Offset(0, 2),
                                   ),
@@ -196,7 +196,7 @@ class HelpClaimsCard extends StatelessWidget {
                               child: const Icon(
                                 Icons.chevron_right_rounded,
                                 size: 22,
-                                color: Color(0xFF0F172A),
+                                color: AppColors.slateDark,
                               ),
                             ),
                           ],
@@ -236,11 +236,11 @@ class _ClaimsCardIllustration extends StatelessWidget {
                 width: 44,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.white,
                   borderRadius: BorderRadius.circular(6.5),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x33000000),
+                      color: AppColors.shadowHeavy,
                       blurRadius: 6,
                       offset: Offset(0, 2),
                     ),
@@ -254,7 +254,7 @@ class _ClaimsCardIllustration extends StatelessWidget {
                       width: 32,
                       height: 3.5,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E2633),
+                        color: AppColors.claimsCardIconBg,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -272,15 +272,15 @@ class _ClaimsCardIllustration extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(
-                color: const Color(0xFFFB5B00),
+                color: AppColors.primary,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFF1B1E28),
+                  color: AppColors.claimsCardFooterBg,
                   width: 2,
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x3D000000),
+                    color: AppColors.shadowPinBox,
                     blurRadius: 4,
                     offset: Offset(0, 2),
                   ),
@@ -292,7 +292,7 @@ class _ClaimsCardIllustration extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w900,
-                  color: Colors.white,
+                  color: AppColors.white,
                   height: 1.05,
                 ),
               ),
@@ -315,8 +315,8 @@ class _BackgroundWavePainter extends CustomPainter {
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
         colors: const [
-          Color(0x59333B4A),
-          Color(0x001E232E),
+          AppColors.claimsCardGlowStart,
+          AppColors.claimsCardGlowEnd,
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.fill;

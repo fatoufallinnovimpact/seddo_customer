@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:seddo/core/utils/app_colors.dart';
 
 /// Modal affichant les détails de la commande en cours (Image 3)
 class DeliveryOrderSummaryModal extends StatelessWidget {
@@ -28,7 +29,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       enableDrag: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => DeliveryOrderSummaryModal(
         price: price,
         paymentMethod: paymentMethod,
@@ -58,7 +59,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding + 20),
@@ -72,7 +73,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
               width: 40,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -85,7 +86,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
+              color: AppColors.slateDark,
               letterSpacing: -0.4,
             ),
           ),
@@ -100,7 +101,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
               const SizedBox(height: 4),
@@ -109,7 +110,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                 ),
               ),
             ],
@@ -117,7 +118,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
 
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+            child: Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
           ),
 
           // 2. Prix
@@ -129,7 +130,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
               const SizedBox(height: 4),
@@ -138,7 +139,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                 ),
               ),
             ],
@@ -146,7 +147,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
 
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+            child: Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
           ),
 
           // 3. Modalité de paiement
@@ -158,7 +159,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.slateDark,
                 ),
               ),
               const SizedBox(height: 4),
@@ -167,7 +168,7 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w400,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralIconGrey,
                 ),
               ),
             ],

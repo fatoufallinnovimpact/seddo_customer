@@ -321,7 +321,7 @@ class _OfflineModalSheetState extends State<OfflineModalSheet> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SvgPicture.asset(
-                    'assets/icons/chat-round-svgrepo-com.svg',
+                    AppConstants.assetChatIcon,
                     width: 20,
                     height: 20,
                     colorFilter: const ColorFilter.mode(

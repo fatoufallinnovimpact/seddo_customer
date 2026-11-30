@@ -145,8 +145,8 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
+      backgroundColor: AppColors.transparent,
+      barrierColor: AppColors.pureBlack.withValues(alpha: 0.55),
       builder: (modalContext) => SupportTicketDetailPage(
         ticket: ticket,
         helpRepository: _repository,
@@ -178,7 +178,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.neutralInputBg,
       body: SafeArea(
         child: Column(
           children: [
@@ -302,7 +302,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
           _buildFilterChip(
             label: 'En attente',
             count: pendingCount,
-            dotColor: const Color(0xFFF59E0B),
+            dotColor: AppColors.amberWarning,
             isSelected: _selectedTab == TicketFilterTab.pending,
             onTap: () => _onTabChanged(TicketFilterTab.pending),
           ),
@@ -310,7 +310,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
           _buildFilterChip(
             label: 'Résolues',
             count: resolvedCount,
-            dotColor: const Color(0xFF10B981),
+            dotColor: AppColors.accountIconGreen,
             isSelected: _selectedTab == TicketFilterTab.resolved,
             onTap: () => _onTabChanged(TicketFilterTab.resolved),
           ),
@@ -329,7 +329,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
     final bgColor = isSelected ? AppColors.slateDark : AppColors.white;
     final textColor = isSelected ? AppColors.white : AppColors.slateDark;
     final badgeBgColor =
-        isSelected ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+        isSelected ? AppColors.slateDarkSecondary : AppColors.slateLightBg;
     final badgeTextColor =
         isSelected ? AppColors.white : AppColors.textSecondary;
 
@@ -342,13 +342,13 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
           color: bgColor,
           borderRadius: BorderRadius.circular(AppConstants.radiusFull),
           border: Border.all(
-            color: isSelected ? AppColors.slateDark : const Color(0xFFE2E8F0),
+            color: isSelected ? AppColors.slateDark : AppColors.slateBorder,
             width: 1,
           ),
           boxShadow: isSelected
               ? [
                   const BoxShadow(
-                    color: Color(0x1F000000),
+                    color: AppColors.shadowMarker,
                     blurRadius: 4,
                     offset: Offset(0, 2),
                   ),
@@ -412,7 +412,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
             width: AppConstants.sosOuterRingSize,
             height: AppConstants.sosOuterRingSize,
             decoration: const BoxDecoration(
-              color: Color(0xFFF1F5F9),
+              color: AppColors.slateLightBg,
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -489,13 +489,13 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
         ticket.status.toUpperCase() == 'CLOSED';
 
     final Color statusPillBg =
-        isResolved ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7);
+        isResolved ? AppColors.nearbyCarAvailableBadgeBg : AppColors.amberHighlightBg;
     final Color statusPillBorder =
-        isResolved ? const Color(0xFFA7F3D0) : const Color(0xFFFDE68A);
+        isResolved ? AppColors.greenSoftBorder : AppColors.amberSoftBorder;
     final Color statusDotColor =
-        isResolved ? const Color(0xFF059669) : const Color(0xFFD97706);
+        isResolved ? AppColors.hospitalBadgeIcon : AppColors.amberHighlightText;
     final Color statusTextColor =
-        isResolved ? const Color(0xFF047857) : const Color(0xFFB45309);
+        isResolved ? AppColors.nearbyCarAvailableIcon : AppColors.paidBadgeText;
     final String statusLabel = isResolved
         ? 'RÉSOLU'
         : (ticket.status.toUpperCase() == 'IN_PROGRESS'
@@ -515,12 +515,12 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
             color: AppColors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: const Color(0xFFE2E8F0),
+              color: AppColors.slateBorder,
               width: 1,
             ),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x0A000000),
+                color: AppColors.shadowVerySoftBlack,
                 blurRadius: 8,
                 offset: Offset(0, 2),
               ),
@@ -536,10 +536,10 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: const Color(0xFFE2E8F0),
+                        color: AppColors.slateBorder,
                         width: 1,
                       ),
                     ),
@@ -635,7 +635,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
 
               // Dashed separator line
               const DashedDivider(
-                color: Color(0xFFE2E8F0),
+                color: AppColors.slateBorder,
                 dashWidth: 4,
                 dashSpace: 4,
               ),
@@ -647,7 +647,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
                   Container(
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.slateLightBg,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Icon(
@@ -678,11 +678,11 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: AppColors.neutralInputBg,
                       borderRadius:
                           BorderRadius.circular(AppConstants.radiusFull),
                       border: Border.all(
-                        color: const Color(0xFFE2E8F0),
+                        color: AppColors.slateBorder,
                         width: 1,
                       ),
                     ),

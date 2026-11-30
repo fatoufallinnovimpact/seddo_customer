@@ -107,7 +107,7 @@ class RideCancelledPage extends StatelessWidget {
                       ? FontWeight.w600
                       : FontWeight.w400,
                   color: (cancellationFee != null && cancellationFee! > 0)
-                      ? const Color(0xFFDC2626)
+                      ? AppColors.cancelRed
                       : AppColors.textSecondary,
                 ),
                 textAlign: TextAlign.center,
@@ -177,7 +177,7 @@ class RideCancelledPage extends StatelessWidget {
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFFDC2626),
+                              color: AppColors.cancelRed,
                             ),
                           ),
                         ],
