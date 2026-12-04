@@ -5,10 +5,14 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/core/utils/map_config.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_destination_search_modal.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
 import 'package:seddo/features/home/presentation/pages/pickup_map_location_picker_page.dart';
 import 'package:seddo/features/home/presentation/widgets/map_marker_helper.dart';
+import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
+import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
 import 'package:seddo/services/app_params_service.dart';
 import 'package:seddo/services/map_style_service.dart';
 import 'package:seddo/services/places_service.dart';
@@ -42,6 +46,9 @@ class DeliveryItineraryPage extends StatefulWidget {
   final LatLng destinationLocation;
   final String destinationAddress;
   final PlacesService? placesService;
+  final List<LatLng>? backendPolylinePoints;
+  final List<TrafficSegmentModel>? backendTraffic;
+  final DeliveryBloc? deliveryBloc;
 
   const DeliveryItineraryPage({
     super.key,
@@ -50,6 +57,9 @@ class DeliveryItineraryPage extends StatefulWidget {
     required this.destinationLocation,
     required this.destinationAddress,
     this.placesService,
+    this.backendPolylinePoints,
+    this.backendTraffic,
+    this.deliveryBloc,
   });
 
   static Future<DeliveryItineraryResult?> show(
@@ -59,6 +69,9 @@ class DeliveryItineraryPage extends StatefulWidget {
     required LatLng destinationLocation,
     required String destinationAddress,
     PlacesService? placesService,
+    List<LatLng>? backendPolylinePoints,
+    List<TrafficSegmentModel>? backendTraffic,
+    DeliveryBloc? deliveryBloc,
   }) {
     return Navigator.of(context).push<DeliveryItineraryResult>(
       MaterialPageRoute(
@@ -68,6 +81,9 @@ class DeliveryItineraryPage extends StatefulWidget {
           destinationLocation: destinationLocation,
           destinationAddress: destinationAddress,
           placesService: placesService,
+          backendPolylinePoints: backendPolylinePoints,
+          backendTraffic: backendTraffic,
+          deliveryBloc: deliveryBloc,
         ),
       ),
     );
@@ -86,6 +102,8 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
   late String _pickupAddress;
   late LatLng _destinationLocation;
   late String _destinationAddress;
+  List<LatLng> _backendPolylinePoints = const [];
+  List<TrafficSegmentModel> _backendTraffic = const [];
 
   final Set<Marker> _markers = {};
   final Set<Polyline> _polylines = {};
@@ -104,6 +122,12 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
     _pickupAddress = widget.pickupAddress;
     _destinationLocation = widget.destinationLocation;
     _destinationAddress = widget.destinationAddress;
+    _backendPolylinePoints = widget.backendPolylinePoints ??
+        widget.deliveryBloc?.state.quote?.polylinePoints ??
+        const [];
+    _backendTraffic = widget.backendTraffic ??
+        widget.deliveryBloc?.state.quote?.traffic ??
+        const [];
 
     _loadMarkerIcons();
   }
@@ -169,30 +193,63 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
       ),
     );
 
-    // Tracé de l'itinéraire vert (conforme à la capture)
-    List<LatLng> routePoints = [_pickupLocation, _destinationLocation];
+    // Tracé de l'itinéraire : priorité absolue au polyline + trafic renvoyés par le backend (POST /v1/deliveries/quote)
+    List<LatLng> routePoints = _backendPolylinePoints.length >= 2
+        ? List<LatLng>.from(_backendPolylinePoints)
+        : <LatLng>[_pickupLocation, _destinationLocation];
+    List<TrafficSegmentModel> traffic = List<TrafficSegmentModel>.from(_backendTraffic);
 
-    try {
-      final routeResult = await _routeService.getRoute(
-        origin: _pickupLocation,
-        destination: _destinationLocation,
-      );
-      if (routeResult != null && routeResult.polylinePoints.isNotEmpty) {
-        routePoints = routeResult.polylinePoints;
+    if (_backendPolylinePoints.length < 2) {
+      // Tenter d'obtenir la polyline + trafic directement via l'endpoint devis livraison si BLoC disponible
+      final bloc = widget.deliveryBloc;
+      if (bloc != null) {
+        try {
+          final quote = await bloc.repository.getQuote(
+            pickup: _pickupLocation,
+            dropoff: _destinationLocation,
+            dropoffAddress: _destinationAddress,
+            pickupNote: bloc.state.pickupNote,
+          );
+          if (quote.polylinePoints.length >= 2) {
+            routePoints = quote.polylinePoints;
+            traffic = quote.traffic;
+            _backendPolylinePoints = quote.polylinePoints;
+            _backendTraffic = quote.traffic;
+          }
+        } catch (_) {}
       }
-    } catch (_) {}
 
-    final polylines = <Polyline>{
-      Polyline(
-        polylineId: const PolylineId('itinerary_polyline'),
-        points: routePoints,
-        color: AppColors.greenVibrant, // Vert éclatant conforme à l'image
-        width: 5,
-        startCap: Cap.roundCap,
-        endCap: Cap.roundCap,
-        jointType: JointType.round,
-      ),
-    };
+      if (routePoints.length <= 2) {
+        try {
+          final routeResult = await _routeService.getRoute(
+            origin: _pickupLocation,
+            destination: _destinationLocation,
+          );
+          if (routeResult.polylinePoints.isNotEmpty) {
+            routePoints = routeResult.polylinePoints;
+          }
+        } catch (_) {}
+      }
+    }
+
+    final polylines = traffic.isNotEmpty
+        ? RideEtaCalculator.buildTrafficPolylines(
+            baseId: 'itinerary_polyline',
+            points: routePoints,
+            traffic: traffic,
+            width: 5,
+          )
+        : <Polyline>{
+            Polyline(
+              polylineId: const PolylineId('itinerary_polyline'),
+              points: routePoints,
+              color: AppColors.trafficNormal,
+              width: 5,
+              startCap: Cap.roundCap,
+              endCap: Cap.roundCap,
+              jointType: JointType.round,
+            ),
+          };
 
     if (mounted) {
       setState(() {
@@ -246,7 +303,16 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         _pickupAddress = result.mainText.isNotEmpty
             ? result.mainText
             : result.fullAddress;
+        _backendPolylinePoints = const [];
+        _backendTraffic = const [];
       });
+      widget.deliveryBloc?.add(
+        DeliveryQuoteRequested(
+          pickup: _pickupLocation,
+          dropoff: _destinationLocation,
+          dropoffAddress: _destinationAddress,
+        ),
+      );
       _updateMapData();
     }
   }
@@ -264,7 +330,16 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         _destinationAddress = result.mainText.isNotEmpty
             ? result.mainText
             : result.fullAddress;
+        _backendPolylinePoints = const [];
+        _backendTraffic = const [];
       });
+      widget.deliveryBloc?.add(
+        DeliveryQuoteRequested(
+          pickup: _pickupLocation,
+          dropoff: _destinationLocation,
+          dropoffAddress: _destinationAddress,
+        ),
+      );
       _updateMapData();
     }
   }

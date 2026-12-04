@@ -21,6 +21,7 @@ class DeliveryAddressDetails {
   final String floor;
   final String intercom;
   final String comment;
+  final String contactName;
   final String contactPhone;
   final List<String> attachments;
 
@@ -32,6 +33,7 @@ class DeliveryAddressDetails {
     this.floor = '',
     this.intercom = '',
     this.comment = '',
+    this.contactName = '',
     this.contactPhone = '+221784226719',
     this.attachments = const [],
   });
@@ -44,6 +46,7 @@ class DeliveryAddressDetails {
     String? floor,
     String? intercom,
     String? comment,
+    String? contactName,
     String? contactPhone,
     List<String>? attachments,
   }) {
@@ -55,6 +58,7 @@ class DeliveryAddressDetails {
       floor: floor ?? this.floor,
       intercom: intercom ?? this.intercom,
       comment: comment ?? this.comment,
+      contactName: contactName ?? this.contactName,
       contactPhone: contactPhone ?? this.contactPhone,
       attachments: attachments ?? this.attachments,
     );
@@ -141,6 +145,7 @@ class _DeliveryAddressDetailsModalState
   late LatLng? _currentLocation;
   GoogleMapController? _mapController;
 
+  late String _contactName;
   late String _contactPhone;
   final List<String> _attachments = [];
 
@@ -153,6 +158,7 @@ class _DeliveryAddressDetailsModalState
       floor: _floorController.text.trim(),
       intercom: _intercomController.text.trim(),
       comment: _commentController.text.trim(),
+      contactName: _contactName,
       contactPhone: _contactPhone,
       attachments: List.from(_attachments),
     );
@@ -173,6 +179,7 @@ class _DeliveryAddressDetailsModalState
     _floorController = TextEditingController(text: d?.floor ?? '');
     _intercomController = TextEditingController(text: d?.intercom ?? '');
     _commentController = TextEditingController(text: d?.comment ?? '');
+    _contactName = d?.contactName ?? '';
     _contactPhone = d?.contactPhone ?? '+221784226719';
     if (d?.attachments != null) {
       _attachments.addAll(d!.attachments);
@@ -241,6 +248,7 @@ class _DeliveryAddressDetailsModalState
 
     if (result != null && mounted) {
       setState(() {
+        _contactName = result.phone.isNotEmpty ? result.name : '';
         _contactPhone =
             result.phone.isNotEmpty ? result.phone : result.name;
       });

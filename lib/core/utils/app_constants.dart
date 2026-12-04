@@ -253,6 +253,10 @@ abstract class AppConstants {
   static const String assetDeliveryBike = 'assets/images/livraison.png';
   static const String assetDeliveryCar = 'assets/images/livcarnodimensions.png';
   static const String assetDeliveryExpressCar = 'assets/images/expresscar.png';
+  static const String assetDeliveryMotoProfileIcon =
+      'assets/icons/delivery_moto_profile.svg';
+  static const String assetDeliveryCarProfileIcon =
+      'assets/icons/delivery_car_profile.svg';
   static const String assetDriverProfilePlaceholder =
       'assets/images/driver_profile.png';
   static const String assetFlagSn = 'assets/images/sn.jpg';

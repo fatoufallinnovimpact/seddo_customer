@@ -92,6 +92,9 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
   final RideService? rideService;
   final PaymentMethodType paymentMethod;
   final bool autoValidate;
+  final Future<Map<String, dynamic>?> Function(String apiPaymentMethod)?
+      onCreateOrder;
+  final Map<String, dynamic>? Function()? lastErrorGetter;
 
   const OrangeMoneyPaymentSheet({
     super.key,
@@ -100,6 +103,8 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
     this.rideService,
     this.paymentMethod = PaymentMethodType.orangeMoney,
     this.autoValidate = false,
+    this.onCreateOrder,
+    this.lastErrorGetter,
   });
 
   static Future<OrangeMoneyPaymentResult?> show(
@@ -109,6 +114,9 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
     RideService? rideService,
     PaymentMethodType paymentMethod = PaymentMethodType.orangeMoney,
     bool autoValidate = false,
+    Future<Map<String, dynamic>?> Function(String apiPaymentMethod)?
+        onCreateOrder,
+    Map<String, dynamic>? Function()? lastErrorGetter,
   }) {
     final effectivePhone = phoneDisplay ??
         AuthRepository().currentUser?.maskedPhone ??
@@ -125,6 +133,8 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
         rideService: rideService,
         paymentMethod: paymentMethod,
         autoValidate: autoValidate,
+        onCreateOrder: onCreateOrder,
+        lastErrorGetter: lastErrorGetter,
       ),
     );
   }
@@ -615,12 +625,19 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
     }
 
     final apiPaymentMethod = widget.paymentMethod.apiValue;
-    debugPrint(
-        '[PaymentModal] 🚀 POST /v1/rides avec quoteId: $quoteId (paymentMethod: $apiPaymentMethod)');
-    final rideData = await _rideService.createRide(
-      quoteId: quoteId,
-      paymentMethod: apiPaymentMethod,
-    );
+    final Map<String, dynamic>? rideData;
+    if (widget.onCreateOrder != null) {
+      debugPrint(
+          '[PaymentModal] 🚀 Création commande personnalisée (livraison) avec quoteId: $quoteId (paymentMethod: $apiPaymentMethod)');
+      rideData = await widget.onCreateOrder!(apiPaymentMethod);
+    } else {
+      debugPrint(
+          '[PaymentModal] 🚀 POST /v1/rides avec quoteId: $quoteId (paymentMethod: $apiPaymentMethod)');
+      rideData = await _rideService.createRide(
+        quoteId: quoteId,
+        paymentMethod: apiPaymentMethod,
+      );
+    }
 
     if (rideData != null) {
       final rideObj = rideData['ride'] is Map<String, dynamic>
@@ -707,7 +724,7 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
     } else {
       // L'API a refusé ou renvoyé une erreur (ex: 422 PAYMENT_DECLINED / INSUFFICIENT_FUNDS / Hors-ligne)
       final isOnlineAfter = await NetworkConnectivityService.isConnected;
-      final error = RideService.lastCreateRideError;
+      final error = widget.lastErrorGetter?.call() ?? RideService.lastCreateRideError;
       final code = error?['code']?.toString().toUpperCase();
       final reason = error?['reason']?.toString().toUpperCase();
       final message = error?['message']?.toString();

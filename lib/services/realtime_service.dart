@@ -67,20 +67,28 @@ class RealtimeRideStatusEvent {
     final dataMap = map['data'] is Map ? map['data'] as Map<String, dynamic> : null;
     final rideObj = map['ride'] is Map<String, dynamic>
         ? map['ride'] as Map<String, dynamic>
-        : (dataMap ?? map);
+        : (map['delivery'] is Map<String, dynamic>
+            ? map['delivery'] as Map<String, dynamic>
+            : (dataMap ?? map));
 
     var rideId = (rideObj['rideId'] ??
+            rideObj['deliveryId'] ??
             rideObj['id'] ??
             rideObj['_id'] ??
             rideObj['ride_id'] ??
+            rideObj['delivery_id'] ??
             map['rideId'] ??
+            map['deliveryId'] ??
             map['id'] ??
             map['_id'] ??
             map['ride_id'] ??
+            map['delivery_id'] ??
             dataMap?['rideId'] ??
+            dataMap?['deliveryId'] ??
             dataMap?['id'] ??
             dataMap?['_id'] ??
             dataMap?['ride_id'] ??
+            dataMap?['delivery_id'] ??
             '')
         .toString();
 
@@ -127,12 +135,16 @@ class RealtimeRideStatusEvent {
         status = 'DRIVER_ARRIVED';
       } else if (evStr.contains('start') || evStr.contains('progress') || evStr.contains('trip') || evStr.contains('begin')) {
         status = 'IN_PROGRESS';
-      } else if (evStr.contains('complet') || evStr.contains('finish')) {
+      } else if (evStr.contains('complet') || evStr.contains('finish') || evStr.contains('deliver')) {
         status = 'COMPLETED';
+      } else if (evStr.contains('no_driver') ||
+          evStr.contains('no_courier') ||
+          evStr.contains('driver_not_found') ||
+          evStr.contains('expired') ||
+          evStr.contains('timeout')) {
+        status = 'NO_DRIVER';
       } else if (evStr.contains('cancel')) {
         status = 'CANCELLED';
-      } else if (evStr.contains('no_driver')) {
-        status = 'NO_DRIVER';
       } else if (evStr.contains('reject') || evStr.contains('declin')) {
         status = 'REJECTED';
       }
@@ -866,7 +878,35 @@ class RealtimeService {
   // Cache du dernier événement de statut pour transmission instantanée aux nouveaux écrans
   RealtimeRideStatusEvent? _lastRideStatusEvent;
   RealtimeRideStatusEvent? get lastRideStatusEvent => _lastRideStatusEvent;
+  final Set<String> _joinedRoomIds = <String>{};
   String? get currentActiveRideId => _currentActiveRideId;
+
+  /// Injecte un changement de statut reçu via un canal externe fiable (ex: notification push FCM
+  /// au premier plan) directement dans [rideStatusStream] pour mise à jour immédiate de l'UI.
+  void ingestExternalStatus({
+    String? rideId,
+    required String status,
+    DriverModel? driver,
+    Map<String, dynamic> raw = const {},
+  }) {
+    final normalized = status.toUpperCase().trim();
+    if (normalized.isEmpty) return;
+    final effectiveId = (rideId != null && rideId.trim().isNotEmpty)
+        ? rideId.trim()
+        : (_currentActiveRideId ?? '');
+    final event = RealtimeRideStatusEvent(
+      rideId: effectiveId,
+      status: normalized,
+      driver: driver,
+      timestamp: DateTime.now(),
+      raw: raw,
+    );
+    debugPrint(
+      '[RealtimeService] 🔔 Statut externe (FCM) injecté: $normalized pour $effectiveId',
+    );
+    _lastRideStatusEvent = event;
+    _rideStatusController.add(event);
+  }
 
   /// Nettoie le cache du dernier statut WebSocket pour éviter que les données
   /// d'une course précédente terminée (ex: code de départ, chauffeur) ne polluent une nouvelle commande.
@@ -963,10 +1003,11 @@ class RealtimeService {
     _setConnectionStatus(RealtimeConnectionStatus.disconnected);
   }
 
-  /// Rejoint le canal d'une course spécifique (ride:{id})
+  /// Rejoint le canal d'une course ou livraison spécifique (ride:{id} / delivery:{id})
   void joinRide(String rideId) {
     if (rideId.isEmpty) return;
     _currentActiveRideId = rideId;
+    _joinedRoomIds.add(rideId);
     if (!isConnected && !isConnecting) {
       connect();
     }
@@ -975,11 +1016,15 @@ class RealtimeService {
       _socket?.emit('join', 'ride:$rideId');
       _socket?.emit('join', {'room': 'ride:$rideId', 'rideId': rideId});
       _socket?.emit('join', {'room': rideId, 'rideId': rideId});
+      _socket?.emit('join', 'delivery:$rideId');
+      _socket?.emit('join', {'room': 'delivery:$rideId', 'deliveryId': rideId});
       _socket?.emit('join_ride', {'rideId': rideId});
       _socket?.emit('joinRide', {'rideId': rideId});
       _socket?.emit('ride:join', {'rideId': rideId});
+      _socket?.emit('delivery:join', {'deliveryId': rideId, 'rideId': rideId});
       _socket?.emit('subscribe', {'channel': 'ride:$rideId', 'rideId': rideId});
       _socket?.emit('subscribe', 'ride:$rideId');
+      _socket?.emit('subscribe', 'delivery:$rideId');
       _socket?.emit('subscribe', rideId);
     }
 
@@ -990,20 +1035,25 @@ class RealtimeService {
     }
   }
 
-  /// Quitte le canal d'une course spécifique (ride:{id})
+  /// Quitte le canal d'une course ou livraison spécifique (ride:{id} / delivery:{id})
   void leaveRide(String rideId) {
     if (rideId.isEmpty) return;
+    _joinedRoomIds.remove(rideId);
     if (_currentActiveRideId == rideId) {
-      _currentActiveRideId = null;
+      _currentActiveRideId =
+          _joinedRoomIds.isNotEmpty ? _joinedRoomIds.last : null;
     }
     if (_socket != null && _socket!.connected) {
       debugPrint('[RealtimeService] 🚪 Quitter canal ride:$rideId');
       _socket?.emit('leave', 'ride:$rideId');
       _socket?.emit('leave', {'room': 'ride:$rideId', 'rideId': rideId});
+      _socket?.emit('leave', 'delivery:$rideId');
       _socket?.emit('leave_ride', {'rideId': rideId});
       _socket?.emit('leaveRide', {'rideId': rideId});
       _socket?.emit('ride:leave', {'rideId': rideId});
+      _socket?.emit('delivery:leave', {'deliveryId': rideId, 'rideId': rideId});
       _socket?.emit('unsubscribe', 'ride:$rideId');
+      _socket?.emit('unsubscribe', 'delivery:$rideId');
     }
   }
 
@@ -1049,8 +1099,13 @@ class RealtimeService {
       debugPrint('[RealtimeService] ✅ Connecté au WebSocket Seddo');
       _setConnectionStatus(RealtimeConnectionStatus.connected);
 
-      // Re-rejoindre la course en cours si nécessaire
-      if (_currentActiveRideId != null && _currentActiveRideId!.isNotEmpty) {
+      // Re-rejoindre toutes les rooms actives (courses & livraisons)
+      for (final roomId in List<String>.from(_joinedRoomIds)) {
+        joinRide(roomId);
+      }
+      if (_currentActiveRideId != null &&
+          _currentActiveRideId!.isNotEmpty &&
+          !_joinedRoomIds.contains(_currentActiveRideId)) {
         joinRide(_currentActiveRideId!);
       }
 
@@ -1082,7 +1137,12 @@ class RealtimeService {
       debugPrint('[RealtimeService] 🔄 Reconnexion au WebSocket réussie');
       _setConnectionStatus(RealtimeConnectionStatus.connected);
 
-      if (_currentActiveRideId != null && _currentActiveRideId!.isNotEmpty) {
+      for (final roomId in List<String>.from(_joinedRoomIds)) {
+        joinRide(roomId);
+      }
+      if (_currentActiveRideId != null &&
+          _currentActiveRideId!.isNotEmpty &&
+          !_joinedRoomIds.contains(_currentActiveRideId)) {
         joinRide(_currentActiveRideId!);
       }
       // Notifie les pages de resynchroniser l'état par REST
@@ -1188,6 +1248,31 @@ class RealtimeService {
     s.on('ride.rejected', (data) => _dispatchRideStatusFromEvent('ride.rejected', data));
     s.on('ride:no_driver', (data) => _dispatchRideStatusFromEvent('ride:no_driver', data));
     s.on('ride.no_driver', (data) => _dispatchRideStatusFromEvent('ride.no_driver', data));
+    s.on('ride_no_driver', (data) => _dispatchRideStatusFromEvent('ride_no_driver', data));
+    s.on('ride:expired', (data) => _dispatchRideStatusFromEvent('ride:expired', data));
+    s.on('ride.expired', (data) => _dispatchRideStatusFromEvent('ride.expired', data));
+    s.on('ride:timeout', (data) => _dispatchRideStatusFromEvent('ride:timeout', data));
+    s.on('ride.timeout', (data) => _dispatchRideStatusFromEvent('ride.timeout', data));
+    s.on('delivery.status', (data) => _handleRideStatus(data));
+    s.on('delivery:status', (data) => _handleRideStatus(data));
+    s.on('delivery.updated', (data) => _handleRideUpdate(data));
+    s.on('delivery:updated', (data) => _handleRideUpdate(data));
+    s.on('delivery.no_driver', (data) => _dispatchRideStatusFromEvent('delivery.no_driver', data));
+    s.on('delivery:no_driver', (data) => _dispatchRideStatusFromEvent('delivery:no_driver', data));
+    s.on('delivery.no_courier', (data) => _dispatchRideStatusFromEvent('delivery.no_courier', data));
+    s.on('delivery:no_courier', (data) => _dispatchRideStatusFromEvent('delivery:no_courier', data));
+    s.on('delivery.cancelled', (data) => _dispatchRideStatusFromEvent('delivery.cancelled', data));
+    s.on('delivery:cancelled', (data) => _dispatchRideStatusFromEvent('delivery:cancelled', data));
+    s.on('delivery.accepted', (data) => _dispatchRideStatusFromEvent('delivery.accepted', data));
+    s.on('delivery:accepted', (data) => _dispatchRideStatusFromEvent('delivery:accepted', data));
+    s.on('delivery.arrived', (data) => _dispatchRideStatusFromEvent('delivery.arrived', data));
+    s.on('delivery:arrived', (data) => _dispatchRideStatusFromEvent('delivery:arrived', data));
+    s.on('delivery.in_progress', (data) => _dispatchRideStatusFromEvent('delivery.in_progress', data));
+    s.on('delivery:in_progress', (data) => _dispatchRideStatusFromEvent('delivery:in_progress', data));
+    s.on('delivery.completed', (data) => _dispatchRideStatusFromEvent('delivery.completed', data));
+    s.on('delivery:completed', (data) => _dispatchRideStatusFromEvent('delivery:completed', data));
+    s.on('no_driver', (data) => _dispatchRideStatusFromEvent('no_driver', data));
+    s.on('no_courier', (data) => _dispatchRideStatusFromEvent('no_courier', data));
 
     // 2. Position en direct du chauffeur (driver.location / telemetry / tracking)
     s.on('driver.location', (data) => _handleDriverLocation(data));
@@ -1273,13 +1358,16 @@ class RealtimeService {
   void _handleAnyEvent(String event, dynamic data) {
     final lower = event.toLowerCase();
 
-    // 1. Mise à jour de course globale
-    if ((lower.contains('update') && lower.contains('ride')) || lower == 'ride') {
+    // 1. Mise à jour de course ou livraison globale
+    if ((lower.contains('update') &&
+            (lower.contains('ride') || lower.contains('delivery'))) ||
+        lower == 'ride' ||
+        lower == 'delivery') {
       _handleRideUpdate(data);
       return;
     }
 
-    // 2. Statut de course spécifique (toutes les variations de statuts et d'événements)
+    // 2. Statut de course / livraison spécifique (toutes les variations de statuts et d'événements)
     if (lower.contains('status') ||
         lower.contains('accept') ||
         lower.contains('assign') ||
@@ -1290,7 +1378,10 @@ class RealtimeService {
         lower.contains('complet') ||
         lower.contains('finish') ||
         lower.contains('cancel') ||
-        lower.contains('no_driver')) {
+        lower.contains('no_driver') ||
+        lower.contains('no_courier') ||
+        lower.contains('expired') ||
+        lower.contains('timeout')) {
       _dispatchRideStatusFromEvent(event, data);
       return;
     }
@@ -1368,10 +1459,13 @@ class RealtimeService {
         map['status'] = 'IN_PROGRESS';
       } else if (lower.contains('complet') || lower.contains('finish')) {
         map['status'] = 'COMPLETED';
+      } else if (lower.contains('no_driver') ||
+          lower.contains('no_courier') ||
+          lower.contains('expired') ||
+          lower.contains('timeout')) {
+        map['status'] = 'NO_DRIVER';
       } else if (lower.contains('cancel') || lower.contains('reject') || lower.contains('declin') || lower.contains('abort')) {
         map['status'] = 'CANCELLED';
-      } else if (lower.contains('no_driver')) {
-        map['status'] = 'NO_DRIVER';
       }
     }
 

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
 import 'package:seddo/features/ride/data/services/ride_live_update_service_impl.dart';
 import 'package:seddo/features/ride/domain/models/ride_live_update_data.dart';
+import 'package:seddo/services/realtime_service.dart';
 
 /// Service gérant les notifications push distantes Firebase Cloud Messaging (FCM).
 /// Permet la réception des notifications push en premier plan (foreground),
@@ -71,8 +72,13 @@ class FcmService {
         }
       });
 
-      // 5. Configuration des messages entrants en premier plan pour les Live Updates
+      // 5. Configuration des messages entrants en premier plan pour les Live Updates et transitions temps réel
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+        _handleIncomingLiveUpdate(message);
+      });
+
+      // 5b. Ouverture depuis une notification push (mise à jour immédiate de l'état)
+      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
         _handleIncomingLiveUpdate(message);
       });
 
@@ -105,6 +111,107 @@ class FcmService {
         liveService.updateLiveUpdate(updateData);
       }
     }
+
+    // Relai immédiat des notifications push de statut course/livraison (ex: NO_DRIVER, ACCEPTED, CANCELLED)
+    // vers RealtimeService afin que le modal se mette à jour instantanément sans aucun polling.
+    final resolvedStatus = _extractStatusFromRemoteMessage(message);
+    if (resolvedStatus != null) {
+      final rideId = (data['rideId'] ??
+              data['deliveryId'] ??
+              data['ride_id'] ??
+              data['delivery_id'] ??
+              data['id'] ??
+              '')
+          .toString()
+          .trim();
+      RealtimeService().ingestExternalStatus(
+        rideId: rideId,
+        status: resolvedStatus,
+        raw: Map<String, dynamic>.from(data),
+      );
+    }
+  }
+
+  /// Extrait un statut normalisé (`NO_DRIVER`, `ACCEPTED`, `DRIVER_ARRIVED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`)
+  /// depuis `message.data` ou le texte de la notification push FCM.
+  static String? _extractStatusFromRemoteMessage(RemoteMessage message) {
+    final data = message.data;
+    final rawField = (data['status'] ??
+            data['rideStatus'] ??
+            data['deliveryStatus'] ??
+            data['event'] ??
+            data['type'] ??
+            '')
+        .toString()
+        .toUpperCase()
+        .trim();
+
+    if (rawField == 'NO_DRIVER' ||
+        rawField == 'NO_COURIER' ||
+        rawField.contains('NO_DRIVER') ||
+        rawField.contains('NO_COURIER') ||
+        rawField.contains('EXPIRED') ||
+        rawField.contains('TIMEOUT')) {
+      return 'NO_DRIVER';
+    }
+    if (rawField == 'ACCEPTED' ||
+        rawField == 'DRIVER_ACCEPTED' ||
+        rawField == 'DRIVER_ASSIGNED') {
+      return 'ACCEPTED';
+    }
+    if (rawField == 'DRIVER_ARRIVED' ||
+        rawField == 'ARRIVED' ||
+        rawField == 'AT_PICKUP') {
+      return 'DRIVER_ARRIVED';
+    }
+    if (rawField == 'IN_PROGRESS' ||
+        rawField == 'STARTED' ||
+        rawField == 'PICKED_UP') {
+      return 'IN_PROGRESS';
+    }
+    if (rawField == 'COMPLETED' || rawField == 'DELIVERED') {
+      return 'COMPLETED';
+    }
+    if (rawField == 'CANCELLED' || rawField.contains('CANCEL')) {
+      return 'CANCELLED';
+    }
+
+    final text =
+        '${message.notification?.title ?? ''} ${message.notification?.body ?? ''} ${data['title'] ?? ''} ${data['body'] ?? ''}'
+            .toLowerCase();
+    if (text.trim().isEmpty) return null;
+
+    if (text.contains('aucun chauffeur') ||
+        text.contains('aucun coursier') ||
+        text.contains('pas de chauffeur') ||
+        text.contains('pas de coursier') ||
+        text.contains('no driver') ||
+        text.contains('no courier') ||
+        text.contains('introuvable')) {
+      return 'NO_DRIVER';
+    }
+    if (text.contains('annul')) return 'CANCELLED';
+    if (text.contains('est arrivé') || text.contains('est arrive')) {
+      return 'DRIVER_ARRIVED';
+    }
+    if (text.contains('accepté') ||
+        text.contains('accepte') ||
+        text.contains('coursier en route') ||
+        text.contains('chauffeur en route')) {
+      return 'ACCEPTED';
+    }
+    if (text.contains('colis récupéré') ||
+        text.contains('colis recupere') ||
+        text.contains('livraison en cours')) {
+      return 'IN_PROGRESS';
+    }
+    if (text.contains('colis livré') ||
+        text.contains('colis livre') ||
+        text.contains('livraison terminée') ||
+        text.contains('livraison terminee')) {
+      return 'COMPLETED';
+    }
+    return null;
   }
 }
 

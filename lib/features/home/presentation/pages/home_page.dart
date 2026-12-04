@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -30,6 +31,9 @@ import 'package:seddo/features/ride/presentation/widgets/offline_modal_sheet.dar
 import 'package:seddo/services/network_connectivity_service.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
 import 'package:seddo/features/saved_places/data/models/saved_place_model.dart';
+import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
+import 'package:seddo/features/delivery/data/repositories/delivery_repository.dart';
+import 'package:seddo/features/delivery/data/services/delivery_service.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_booking_page.dart';
 import 'package:seddo/features/tcu/presentation/pages/public_transport_page.dart';
 import 'package:seddo/features/ride/data/models/nearby_drivers_response_model.dart';
@@ -65,16 +69,22 @@ class _HomePageContent extends StatefulWidget {
 class _HomePageContentState extends State<_HomePageContent>
     with WidgetsBindingObserver {
   final RideService _rideService = RideService();
+  final DeliveryRepository _deliveryRepository = DeliveryRepository();
   final PlacesService _placesService = PlacesService();
 
   Timer? _nearbyDriversPollTimer;
   StreamSubscription<void>? _realtimeReconnectSub;
   StreamSubscription<List<NearbyCarModel>>? _realtimeNearbySub;
   StreamSubscription<RealtimeRideStatusEvent>? _realtimeRideStatusSub;
+  StreamSubscription<RealtimeDriverLocationEvent>?
+      _realtimeDeliveryLocationSub;
 
   Map<String, dynamic>? _activeRideData;
   int _activeRideRating = 0;
   String? _ratedRideId;
+
+  DeliveryOrderModel? _activeDeliveryOrder;
+  int? _activeDeliveryEtaMinutes;
 
   LatLng? _lastNearbyFetchPos;
   HomeSuggestionsModel? _suggestions;
@@ -142,15 +152,49 @@ class _HomePageContentState extends State<_HomePageContent>
       }
     });
 
-    // Écoute temps réel des changements de statut de course via WebSocket
+    // Écoute temps réel des changements de statut (course VTC & livraison) via WebSocket — aucun polling en boucle
     _realtimeRideStatusSub = RealtimeService().rideStatusStream.listen((event) {
       if (!mounted) return;
-      if (event.status == 'COMPLETED' ||
-          event.status.contains('CANCEL') ||
-          event.status.contains('REJECT') ||
-          event.status.contains('DECLIN') ||
-          event.status == 'NO_DRIVER' ||
-          event.status == 'NO_SHOW') {
+      final normStatus = event.status.toUpperCase().trim();
+
+      // 1. Mise à jour directe de la livraison en cours si l'événement concerne sa room
+      if (_activeDeliveryOrder != null &&
+          _matchesDeliveryId(event.rideId, _activeDeliveryOrder!.id)) {
+        if (normStatus == 'COMPLETED' ||
+            normStatus == 'DELIVERED' ||
+            normStatus.contains('CANCEL') ||
+            normStatus.contains('REJECT') ||
+            normStatus.contains('DECLIN') ||
+            normStatus == 'NO_DRIVER' ||
+            normStatus == 'NO_SHOW') {
+          DeliveryService.lastCreatedOrder = null;
+          setState(() {
+            _activeDeliveryOrder = null;
+            _activeDeliveryEtaMinutes = null;
+          });
+        } else if (normStatus.isNotEmpty) {
+          final updated = _activeDeliveryOrder!.copyWith(
+            status: normStatus,
+            driver: event.driver ?? _activeDeliveryOrder!.driver,
+          );
+          DeliveryService.lastCreatedOrder = updated;
+          setState(() {
+            _activeDeliveryOrder = updated;
+            if (event.driver != null && event.driver!.etaMinutes > 0) {
+              _activeDeliveryEtaMinutes = event.driver!.etaMinutes;
+            }
+          });
+        }
+        return;
+      }
+
+      // 2. Mise à jour de la course VTC en cours
+      if (normStatus == 'COMPLETED' ||
+          normStatus.contains('CANCEL') ||
+          normStatus.contains('REJECT') ||
+          normStatus.contains('DECLIN') ||
+          normStatus == 'NO_DRIVER' ||
+          normStatus == 'NO_SHOW') {
         setState(() {
           _activeRideData = null;
         });
@@ -159,10 +203,28 @@ class _HomePageContentState extends State<_HomePageContent>
       }
     });
 
+    // Mise à jour temps réel de l'ETA du coursier livraison via WebSocket (zéro appel API)
+    _realtimeDeliveryLocationSub =
+        RealtimeService().driverLocationStream.listen((event) {
+      if (!mounted || _activeDeliveryOrder == null) return;
+      if (!_matchesDeliveryId(event.rideId, _activeDeliveryOrder!.id)) return;
+      final nextEta = (event.etaS != null && event.etaS! > 0)
+          ? (event.etaS! / 60.0).ceil()
+          : (event.etaMinutes != null && event.etaMinutes! > 0
+              ? event.etaMinutes
+              : null);
+      if (nextEta != null && nextEta != _activeDeliveryEtaMinutes) {
+        setState(() {
+          _activeDeliveryEtaMinutes = nextEta;
+        });
+      }
+    });
+
     // Reconnexion WebSocket : synchronisation ponctuelle
     _realtimeReconnectSub = RealtimeService().onReconnect.listen((_) {
       if (mounted) {
         _checkActiveRide();
+        _checkActiveDelivery();
       }
     });
 
@@ -187,6 +249,7 @@ class _HomePageContentState extends State<_HomePageContent>
         _fetchSuggestions();
         _initRealUserLocation();
         _checkActiveRide();
+        _checkActiveDelivery();
         AuthRepository().fetchUserProfile();
       }
     });
@@ -208,6 +271,7 @@ class _HomePageContentState extends State<_HomePageContent>
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed && mounted) {
       _checkActiveRide();
+      _checkActiveDelivery();
     }
   }
 
@@ -218,6 +282,7 @@ class _HomePageContentState extends State<_HomePageContent>
     WidgetsBinding.instance.removeObserver(this);
     _realtimeNearbySub?.cancel();
     _realtimeRideStatusSub?.cancel();
+    _realtimeDeliveryLocationSub?.cancel();
     _realtimeReconnectSub?.cancel();
     _nearbyDriversPollTimer?.cancel();
     _positionStreamSub?.cancel();
@@ -636,6 +701,80 @@ class _HomePageContentState extends State<_HomePageContent>
         }
       } catch (_) {}
     }
+  }
+
+  bool _matchesDeliveryId(String? incomingId, String deliveryId) {
+    if (incomingId == null || incomingId.isEmpty) return false;
+    return incomingId == deliveryId ||
+        incomingId.endsWith(deliveryId) ||
+        deliveryId.endsWith(incomingId);
+  }
+
+  /// Appel unique GET /v1/deliveries/current au démarrage (aucun polling en boucle).
+  /// Les mises à jour suivantes (acceptation, étapes, ETA, annulation) sont gérées par WebSocket.
+  Future<void> _checkActiveDelivery() async {
+    try {
+      final order = await _deliveryRepository.getCurrentDelivery();
+      if (!mounted) return;
+      if (order != null && order.isActive) {
+        setState(() {
+          _activeDeliveryOrder = order;
+          if (order.driver != null && order.driver!.etaMinutes > 0) {
+            _activeDeliveryEtaMinutes = order.driver!.etaMinutes;
+          }
+        });
+        RealtimeService().connect();
+        RealtimeService().joinRide(order.id);
+      } else if (_activeDeliveryOrder != null) {
+        setState(() {
+          _activeDeliveryOrder = null;
+          _activeDeliveryEtaMinutes = null;
+        });
+      }
+    } catch (_) {}
+  }
+
+  /// Synchronise la carte livraison en cours après retour depuis DeliveryBookingPage.
+  void _syncActiveDeliveryFromMemoryOrBackend() {
+    final latest = DeliveryService.lastCreatedOrder;
+    if (latest != null && latest.isActive) {
+      setState(() {
+        _activeDeliveryOrder = latest;
+      });
+      RealtimeService().connect();
+      RealtimeService().joinRide(latest.id);
+    } else if (latest != null && !latest.isActive) {
+      setState(() {
+        _activeDeliveryOrder = null;
+        _activeDeliveryEtaMinutes = null;
+      });
+    } else {
+      unawaited(_checkActiveDelivery());
+    }
+  }
+
+  /// Ouvre directement le modal de suivi de livraison à l'étape exacte en cours.
+  void _navigateToActiveDelivery() {
+    final order = _activeDeliveryOrder;
+    if (order == null || !mounted) return;
+    final homeBloc = context.read<HomeBloc>();
+    Navigator.of(context)
+        .push(
+          SlideRightToLeftRoute(
+            page: DeliveryBookingPage(
+              initialOrigin: _currentAddressShort,
+              initialOriginLocation:
+                  _currentUserLocation ?? homeBloc.state.userLocation,
+              placesService: _placesService,
+              initialActiveOrder: order,
+            ),
+          ),
+        )
+        .then((_) {
+      if (mounted) {
+        _syncActiveDeliveryFromMemoryOrBackend();
+      }
+    });
   }
 
   /// Ouvre l'écran correspondant à la course active (DriverSearch, DriverApproaching ou ActiveRide)
@@ -1102,6 +1241,177 @@ class _HomePageContentState extends State<_HomePageContent>
     );
   }
 
+  /// Carte d'accès direct au sommet de l'accueil lorsqu'une livraison Express est en cours
+  /// (même design que le card de course, avec la moto de livraison à la place de la voiture).
+  Widget _buildActiveDeliveryInlineCard() {
+    final order = _activeDeliveryOrder;
+    if (order == null || !order.isActive) return const SizedBox.shrink();
+
+    final step = order.trackingStep;
+    final isSearching = step <= 1;
+    final driver = order.driver;
+    final int? etaMin = _activeDeliveryEtaMinutes ??
+        (driver != null && driver.etaMinutes > 0 ? driver.etaMinutes : null);
+
+    final String title;
+    switch (step) {
+      case 1:
+        title = 'Recherche d\'un coursier';
+        break;
+      case 2:
+        title = (etaMin != null && etaMin > 0)
+            ? 'Retrait dans ≈$etaMin min'
+            : 'Coursier en route';
+        break;
+      case 3:
+        title = 'Coursier au retrait';
+        break;
+      case 4:
+        title = (etaMin != null && etaMin > 0)
+            ? 'Livraison dans ≈$etaMin min'
+            : 'Livraison en cours';
+        break;
+      default:
+        title = 'Livraison en cours';
+    }
+
+    final categoryLabel = order.categoryName.trim().isNotEmpty
+        ? order.categoryName.trim()
+        : 'Express Moto';
+    final dropoffAddr = order.dropoffAddress?.trim() ?? '';
+    final String subtitle = dropoffAddr.isNotEmpty
+        ? '$categoryLabel · $dropoffAddr'
+        : categoryLabel;
+
+    final plate = (!isSearching && driver != null)
+        ? driver.licensePlate.trim()
+        : '';
+    final isCarDelivery = order.category.toUpperCase().contains('CAR') ||
+        categoryLabel.toLowerCase().contains('voiture');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingTwenty),
+      child: Material(
+        color: AppColors.transparent,
+        child: InkWell(
+          key: const ValueKey('home_active_delivery_card'),
+          onTap: _navigateToActiveDelivery,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLightCool,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.pureBlack.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: title,
+                              style: GoogleFonts.inter(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.slateCharcoal,
+                                letterSpacing: -0.3,
+                                height: 1.25,
+                              ),
+                            ),
+                            const WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: EdgeInsets.only(left: 6),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: AppColors.slateCharcoal,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: SizedBox(
+                                    width: 19,
+                                    height: 19,
+                                    child: Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: AppColors.white,
+                                      size: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textBodyGrey,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (plate.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceCoolTint,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          plate,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.slateCharcoal,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    SvgPicture.asset(
+                      isCarDelivery
+                          ? AppConstants.assetDeliveryCarProfileIcon
+                          : AppConstants.assetDeliveryMotoProfileIcon,
+                      width: 80,
+                      height: 46,
+                      fit: BoxFit.contain,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final _ = context.locale;
@@ -1130,7 +1440,10 @@ class _HomePageContentState extends State<_HomePageContent>
                   _resolveUserLocationAddress(loc);
                   _fetchNearbyDrivers(loc);
                 }
-                await _fetchSuggestions();
+                await Future.wait([
+                  _fetchSuggestions(),
+                  _checkActiveDelivery(),
+                ]);
               },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(
@@ -1147,6 +1460,12 @@ class _HomePageContentState extends State<_HomePageContent>
                     // Si une course ou recherche est en cours, encart proéminent pour y retourner
                     if (_activeRideData != null) ...[
                       _buildActiveRideInlineCard(),
+                      const SizedBox(height: 22),
+                    ],
+
+                    // Si une livraison Express est en cours, encart moto proéminent pour y retourner
+                    if (_activeDeliveryOrder != null) ...[
+                      _buildActiveDeliveryInlineCard(),
                       const SizedBox(height: 22),
                     ],
 
@@ -1613,16 +1932,23 @@ class _HomePageContentState extends State<_HomePageContent>
                       isDeliveryMoto: true,
                       onTap: () {
                         final homeBloc = context.read<HomeBloc>();
-                        Navigator.of(context).push(
-                          SlideRightToLeftRoute(
-                            page: DeliveryBookingPage(
-                              initialOrigin: _currentAddressShort,
-                              initialOriginLocation: _currentUserLocation ??
-                                  homeBloc.state.userLocation,
-                              placesService: _placesService,
-                            ),
-                          ),
-                        );
+                        Navigator.of(context)
+                            .push(
+                              SlideRightToLeftRoute(
+                                page: DeliveryBookingPage(
+                                  initialOrigin: _currentAddressShort,
+                                  initialOriginLocation: _currentUserLocation ??
+                                      homeBloc.state.userLocation,
+                                  placesService: _placesService,
+                                  initialActiveOrder: _activeDeliveryOrder,
+                                ),
+                              ),
+                            )
+                            .then((_) {
+                          if (mounted) {
+                            _syncActiveDeliveryFromMemoryOrBackend();
+                          }
+                        });
                       },
                     ),
                   ),

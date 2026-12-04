@@ -74,4 +74,11 @@ abstract class ApiEndpoints {
   // Payment methods endpoints (GET /v1/payment-methods, PUT /v1/payment-methods/selected)
   static String get paymentMethods => '$baseUrl/v1/payment-methods';
   static String get selectPaymentMethod => '$baseUrl/v1/payment-methods/selected';
+
+  // Delivery endpoints (POST /v1/deliveries/quote, POST /v1/deliveries, GET /v1/deliveries/current, GET /v1/deliveries/{id}, POST /v1/deliveries/{id}/cancel)
+  static String get deliveriesQuote => '$baseUrl/v1/deliveries/quote';
+  static String get deliveries => '$baseUrl/v1/deliveries';
+  static String get deliveriesCurrent => '$baseUrl/v1/deliveries/current';
+  static String deliveryDetails(String id) => '$baseUrl/v1/deliveries/$id';
+  static String deliveryCancel(String id) => '$baseUrl/v1/deliveries/$id/cancel';
 }

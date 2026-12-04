@@ -9,6 +9,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_call_courier_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_order_summary_modal.dart';
@@ -29,11 +30,18 @@ class DeliveryTrackingSheet extends StatefulWidget {
   final int price;
   final String paymentMethod;
   final int initialStep; // 1: Recherche / assignation, 2: Prise en charge en route, etc.
+  final DeliveryOrderModel? order;
+  final DriverModel? liveDriver;
+  final int? liveEtaMinutes;
   final VoidCallback? onEditAddressDetails;
   final VoidCallback? onShare;
   final VoidCallback? onCallDriver;
   final VoidCallback? onChatDriver;
   final VoidCallback? onCancelOrder;
+  final Future<DeliveryCancelResultModel?> Function(String reason)?
+      onConfirmCancel;
+  final VoidCallback? onOpenOrderDetails;
+  final ValueChanged<bool>? onCancelledChanged;
   final void Function(
     DeliveryAddressDetails pickup,
     DeliveryAddressDetails destination,
@@ -50,11 +58,17 @@ class DeliveryTrackingSheet extends StatefulWidget {
     required this.price,
     this.paymentMethod = 'Espèces',
     this.initialStep = 1,
+    this.order,
+    this.liveDriver,
+    this.liveEtaMinutes,
     this.onEditAddressDetails,
     this.onShare,
     this.onCallDriver,
     this.onChatDriver,
     this.onCancelOrder,
+    this.onConfirmCancel,
+    this.onOpenOrderDetails,
+    this.onCancelledChanged,
     this.onDetailsUpdated,
   });
 
@@ -70,6 +84,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
   // État d'annulation de la commande (Images 1, 2 & 3)
   bool _isCancelled = false;
   int _cancelledAtStep = 1;
+  DeliveryCancelResultModel? _cancelResult;
   String? _selectedCancelReason;
   final TextEditingController _problemDescriptionController =
       TextEditingController();
@@ -93,29 +108,35 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
   int _searchElapsedSeconds = 0;
   Timer? _searchCounterTimer;
 
-  // Données du coursier assigné (Image 2)
-  final DriverModel _courierDriver = const DriverModel(
-    id: 'courier_amour',
-    name: 'Amour Juslaure Marland',
-    phone: '+221784226719',
-    rating: 4.9,
-    totalRides: 342,
-    carModel: 'Moto Express',
-    carColor: 'Rouge',
-    licensePlate: 'DK-1234-AZ',
+  // Données du coursier par défaut (fallback uniquement en mode démo sans commande backend)
+  static const DriverModel _fallbackCourierDriver = DriverModel(
+    id: 'courier_seddo',
+    name: 'Coursier Seddo',
+    phone: '',
+    rating: 5.0,
+    totalRides: 0,
+    carModel: 'Express Moto',
+    carColor: '',
+    licensePlate: '',
     rideType: RideType.eco,
     currentLocation: LatLng(14.7167, -17.4677),
     etaMinutes: 4,
     distanceKm: 1.2,
   );
 
-  String get _driverName => _courierDriver.name;
-  double get _driverRating => _courierDriver.rating;
+  DriverModel get _courierDriver =>
+      widget.liveDriver ?? widget.order?.driver ?? _fallbackCourierDriver;
+
+  String get _driverName => _courierDriver.name.isNotEmpty
+      ? _courierDriver.name
+      : 'Coursier Seddo';
+  double get _driverRating =>
+      _courierDriver.rating > 0 ? _courierDriver.rating : 5.0;
 
   @override
   void initState() {
     super.initState();
-    _currentStep = widget.initialStep;
+    _syncFromOrder(initial: true);
 
     _currentPickupDetails = widget.pickupDetails ??
         DeliveryAddressDetails(
@@ -129,31 +150,77 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
           contactPhone: widget.destinationPhone,
         );
 
-    // Simulation automatique du passage à l'étape 2 (Livreur assigné / en route) après 4 secondes
-    if (_currentStep == 1) {
-      // Démarrer le compteur de recherche
-      _searchCounterTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (mounted) {
-          setState(() {
-            _searchElapsedSeconds++;
-          });
-        }
-      });
+    // En mode connecté au backend (widget.order != null) : AUCUNE simulation locale,
+    // le passage d'étape (acceptation, arrivée, livraison, annulation) est géré 100 % par WebSocket.
+    if (_currentStep == 1 && !_isCancelled) {
+      _startSearchStopwatch();
+      if (widget.order == null) {
+        _stepSimulationTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted) {
+            _searchCounterTimer?.cancel();
+            setState(() {
+              _currentStep = 2;
+            });
+          }
+        });
+      }
+    }
+  }
 
-      _stepSimulationTimer = Timer(const Duration(seconds: 4), () {
-        if (mounted) {
-          _searchCounterTimer?.cancel();
-          setState(() {
-            _currentStep = 2;
-          });
+  void _startSearchStopwatch() {
+    _searchCounterTimer?.cancel();
+    if (widget.order?.createdAt != null) {
+      final elapsed =
+          DateTime.now().difference(widget.order!.createdAt!).inSeconds;
+      _searchElapsedSeconds = elapsed > 0 ? elapsed : 0;
+    }
+    _searchCounterTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted && _currentStep == 1 && !_isCancelled) {
+        setState(() {
+          _searchElapsedSeconds++;
+        });
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  void _syncFromOrder({bool initial = false}) {
+    final order = widget.order;
+    if (order == null) {
+      if (initial) {
+        _currentStep = widget.initialStep;
+      }
+      return;
+    }
+    final nextStep = order.trackingStep;
+    final nextCancelled = order.isCancelled;
+    if (initial) {
+      _currentStep = nextStep;
+      _isCancelled = nextCancelled;
+      if (nextCancelled) _cancelledAtStep = nextStep;
+    } else if (nextStep != _currentStep || nextCancelled != _isCancelled) {
+      setState(() {
+        if (nextCancelled && !_isCancelled) {
+          _cancelledAtStep = _currentStep;
         }
+        _currentStep = nextStep;
+        _isCancelled = nextCancelled;
       });
+      if (_currentStep >= 2 || _isCancelled) {
+        _searchCounterTimer?.cancel();
+        _stepSimulationTimer?.cancel();
+      }
     }
   }
 
   @override
   void didUpdateWidget(covariant DeliveryTrackingSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.order != oldWidget.order ||
+        widget.liveDriver != oldWidget.liveDriver) {
+      _syncFromOrder();
+    }
     if (widget.pickupDetails != null &&
         widget.pickupDetails != oldWidget.pickupDetails) {
       _currentPickupDetails = widget.pickupDetails!;
@@ -179,18 +246,102 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
   }
 
   String get _pickupLimitTime {
+    final backendPickupBy = widget.order?.pickupBy;
+    if (backendPickupBy != null) {
+      return DateFormat('HH:mm').format(backendPickupBy.toLocal());
+    }
     final now = DateTime.now();
     final limit = now.add(const Duration(minutes: 30));
     return DateFormat('HH:mm').format(limit);
   }
 
+  int get _effectiveCancelFee =>
+      _cancelResult?.cancelFee ?? widget.order?.cancelFee ?? 0;
+
+  int get _effectiveOrderPrice =>
+      (widget.order?.price ?? 0) > 0 ? widget.order!.price : widget.price;
+
+  String get _effectiveServiceClass {
+    final name = widget.order?.categoryName.trim() ?? '';
+    return name.isNotEmpty ? name : 'Express Moto';
+  }
+
+  Widget _buildPaymentMethodIcon() {
+    final raw = '${widget.order?.payment.method ?? ''} ${widget.paymentMethod}'
+        .toUpperCase();
+    if (raw.contains('WAVE')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.asset(
+          AppConstants.assetWaveLogo,
+          width: 32,
+          height: 32,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const Icon(
+            Icons.account_balance_wallet_outlined,
+            color: AppColors.slateDark,
+            size: 26,
+          ),
+        ),
+      );
+    }
+    if (raw.contains('ORANGE') || raw.contains('OM')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.asset(
+          AppConstants.assetOrangeMoneyLogo,
+          width: 32,
+          height: 32,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const Icon(
+            Icons.account_balance_wallet_outlined,
+            color: AppColors.slateDark,
+            size: 26,
+          ),
+        ),
+      );
+    }
+    return Image.asset(
+      AppConstants.assetCashLogo,
+      width: 32,
+      height: 24,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => const Icon(
+        Icons.payments_outlined,
+        color: AppColors.greenVibrant,
+        size: 26,
+      ),
+    );
+  }
+
+  String get _liveStatusHeadline {
+    final eta = widget.liveEtaMinutes ??
+        (_courierDriver.etaMinutes > 0 ? _courierDriver.etaMinutes : 4);
+    switch (_currentStep) {
+      case 1:
+        return 'Recherche d\'un coursier';
+      case 2:
+        return 'Prise en charge dans ≈$eta min';
+      case 3:
+        return 'Le coursier est arrivé au retrait';
+      case 4:
+        return 'Colis récupéré · livraison ≈$eta min';
+      case 5:
+        return 'Livraison terminée';
+      default:
+        return 'Recherche d\'un coursier';
+    }
+  }
+
   void _openOrderSummary() {
+    widget.onOpenOrderDetails?.call();
     DeliveryOrderSummaryModal.show(
       context,
-      price: widget.price,
+      price: _effectiveOrderPrice,
       paymentMethod: widget.paymentMethod,
-      serviceClass: 'Le jour même',
-      orderDate: DateTime.now(),
+      serviceClass: _effectiveServiceClass,
+      orderDate: widget.order?.createdAt?.toLocal() ?? DateTime.now(),
+      order: widget.order,
     );
   }
 
@@ -227,7 +378,9 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
       MaterialPageRoute(
         builder: (_) => DriverChatPage(
           driver: _courierDriver,
-          rideId: 'delivery_order',
+          rideId: widget.order?.id.isNotEmpty == true
+              ? widget.order!.id
+              : 'delivery_order',
         ),
       ),
     );
@@ -236,100 +389,169 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
   void _handleCancelOrder() {
     // Capturer l'étape courante au moment où l'utilisateur ouvre le modal
     final stepAtOpen = _currentStep;
+    bool isSubmittingCancel = false;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(ctx).padding.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Annuler',
-              style: GoogleFonts.inter(
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                color: AppColors.slateDark,
-                letterSpacing: -0.4,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Voulez-vous vraiment annuler ?',
-              style: GoogleFonts.inter(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w400,
-                color: AppColors.neutralIconGrey,
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  _stepSimulationTimer?.cancel();
-                  _searchCounterTimer?.cancel();
-                  setState(() {
-                    _isCancelled = true;
-                    _cancelledAtStep = stepAtOpen;
-                  });
-                },
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(
-                    color: AppColors.slateBorder,
-                    width: 1.2,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text(
-                  'Annuler la commande',
-                  style: GoogleFonts.inter(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.slateDark,
-                  ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: const BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.of(ctx).padding.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Annuler',
+                style: GoogleFonts.inter(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.slateDark,
+                  letterSpacing: -0.4,
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+              const SizedBox(height: 6),
+              Text(
+                'Voulez-vous vraiment annuler ?',
+                style: GoogleFonts.inter(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.neutralIconGrey,
                 ),
-                child: Text(
-                  'Fermer',
-                  style: GoogleFonts.inter(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.white,
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton(
+                  onPressed: isSubmittingCancel
+                      ? null
+                      : () async {
+                          final reason = _selectedCancelReason ??
+                              'La livraison n\'est plus nécessaire';
+                          if (widget.onConfirmCancel != null &&
+                              widget.order?.id.isNotEmpty == true) {
+                            setModalState(() => isSubmittingCancel = true);
+                            try {
+                              final cancelRes =
+                                  await widget.onConfirmCancel!(reason);
+                              if (ctx.mounted) {
+                                Navigator.of(ctx).pop();
+                              }
+                              _stepSimulationTimer?.cancel();
+                              _searchCounterTimer?.cancel();
+                              if (mounted) {
+                                setState(() {
+                                  _cancelResult = cancelRes;
+                                  _isCancelled = true;
+                                  _cancelledAtStep = stepAtOpen;
+                                });
+                                widget.onCancelledChanged?.call(true);
+                              }
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                Navigator.of(ctx).pop();
+                              }
+                              if (mounted) {
+                                final msg = e
+                                    .toString()
+                                    .replaceFirst('Exception: ', '')
+                                    .trim();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      msg.isNotEmpty
+                                          ? msg
+                                          : 'Impossible d\'annuler la livraison.',
+                                      style: GoogleFonts.inter(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    backgroundColor: AppColors.errorRed,
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                            return;
+                          }
+
+                          Navigator.of(ctx).pop();
+                          _stepSimulationTimer?.cancel();
+                          _searchCounterTimer?.cancel();
+                          setState(() {
+                            _isCancelled = true;
+                            _cancelledAtStep = stepAtOpen;
+                          });
+                          widget.onCancelledChanged?.call(true);
+                        },
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(
+                      color: AppColors.slateBorder,
+                      width: 1.2,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: isSubmittingCancel
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: AppColors.slateDark,
+                          ),
+                        )
+                      : Text(
+                          'Annuler la commande',
+                          style: GoogleFonts.inter(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.slateDark,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed:
+                      isSubmittingCancel ? null : () => Navigator.of(ctx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: Text(
+                    'Fermer',
+                    style: GoogleFonts.inter(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.white,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -412,18 +634,18 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isDriverAssigned
-                            ? 'Prise en charge dans ≈4 min'
-                            : 'À la recherche d\'un coursier',
+                        _liveStatusHeadline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                          fontSize: 21,
+                          fontSize: 19,
                           fontWeight: FontWeight.w800,
                           color: AppColors.slateDark,
                           letterSpacing: -0.4,
@@ -432,9 +654,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       if (!isDriverAssigned) ...[
                         const SizedBox(height: 3),
                         Text(
-                          'La recherche d\'un coursier prend un peu plus de temps que d\'habitude. Merci de patienter, nous poursuivons la recherche',
+                          'Nous recherchons un coursier à proximité',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
-                            fontSize: 13.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w400,
                             color: AppColors.neutralIconGrey,
                           ),
@@ -443,7 +667,8 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                     ],
                   ),
                 ),
-                if (!isDriverAssigned)
+                if (!isDriverAssigned) ...[
+                  const SizedBox(width: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
@@ -453,13 +678,14 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                     child: Text(
                       _formatElapsed(_searchElapsedSeconds),
                       style: GoogleFonts.inter(
-                        fontSize: 18,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: AppColors.slateDark,
                         fontFeatures: [const FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -568,17 +794,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Row(
               children: [
-                Image.asset(
-                  AppConstants.assetCashLogo,
-                  width: 32,
-                  height: 24,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.payments_outlined,
-                    color: AppColors.greenVibrant,
-                    size: 26,
-                  ),
-                ),
+                _buildPaymentMethodIcon(),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -605,7 +821,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   ),
                 ),
                 Text(
-                  '${widget.price} F',
+                  '$_effectiveOrderPrice F',
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -645,7 +861,10 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Le jour même · ${widget.price} F',
+                          widget.order?.code != null &&
+                                  widget.order!.code!.trim().isNotEmpty
+                              ? '$_effectiveServiceClass · $_effectiveOrderPrice F · Code ${widget.order!.code!.trim()}'
+                              : '$_effectiveServiceClass · $_effectiveOrderPrice F',
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
@@ -691,7 +910,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
 
           const SizedBox(height: 16),
 
-          // Bouton Annuler tout en bas du modal
+          // Bouton Annuler (ou Terminer si livré) tout en bas du modal
           Padding(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -702,23 +921,44 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             child: SizedBox(
               width: double.infinity,
               height: 52,
-              child: OutlinedButton(
-                onPressed: _handleCancelOrder,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.slateBorder, width: 1.2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text(
-                  'Annuler la commande',
-                  style: GoogleFonts.inter(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.carTaillight,
-                  ),
-                ),
-              ),
+              child: _currentStep >= 5
+                  ? ElevatedButton(
+                      onPressed: () => widget.onCancelOrder?.call(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: Text(
+                        'Terminer',
+                        style: GoogleFonts.inter(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.white,
+                        ),
+                      ),
+                    )
+                  : OutlinedButton(
+                      onPressed: _handleCancelOrder,
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(
+                            color: AppColors.slateBorder, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: Text(
+                        'Annuler la commande',
+                        style: GoogleFonts.inter(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.carTaillight,
+                        ),
+                      ),
+                    ),
             ),
           ),
         ],
@@ -840,7 +1080,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
               BlendMode.srcIn,
             ),
           ),
-          label: 'Préciser les\ndétails de\nl\'adresse',
+          label: 'Détails',
           onTap: _openUpdateOrderModal,
         ),
         const SizedBox(width: 48),
@@ -1103,7 +1343,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        phone.isNotEmpty ? phone : '+221784226719',
+                        phone.isNotEmpty ? phone : 'Non renseigné',
                         style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
@@ -1227,6 +1467,8 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
 
   Widget _buildCancelledOrderView(BuildContext context) {
     final hasDriver = _cancelledAtStep >= 2;
+    final isNoDriver = widget.order?.isNoDriver == true;
+    final cancelFee = _effectiveCancelFee;
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
@@ -1260,11 +1502,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             ),
           ),
 
-          // Titre "Commande annulée"
+          // Titre "Commande annulée" ou "Aucun coursier disponible"
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
             child: Text(
-              'Commande annulée',
+              isNoDriver ? 'Aucun coursier disponible' : 'Commande annulée',
               style: GoogleFonts.inter(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
@@ -1279,7 +1521,9 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
               child: Text(
-                'Veuillez recommander si vous avez annulé par accident',
+                isNoDriver
+                    ? 'Aucun coursier n\'a pu accepter votre livraison. Veuillez recommander.'
+                    : 'Veuillez recommander si vous avez annulé par accident',
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w400,
@@ -1446,22 +1690,12 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             ),
           ],
 
-          // Modalité de paiement (0 F)
+          // Modalité de paiement
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Row(
               children: [
-                Image.asset(
-                  AppConstants.assetCashLogo,
-                  width: 32,
-                  height: 24,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.payments_outlined,
-                    color: AppColors.greenVibrant,
-                    size: 26,
-                  ),
-                ),
+                _buildPaymentMethodIcon(),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -1477,7 +1711,9 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Modalité de paiement',
+                        cancelFee > 0
+                            ? 'Modalité de paiement · Frais $cancelFee F'
+                            : 'Modalité de paiement',
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w400,
@@ -1488,7 +1724,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                   ),
                 ),
                 Text(
-                  '0F',
+                  '$_effectiveOrderPrice F',
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -1506,11 +1742,11 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
             onTap: () {
               DeliveryOrderSummaryModal.show(
                 context,
-                price: 0,
+                price: _effectiveOrderPrice,
                 paymentMethod: widget.paymentMethod,
-                serviceClass:
-                    hasDriver ? 'Le jour même' : 'Any nearest slow',
-                orderDate: DateTime.now(),
+                serviceClass: _effectiveServiceClass,
+                orderDate: widget.order?.createdAt?.toLocal() ?? DateTime.now(),
+                order: widget.order,
               );
             },
             child: Padding(
@@ -1537,9 +1773,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          hasDriver
-                              ? 'Le jour même · 0F'
-                              : 'Any nearest slow · 0F',
+                          '$_effectiveServiceClass · $_effectiveOrderPrice F',
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,

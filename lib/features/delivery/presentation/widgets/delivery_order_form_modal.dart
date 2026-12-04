@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/map_config.dart';
+import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_itinerary_page.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_order_details_page.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
@@ -35,6 +40,8 @@ class DeliveryOrderFormModal extends StatefulWidget {
   final PlacesService? placesService;
   final String deliveryType; // 'moto' | 'cargo'
   final int estimatedPrice;
+  final DeliveryBloc? deliveryBloc;
+  final DeliveryQuoteModel? initialQuote;
   final VoidCallback? onEditPickup;
   final VoidCallback? onEditDestination;
   final Function(String pickup, LatLng? pickupLoc, String dest, LatLng? destLoc)?
@@ -53,6 +60,8 @@ class DeliveryOrderFormModal extends StatefulWidget {
     this.placesService,
     required this.deliveryType,
     required this.estimatedPrice,
+    this.deliveryBloc,
+    this.initialQuote,
     this.onEditPickup,
     this.onEditDestination,
     this.onAddressesUpdated,
@@ -70,6 +79,8 @@ class DeliveryOrderFormModal extends StatefulWidget {
     PlacesService? placesService,
     required String deliveryType,
     required int estimatedPrice,
+    DeliveryBloc? deliveryBloc,
+    DeliveryQuoteModel? initialQuote,
     VoidCallback? onEditPickup,
     VoidCallback? onEditDestination,
     Function(String pickup, LatLng? pickupLoc, String dest, LatLng? destLoc)?
@@ -92,6 +103,8 @@ class DeliveryOrderFormModal extends StatefulWidget {
         placesService: placesService,
         deliveryType: deliveryType,
         estimatedPrice: estimatedPrice,
+        deliveryBloc: deliveryBloc,
+        initialQuote: initialQuote,
         onEditPickup: onEditPickup,
         onEditDestination: onEditDestination,
         onAddressesUpdated: onAddressesUpdated,
@@ -122,6 +135,8 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
 
   DeliveryAddressDetails? _pickupDetails;
   DeliveryAddressDetails? _destinationDetails;
+  DeliveryQuoteModel? _currentQuote;
+  StreamSubscription<DeliveryState>? _blocSub;
 
   late final ScrollController _scrollController;
 
@@ -136,29 +151,67 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
         const LatLng(14.6937, -17.4441);
     _pickupDetails = widget.initialPickupDetails;
     _destinationDetails = widget.initialDestinationDetails;
+    _courierChoice = widget.deliveryType.toLowerCase() == 'cargo' ? 'car' : 'any';
+    _currentQuote = widget.initialQuote ?? widget.deliveryBloc?.state.quote;
+    if (widget.deliveryBloc != null) {
+      _isThermalBagEnabled = widget.deliveryBloc!.state.insulatedBag;
+      _courierInstructions = widget.deliveryBloc!.state.pickupNote;
+      _selectedTimeOption = DeliveryDelayOptionModel.uiIdFromApiDelay(
+        widget.deliveryBloc!.state.selectedDelay,
+      );
+      _blocSub = widget.deliveryBloc!.stream.listen((state) {
+        if (!mounted) return;
+        if (state.quote != _currentQuote) {
+          setState(() {
+            _currentQuote = state.quote;
+          });
+        }
+      });
+    }
     _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
+    _blocSub?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
 
-  int get _currentPrice {
-    final base = widget.estimatedPrice;
-    switch (_selectedTimeOption) {
+  /// Option active du devis backend correspondant au choix de coursier ('any' -> EXPRESS, 'car' -> EXPRESS_CAR)
+  DeliveryOptionModel? get _activeOption =>
+      _currentQuote?.optionFor(_courierChoice);
+
+  DeliveryDelayOptionModel? _delayModelFor(String uiId) =>
+      _activeOption?.delayFor(uiId);
+
+  int _slotPriceFor(String uiId) {
+    final model = _delayModelFor(uiId);
+    if (model != null) return model.price;
+    final base = _activeOption?.fromPrice ?? widget.estimatedPrice;
+    switch (uiId) {
       case 'asap':
-        return base + 300; // ex: 1000 F
+        return base + 300;
       case '30min':
-        return base + 200; // ex: 900 F
+        return base + 200;
       case '2hours':
       default:
-        return base; // ex: 700 F
+        return base;
     }
   }
 
+  int get _insulatedBagFee => _activeOption?.options.insulatedBagFee ?? 0;
+
+  int get _currentPrice {
+    return _slotPriceFor(_selectedTimeOption) +
+        (_isThermalBagEnabled ? _insulatedBagFee : 0);
+  }
+
   String get _currentPickupEta {
+    final delay = _delayModelFor(_selectedTimeOption);
+    if (delay?.formattedPickupBy != null) {
+      return 'Prise en charge avant ${delay!.formattedPickupBy}';
+    }
     switch (_selectedTimeOption) {
       case 'asap':
         return 'Prise en charge ~9 min';
@@ -171,6 +224,10 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   }
 
   String get _currentDeliveryEta {
+    final delay = _delayModelFor(_selectedTimeOption);
+    if (delay?.formattedDeliverBy != null) {
+      return 'Livraison avant ${delay!.formattedDeliverBy}';
+    }
     switch (_selectedTimeOption) {
       case 'asap':
         return 'Livraison ~22 min';
@@ -232,13 +289,29 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Sac de livraison isotherme',
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.slateDark,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Sac de livraison isotherme',
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.slateDark,
+                          ),
+                        ),
+                        if (_insulatedBagFee > 0) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            '+$_insulatedBagFee F',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.neutralIconGrey,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   CupertinoSwitch(
@@ -248,6 +321,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     onChanged: (val) {
                       setModalState(() => _isThermalBagEnabled = val);
                       setState(() => _isThermalBagEnabled = val);
+                      widget.deliveryBloc?.add(DeliveryInsulatedBagToggled(val));
                     },
                   ),
                 ],
@@ -466,9 +540,19 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                     height: 52,
                     child: ElevatedButton(
                       onPressed: () {
+                        final note = controller.text.trim();
                         setState(() {
-                          _courierInstructions = controller.text.trim();
+                          _courierInstructions = note;
                         });
+                        // Connecté au champ "pickupNote" de POST /v1/deliveries/quote (et courierNote à la commande)
+                        widget.deliveryBloc?.add(
+                          DeliveryPickupNoteUpdated(
+                            note: note,
+                            pickup: _pickupLocation,
+                            dropoff: _destinationLocation,
+                            dropoffAddress: _destinationAddress,
+                          ),
+                        );
                         Navigator.of(ctx).pop();
                       },
                       style: ElevatedButton.styleFrom(
@@ -545,6 +629,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                 onTap: () {
                   setModalState(() => _courierChoice = 'any');
                   setState(() => _courierChoice = 'any');
+                  widget.deliveryBloc?.add(const DeliveryCategorySelected('moto'));
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -602,6 +687,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                 onTap: () {
                   setModalState(() => _courierChoice = 'car');
                   setState(() => _courierChoice = 'car');
+                  widget.deliveryBloc?.add(const DeliveryCategorySelected('cargo'));
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -682,7 +768,12 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
           destinationDetails: _destinationDetails,
           selectedTimeOption: _selectedTimeOption,
           courierChoice: _courierChoice,
-          estimatedPrice: widget.estimatedPrice,
+          estimatedPrice: _activeOption?.fromPrice ?? widget.estimatedPrice,
+          insulatedBag: _isThermalBagEnabled,
+          courierNote: _courierInstructions,
+          quote: _currentQuote,
+          selectedOption: _activeOption,
+          deliveryBloc: widget.deliveryBloc,
           placesService: widget.placesService,
           onAddressesUpdated: (pickup, pickupLoc, dest, destLoc) {
             setState(() {
@@ -883,6 +974,9 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
       destinationLocation: _destinationLocation,
       destinationAddress: _destinationAddress,
       placesService: widget.placesService ?? PlacesService(),
+      backendPolylinePoints: _currentQuote?.polylinePoints,
+      backendTraffic: _currentQuote?.traffic,
+      deliveryBloc: widget.deliveryBloc,
     );
 
     if (result != null && mounted) {
@@ -969,6 +1063,18 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
 
   // --- WIDGET 2 : CARTE DU VÉHICULE & CRÉNEAUX HORAIRES ---
   Widget _buildVehicleAndOptionsCard(bool isMoto) {
+    final effectiveIsMoto = _courierChoice != 'car';
+    final maxWeightKg = _currentQuote?.maxWeightKg ?? 10;
+    final asapLabel = _delayModelFor('asap')?.label.isNotEmpty == true
+        ? _delayModelFor('asap')!.label
+        : 'Dès que possible';
+    final plus30Label = _delayModelFor('30min')?.label.isNotEmpty == true
+        ? _delayModelFor('30min')!.label
+        : '30 minutes de plus';
+    final in2hLabel = _delayModelFor('2hours')?.label.isNotEmpty == true
+        ? _delayModelFor('2hours')!.label
+        : 'Dans 2 heures';
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -989,7 +1095,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
             child: Padding(
               padding: const EdgeInsets.only(top: 18, bottom: 8),
               child: Image.asset(
-                isMoto
+                effectiveIsMoto
                     ? 'assets/images/motodim.webp'
                     : 'assets/images/livrcar.png',
                 height: 148,
@@ -1005,8 +1111,8 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
               child: Column(
                 children: [
                   Text(
-                    isMoto
-                        ? 'Poids maximal : 10 kg'
+                    effectiveIsMoto
+                        ? 'Poids maximal : $maxWeightKg kg'
                         : 'Poids maximal : 500 kg',
                     style: GoogleFonts.inter(
                       fontSize: 14.5,
@@ -1016,7 +1122,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    isMoto
+                    effectiveIsMoto
                         ? 'Livré par coursiers à pied à proximité, en voiture ou en deux-roues'
                         : 'Transportez de gros volumes en toute sérénité',
                     style: GoogleFonts.inter(
@@ -1034,11 +1140,11 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
           const SizedBox(height: 18),
           const Divider(height: 1, thickness: 0.8, color: AppColors.slateLightBg),
 
-          // 1. Créneau : Dès que possible
+          // 1. Créneau : Dès que possible (ASAP)
           _buildTimeOptionTile(
             id: 'asap',
-            title: 'Dès que possible',
-            price: 'à partir de ${widget.estimatedPrice + 300} F',
+            title: asapLabel,
+            price: 'à partir de ${_slotPriceFor('asap')} F',
             hasInfo: false,
           ),
           const Divider(
@@ -1049,11 +1155,11 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
             color: AppColors.slateLightBg,
           ),
 
-          // 2. Créneau : 30 minutes de plus (i)
+          // 2. Créneau : 30 minutes de plus (PLUS_30)
           _buildTimeOptionTile(
             id: '30min',
-            title: '30 minutes de plus',
-            price: 'à partir de ${widget.estimatedPrice + 200} F',
+            title: plus30Label,
+            price: 'à partir de ${_slotPriceFor('30min')} F',
             hasInfo: true,
           ),
           const Divider(
@@ -1064,11 +1170,11 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
             color: AppColors.slateLightBg,
           ),
 
-          // 3. Créneau : Dans 2 heures (i)
+          // 3. Créneau : Dans 2 heures (IN_2H)
           _buildTimeOptionTile(
             id: '2hours',
-            title: 'Dans 2 heures',
-            price: 'à partir de ${widget.estimatedPrice} F',
+            title: in2hLabel,
+            price: 'à partir de ${_slotPriceFor('2hours')} F',
             hasInfo: true,
           ),
         ],
@@ -1404,6 +1510,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
             child: InkWell(
               onTap: () {
                 setState(() => _selectedTimeOption = id);
+                widget.deliveryBloc?.add(DeliveryDelaySelected(id));
                 if (hasInfo) {
                   _showTimeOptionInfoModal(id: id, title: title);
                 }
@@ -1439,7 +1546,10 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
 
           // En cliquant sur le prix ou le bouton radio -> sélectionne directement l'option
           InkWell(
-            onTap: () => setState(() => _selectedTimeOption = id),
+            onTap: () {
+              setState(() => _selectedTimeOption = id);
+              widget.deliveryBloc?.add(DeliveryDelaySelected(id));
+            },
             borderRadius: BorderRadius.circular(8),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),

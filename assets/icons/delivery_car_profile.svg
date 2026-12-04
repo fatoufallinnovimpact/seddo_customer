@@ -1,0 +1,22 @@
+<svg width="96" height="56" viewBox="0 0 96 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="48" cy="50" rx="38" ry="3" fill="#0F172A" fill-opacity="0.09"/>
+  <!-- Carrosserie voiture en profil -->
+  <path d="M12.5 40.5H10.5C9.1 40.5 8 39.4 8 38V31.5C8 29.4 9.3 27.6 11.2 26.8L18.5 24L27.8 15.2C29.4 13.7 31.5 12.8 33.7 12.8H54.5C57.3 12.8 59.9 14.1 61.6 16.3L68.5 24.5L81.5 26.8C85.2 27.5 88 30.7 88 34.5V38C88 39.4 86.9 40.5 85.5 40.5H81.5C80.8 35.4 76.4 31.5 71 31.5C65.6 31.5 61.2 35.4 60.5 40.5H35.5C34.8 35.4 30.4 31.5 25 31.5C19.6 31.5 15.2 35.4 14.5 40.5H12.5Z" fill="#1E293B"/>
+  <!-- Vitres latérales -->
+  <path d="M23.5 24.5L30.2 17.5C31.2 16.5 32.5 16 33.9 16H44.5V24.5H23.5Z" fill="#E2E8F0"/>
+  <path d="M47.5 16H54.2C56 16 57.7 16.8 58.8 18.2L63.8 24.5H47.5V16Z" fill="#E2E8F0"/>
+  <!-- Phare avant et feu arrière -->
+  <rect x="82.5" y="30.5" width="4.5" height="3" rx="1.5" fill="#CBD5E1"/>
+  <rect x="9" y="30" width="3.5" height="3.2" rx="1.2" fill="#64748B"/>
+  <!-- Poignées de porte -->
+  <rect x="48.5" y="27.2" width="4.5" height="1.5" rx="0.75" fill="#94A3B8"/>
+  <rect x="33.5" y="27.2" width="4.5" height="1.5" rx="0.75" fill="#94A3B8"/>
+  <!-- Roue arrière -->
+  <circle cx="25" cy="41.2" r="8.2" fill="#0F172A"/>
+  <circle cx="25" cy="41.2" r="3.9" fill="#E2E8F0"/>
+  <circle cx="25" cy="41.2" r="1.5" fill="#475569"/>
+  <!-- Roue avant -->
+  <circle cx="71" cy="41.2" r="8.2" fill="#0F172A"/>
+  <circle cx="71" cy="41.2" r="3.9" fill="#E2E8F0"/>
+  <circle cx="71" cy="41.2" r="1.5" fill="#475569"/>
+</svg>

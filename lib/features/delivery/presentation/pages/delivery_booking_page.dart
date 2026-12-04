@@ -1,12 +1,20 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/map_config.dart';
+import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
+import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
+import 'package:seddo/features/delivery/data/repositories/delivery_repository.dart';
+import 'package:seddo/features/delivery/data/services/delivery_service.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
+import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_destination_search_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_info_modal.dart';
@@ -20,9 +28,13 @@ import 'package:seddo/features/home/presentation/widgets/map_marker_helper.dart'
 import 'package:seddo/features/home/presentation/widgets/seddo_map_picker_pin.dart';
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
+import 'package:seddo/features/ride/data/models/driver_model.dart';
+import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
+import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
 import 'package:seddo/services/app_params_service.dart';
 import 'package:seddo/services/map_style_service.dart';
 import 'package:seddo/services/places_service.dart';
+import 'package:seddo/services/realtime_service.dart';
 import 'package:seddo/services/route_service.dart';
 
 enum DeliveryCameraMode {
@@ -45,22 +57,32 @@ class DeliveryBookingPage extends StatefulWidget {
   final String? initialOrigin;
   final LatLng? initialOriginLocation;
   final PlacesService? placesService;
+  final DeliveryBloc? deliveryBloc;
+  final DeliveryRepository? deliveryRepository;
+  final DeliveryOrderModel? initialActiveOrder;
 
   const DeliveryBookingPage({
     super.key,
     this.initialOrigin,
     this.initialOriginLocation,
     this.placesService,
+    this.deliveryBloc,
+    this.deliveryRepository,
+    this.initialActiveOrder,
   });
 
   @override
   State<DeliveryBookingPage> createState() => _DeliveryBookingPageState();
 }
 
-class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
+class _DeliveryBookingPageState extends State<DeliveryBookingPage>
+    with WidgetsBindingObserver {
   GoogleMapController? _mapController;
   late PlacesService _placesService;
   final RouteService _routeService = RouteService();
+  late final DeliveryBloc _deliveryBloc;
+  late final bool _ownsDeliveryBloc;
+  StreamSubscription<DeliveryState>? _deliveryBlocSub;
 
   late LatLng _pickupLocation;
   late String _pickupAddress;
@@ -73,13 +95,26 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
 
   // Mode suivi de livraison en direct après commande (Images 1, 2 & 3)
   bool _isOrderTracking = false;
+  bool _isTrackingCancelled = false;
+  DeliveryOrderModel? _createdOrder;
+  DriverModel? _liveDriver;
+  int? _liveEtaMinutes;
+  LatLng? _courierLocation;
+  double _courierHeading = 0.0;
+  BitmapDescriptor? _courierMarkerIcon;
+  String? _subscribedDeliveryId;
+  StreamSubscription<RealtimeRideStatusEvent>? _wsStatusSub;
+  StreamSubscription<RealtimeDriverLocationEvent>? _wsLocationSub;
+  StreamSubscription<RealtimeRideRouteEvent>? _wsRouteSub;
+  StreamSubscription<void>? _wsReconnectSub;
 
   // Options de livraison : 'moto' ou 'cargo'
   String _selectedDeliveryType = 'moto';
 
-  // Tarifs estimés de base (en FCFA)
-  final int _motoPrice = 500;
-  final int _cargoPrice = 2600;
+  // Tarifs estimés de base (en FCFA, remplacés dynamiquement par POST /v1/deliveries/quote)
+  int _motoPrice = 500;
+  int _cargoPrice = 2600;
+  DeliveryQuoteModel? _activeQuote;
 
   // Marqueurs carte (utilisés quand la destination est sélectionnée)
   final Set<Marker> _markers = {};
@@ -103,6 +138,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     AppParamsService().initParams();
     _placesService = widget.placesService ?? PlacesService();
 
@@ -112,10 +148,480 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         ? widget.initialOrigin!
         : 'Position actuelle';
 
+    _ownsDeliveryBloc = widget.deliveryBloc == null;
+    _deliveryBloc = widget.deliveryBloc ??
+        DeliveryBloc(repository: widget.deliveryRepository);
+    _deliveryBlocSub = _deliveryBloc.stream.listen(_onDeliveryBlocState);
+
     _sheetController = DraggableScrollableController();
     _sheetController.addListener(_onSheetSizeChanged);
 
     _loadMarkerIcons();
+
+    if (widget.initialActiveOrder != null &&
+        widget.initialActiveOrder!.id.isNotEmpty) {
+      // Ouverture directe au suivi de livraison à l'étape exacte (depuis le card accueil) sans rappel API
+      final order = widget.initialActiveOrder!;
+      _createdOrder = order;
+      _isOrderTracking = true;
+      if (order.pickupLocation != null) {
+        _pickupLocation = order.pickupLocation!;
+      }
+      if (order.pickupAddress?.trim().isNotEmpty == true) {
+        _pickupAddress = order.pickupAddress!.trim();
+      }
+      if (order.dropoffLocation != null) {
+        _destinationLocation = order.dropoffLocation;
+      }
+      if (order.dropoffAddress?.trim().isNotEmpty == true) {
+        _destinationAddress = order.dropoffAddress!.trim();
+      }
+      _pickupDetails = _partyToAddressDetails(
+        order.sender,
+        _pickupAddress,
+        _pickupLocation,
+      );
+      _destinationDetails = _partyToAddressDetails(
+        order.recipient,
+        _destinationAddress ?? '',
+        _destinationLocation,
+      );
+      if (order.driver != null) {
+        _liveDriver = order.driver;
+      }
+      if (order.plannedPolylinePoints.length >= 2) {
+        _setRoutePolyline(order.plannedPolylinePoints, order.plannedTraffic);
+      }
+      _deliveryBloc.add(DeliveryActiveOrderSeeded(order));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _updateMapMarkers();
+        _fitMapToBounds();
+        _subscribeToDeliveryWebSocket(order.id);
+      });
+    } else {
+      // Appel UNIQUE GET /v1/deliveries/current à l'ouverture (aucun polling en boucle)
+      final isTestEnv =
+          WidgetsBinding.instance.runtimeType.toString().contains('Test');
+      if (!isTestEnv ||
+          widget.deliveryBloc != null ||
+          widget.deliveryRepository != null) {
+        _deliveryBloc.add(const DeliveryCurrentRequested());
+      }
+    }
+  }
+
+  void _onDeliveryBlocState(DeliveryState state) {
+    if (!mounted) return;
+
+    // 1. Restauration / synchronisation d'une livraison active (via GET /v1/deliveries/current ou WebSocket)
+    if (state.createdOrder != null && state.createdOrder != _createdOrder) {
+      final order = state.createdOrder!;
+      if (order.isActive || _isOrderTracking) {
+        _applyActiveOrder(order);
+      }
+    }
+
+    // 2. Mise à jour du devis (POST /v1/deliveries/quote)
+    if (state.quote != null && state.quote != _activeQuote) {
+      final quote = state.quote!;
+      setState(() {
+        _activeQuote = quote;
+        if (quote.motoOption != null && quote.motoOption!.fromPrice > 0) {
+          _motoPrice = quote.motoOption!.fromPrice;
+        }
+        if (quote.carOption != null && quote.carOption!.fromPrice > 0) {
+          _cargoPrice = quote.carOption!.fromPrice;
+        }
+        if (!_isOrderTracking && quote.polylinePoints.length >= 2) {
+          _setRoutePolyline(quote.polylinePoints, quote.traffic);
+        }
+      });
+      if (!_isOrderTracking) {
+        if (quote.polylinePoints.length >= 2) {
+          _fitMapToBounds();
+        } else {
+          _fetchRoutePolyline();
+        }
+      }
+      _refreshPickupMarkerEta(quote);
+    } else if (state.quoteError != null &&
+        state.quoteError!.isNotEmpty &&
+        !state.isLoadingQuote) {
+      final isTestEnv =
+          WidgetsBinding.instance.runtimeType.toString().contains('Test');
+      if (!isTestEnv) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              state.quoteError!,
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: AppColors.errorRed,
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
+    }
+  }
+
+  void _setRoutePolyline(
+    List<LatLng> points,
+    List<TrafficSegmentModel> traffic,
+  ) {
+    if (points.length < 2) return;
+    _polylines.clear();
+    _polylines.addAll(
+      traffic.isNotEmpty
+          ? RideEtaCalculator.buildTrafficPolylines(
+              baseId: 'delivery_route_line',
+              points: points,
+              traffic: traffic,
+              width: 5,
+            )
+          : {
+              Polyline(
+                polylineId: const PolylineId('delivery_route_line'),
+                points: points,
+                color: AppColors.trafficNormal,
+                width: 5,
+                jointType: JointType.round,
+                startCap: Cap.roundCap,
+                endCap: Cap.roundCap,
+              ),
+            },
+    );
+  }
+
+  DeliveryAddressDetails? _partyToAddressDetails(
+    DeliveryPartyPayload? party,
+    String fallbackAddress,
+    LatLng? loc,
+  ) {
+    if (party == null) return null;
+    return DeliveryAddressDetails(
+      address: fallbackAddress,
+      location: loc,
+      entry: party.entrance ?? '',
+      apartment: party.apartment ?? '',
+      floor: party.floor ?? '',
+      intercom: party.intercom ?? '',
+      comment: party.comment ?? '',
+      contactName: party.contact?.name ?? '',
+      contactPhone: party.contact?.phone.isNotEmpty == true
+          ? party.contact!.phone
+          : 'Ne pas lui communiquer',
+    );
+  }
+
+  void _applyActiveOrder(DeliveryOrderModel order) {
+    final nextPickupLoc = order.pickupLocation ?? _pickupLocation;
+    final nextDropoffLoc = order.dropoffLocation ?? _destinationLocation;
+    final nextPickupAddr = (order.pickupAddress?.trim().isNotEmpty == true)
+        ? order.pickupAddress!.trim()
+        : _pickupAddress;
+    final nextDropoffAddr = (order.dropoffAddress?.trim().isNotEmpty == true)
+        ? order.dropoffAddress!.trim()
+        : (_destinationAddress ?? '');
+
+    setState(() {
+      _createdOrder = order;
+      _isOrderTracking = true;
+      _isTrackingCancelled = order.isCancelled;
+      _pickupLocation = nextPickupLoc;
+      _pickupAddress = nextPickupAddr;
+      if (nextDropoffLoc != null) {
+        _destinationLocation = nextDropoffLoc;
+      }
+      if (nextDropoffAddr.isNotEmpty) {
+        _destinationAddress = nextDropoffAddr;
+      }
+      _pickupDetails = _partyToAddressDetails(
+            order.sender,
+            nextPickupAddr,
+            nextPickupLoc,
+          ) ??
+          _pickupDetails;
+      _destinationDetails = _partyToAddressDetails(
+            order.recipient,
+            nextDropoffAddr,
+            nextDropoffLoc,
+          ) ??
+          _destinationDetails;
+      if (order.driver != null) {
+        _liveDriver = order.driver;
+      }
+      if (order.plannedPolylinePoints.length >= 2) {
+        _setRoutePolyline(order.plannedPolylinePoints, order.plannedTraffic);
+      }
+    });
+
+    _updateMapMarkers();
+    _fitMapToBounds();
+
+    // Connexion WebSocket exclusive pour les mises à jour temps réel (acceptation, position, annulation)
+    if (order.id.isNotEmpty && _subscribedDeliveryId != order.id) {
+      _subscribeToDeliveryWebSocket(order.id);
+    }
+  }
+
+  bool _matchesOrderId(String? incomingId, String orderId) {
+    if (incomingId == null || incomingId.isEmpty) return true;
+    return incomingId == orderId ||
+        incomingId.endsWith(orderId) ||
+        orderId.endsWith(incomingId);
+  }
+
+  void _handleIncomingRealtimeStatus(
+    String orderId,
+    RealtimeRideStatusEvent event,
+  ) {
+    if (!mounted || !_matchesOrderId(event.rideId, orderId)) return;
+    final normalizedStatus = event.status.toUpperCase().trim();
+    if (normalizedStatus.isEmpty) return;
+    debugPrint(
+      '[DeliveryWS] 📥 Statut reçu pour $orderId: $normalizedStatus '
+      '(driver=${event.driver?.name})',
+    );
+    _deliveryBloc.add(
+      DeliveryRealtimeStatusReceived(
+        status: normalizedStatus,
+        driver: event.driver,
+      ),
+    );
+    if (event.driver != null) {
+      setState(() {
+        _liveDriver = event.driver;
+        if (event.driver!.etaMinutes > 0) {
+          _liveEtaMinutes = event.driver!.etaMinutes;
+        }
+      });
+      _loadCourierMarkerIconIfNeeded();
+    }
+
+    // Hydratation ponctuelle GET /v1/deliveries/{id} (jamais en boucle) uniquement si
+    // une transition majeure arrive sans les infos complètes (coursier, frais d'annulation, livraison)
+    final needsSingleHydration =
+        ((normalizedStatus == 'ACCEPTED' ||
+                    normalizedStatus == 'DRIVER_ACCEPTED' ||
+                    normalizedStatus == 'DRIVER_ASSIGNED') &&
+                event.driver == null &&
+                _liveDriver == null) ||
+            normalizedStatus == 'CANCELLED' ||
+            normalizedStatus == 'NO_DRIVER' ||
+            normalizedStatus == 'COMPLETED';
+    if (needsSingleHydration) {
+      _deliveryBloc.add(DeliveryDetailsRequested(orderId));
+    }
+  }
+
+  void _subscribeToDeliveryWebSocket(String orderId) {
+    _unsubscribeDeliveryWebSocket();
+    _subscribedDeliveryId = orderId;
+
+    final realtime = RealtimeService();
+    realtime.connect();
+    realtime.joinRide(orderId);
+
+    // 1. Statuts temps réel (WebSocket + relai FCM foreground)
+    _wsStatusSub = realtime.rideStatusStream.listen((event) {
+      _handleIncomingRealtimeStatus(orderId, event);
+    });
+
+    // Rejouer immédiatement le dernier événement en cache s'il concerne déjà cette livraison
+    // (ex: NO_DRIVER / ACCEPTED arrivé pendant le retour de navigation ou paiement Wave)
+    final cachedEvent = realtime.lastRideStatusEvent;
+    if (cachedEvent != null &&
+        cachedEvent.rideId.isNotEmpty &&
+        _matchesOrderId(cachedEvent.rideId, orderId) &&
+        cachedEvent.status.isNotEmpty &&
+        cachedEvent.status.toUpperCase() != _createdOrder?.status.toUpperCase()) {
+      _handleIncomingRealtimeStatus(orderId, cachedEvent);
+    }
+
+    // 2. Position GPS temps réel du coursier + polyline restante + ETA
+    _wsLocationSub = realtime.driverLocationStream.listen((event) {
+      if (!mounted || !_matchesOrderId(event.rideId, orderId)) return;
+      final hasCoords =
+          event.location.latitude != 0.0 && event.location.longitude != 0.0;
+      setState(() {
+        if (hasCoords) {
+          _courierLocation = event.location;
+          if (event.heading != null) {
+            _courierHeading = event.heading!;
+          }
+        }
+        if (event.etaS != null && event.etaS! > 0) {
+          _liveEtaMinutes = (event.etaS! / 60.0).ceil();
+        } else if (event.etaMinutes != null && event.etaMinutes! > 0) {
+          _liveEtaMinutes = event.etaMinutes;
+        }
+        if (event.remainingPoints.length >= 2) {
+          _setRoutePolyline(event.remainingPoints, event.traffic);
+        }
+      });
+      if (hasCoords) {
+        _loadCourierMarkerIconIfNeeded();
+        _updateMapMarkers();
+      }
+    });
+
+    // 3. Mises à jour dynamiques de l'itinéraire et du trafic
+    _wsRouteSub = realtime.rideRouteStream.listen((event) {
+      if (!mounted || !_matchesOrderId(event.rideId, orderId)) return;
+      if (event.points.length >= 2) {
+        _deliveryBloc.add(
+          DeliveryRealtimeRouteReceived(
+            points: event.points,
+            traffic: event.traffic,
+          ),
+        );
+        setState(() {
+          _setRoutePolyline(event.points, event.traffic);
+        });
+      }
+    });
+
+    // 4. Reconnexion WebSocket : une seule synchronisation ponctuelle (zéro polling)
+    _wsReconnectSub = realtime.onReconnect.listen((_) {
+      if (!mounted || _createdOrder == null || !_createdOrder!.isActive) return;
+      realtime.joinRide(orderId);
+      _deliveryBloc.add(DeliveryDetailsRequested(orderId));
+    });
+  }
+
+  Future<void> _loadCourierMarkerIconIfNeeded() async {
+    if (_courierMarkerIcon != null) return;
+    try {
+      final icon = await MapMarkerHelper.getTopDownCarMarker(
+        bodyColor: AppColors.topDownEcoBody,
+        roofColor: AppColors.topDownEcoRoof,
+        windowColor: AppColors.topDownEcoWindow,
+      );
+      if (mounted) {
+        setState(() => _courierMarkerIcon = icon);
+        _updateMapMarkers();
+      }
+    } catch (_) {}
+  }
+
+  void _unsubscribeDeliveryWebSocket() {
+    _wsStatusSub?.cancel();
+    _wsLocationSub?.cancel();
+    _wsRouteSub?.cancel();
+    _wsReconnectSub?.cancel();
+    _wsStatusSub = null;
+    _wsLocationSub = null;
+    _wsRouteSub = null;
+    _wsReconnectSub = null;
+    _subscribedDeliveryId = null;
+  }
+
+  /// Annule la livraison en cours via POST /v1/deliveries/{id}/cancel (via DeliveryBloc).
+  Future<DeliveryCancelResultModel?> _cancelActiveDelivery(String reason) async {
+    final orderId = _createdOrder?.id ?? '';
+    if (orderId.isEmpty) return null;
+
+    final nextStateFuture = _deliveryBloc.stream.firstWhere(
+      (s) =>
+          !s.isCancellingDelivery &&
+          (s.cancelResult != null || s.cancelError != null),
+    );
+
+    _deliveryBloc.add(
+      DeliveryCancelRequested(
+        deliveryId: orderId,
+        reason: reason,
+      ),
+    );
+
+    final resultState = await nextStateFuture.timeout(
+      const Duration(seconds: 15),
+    );
+
+    if (resultState.cancelError != null && resultState.cancelError!.isNotEmpty) {
+      // Vérifie ponctuellement l'état réel sur le serveur : si la livraison est déjà
+      // passée en NO_DRIVER / CANCELLED / COMPLETED, on synchronise le modal immédiatement.
+      try {
+        final refreshed = await _deliveryBloc.repository.getDeliveryDetails(orderId);
+        if (refreshed.isCancelled || refreshed.isCompleted) {
+          _deliveryBloc.add(DeliveryActiveOrderSeeded(refreshed));
+          _unsubscribeDeliveryWebSocket();
+          return DeliveryCancelResultModel(
+            status: refreshed.status,
+            cancelFee: refreshed.cancelFee,
+            refundAmount: refreshed.refundAmount,
+            reason: refreshed.cancelReason ?? reason,
+            updatedOrder: refreshed,
+          );
+        }
+      } catch (_) {}
+
+      throw DeliveryApiException(
+        code: 'CANCEL_FAILED',
+        message: resultState.cancelError!,
+      );
+    }
+
+    _unsubscribeDeliveryWebSocket();
+    return resultState.cancelResult;
+  }
+
+  void _requestDeliveryQuote() {
+    if (_destinationLocation == null) return;
+    _deliveryBloc.add(
+      DeliveryQuoteRequested(
+        pickup: _pickupLocation,
+        dropoff: _destinationLocation!,
+        dropoffAddress: _destinationAddress,
+      ),
+    );
+  }
+
+  Future<void> _refreshPickupMarkerEta(DeliveryQuoteModel quote) async {
+    final activeOpt = quote.optionFor(_selectedDeliveryType);
+    final etaMin = (activeOpt?.pickupEtaS != null && activeOpt!.pickupEtaS! > 0)
+        ? (activeOpt.pickupEtaS! / 60.0).ceil()
+        : quote.durationMinutes;
+    if (etaMin <= 0) return;
+    try {
+      final pickupIcon = await MapMarkerHelper.getDeliveryPickupMarker(
+        eta: '~$etaMin min',
+      );
+      if (mounted) {
+        setState(() {
+          _pickupMarkerIcon = pickupIcon;
+        });
+        _updateMapMarkers();
+      }
+    } catch (_) {}
+  }
+
+  String _formatOptionDuration(DeliveryOptionModel? option, String fallback) {
+    final etaS = option?.pickupEtaS;
+    if (etaS != null && etaS > 0) {
+      return '${(etaS / 60.0).ceil()} min.';
+    }
+    final durMin = _activeQuote?.durationMinutes ?? 0;
+    if (durMin > 0) {
+      return '$durMin min.';
+    }
+    return fallback;
+  }
+
+  String _formatPaymentLabel(String? method) {
+    switch (method?.toUpperCase().trim()) {
+      case 'WAVE':
+        return 'Wave';
+      case 'ORANGE_MONEY':
+      case 'OM':
+        return 'Orange Money';
+      case 'CASH':
+      default:
+        return 'Espèces';
+    }
   }
 
   void _onSheetSizeChanged() {
@@ -130,7 +636,29 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        _isOrderTracking &&
+        _createdOrder != null &&
+        _createdOrder!.isActive) {
+      final orderId = _createdOrder!.id;
+      RealtimeService().connect();
+      RealtimeService().joinRide(orderId);
+      // Synchronisation ponctuelle au retour d'arrière-plan (aucun polling)
+      _deliveryBloc.add(DeliveryDetailsRequested(orderId));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _unsubscribeDeliveryWebSocket();
+    _deliveryBlocSub?.cancel();
+    if (_ownsDeliveryBloc) {
+      _deliveryBloc.close();
+    }
     _sheetController.removeListener(_onSheetSizeChanged);
     _sheetController.dispose();
     _geocodeDebounceTimer?.cancel();
@@ -198,20 +726,35 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         ),
       );
 
-      _polylines.clear();
-      _polylines.add(
-        Polyline(
-          polylineId: const PolylineId('delivery_route_line'),
-          points: [_pickupLocation, _destinationLocation!],
-          color: AppColors.greenVibrant, // Vert au lieu de orange
-          width: 5,
-          jointType: JointType.round,
-          startCap: Cap.roundCap,
-          endCap: Cap.roundCap,
-        ),
-      );
+      if (_courierLocation != null) {
+        newMarkers.add(
+          Marker(
+            markerId: const MarkerId('delivery_courier_marker'),
+            position: _courierLocation!,
+            icon: _courierMarkerIcon ??
+                BitmapDescriptor.defaultMarkerWithHue(
+                    BitmapDescriptor.hueAzure),
+            rotation: _courierHeading,
+            anchor: const Offset(0.5, 0.5),
+            flat: true,
+            zIndexInt: 10,
+          ),
+        );
+      }
 
-      _fetchRoutePolyline();
+      if (_createdOrder != null &&
+          _createdOrder!.plannedPolylinePoints.length >= 2) {
+        _setRoutePolyline(
+          _createdOrder!.plannedPolylinePoints,
+          _createdOrder!.plannedTraffic,
+        );
+      } else if (_activeQuote != null &&
+          _activeQuote!.polylinePoints.length >= 2) {
+        _setRoutePolyline(_activeQuote!.polylinePoints, _activeQuote!.traffic);
+      } else {
+        // Ne jamais tracer de ligne droite à vol d'oiseau : on attend le vrai polyline du backend (POST /v1/deliveries/quote)
+        _polylines.clear();
+      }
       _fitMapToBounds();
     } else {
       _polylines.clear();
@@ -234,6 +777,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         destination: destination,
       );
       if (route.polylinePoints.isNotEmpty && mounted) {
+        // Ne pas écraser une polyline officielle renvoyée par le backend (POST /v1/deliveries/quote)
+        if (_activeQuote != null && _activeQuote!.polylinePoints.length >= 2) {
+          return;
+        }
         if (_destinationLocation == destination && _pickupLocation == origin) {
           setState(() {
             _polylines.clear();
@@ -282,10 +829,23 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
   void _fitMapToBounds() {
     if (_destinationLocation == null || _mapController == null) return;
 
-    final south = math.min(_pickupLocation.latitude, _destinationLocation!.latitude);
-    final north = math.max(_pickupLocation.latitude, _destinationLocation!.latitude);
-    final west = math.min(_pickupLocation.longitude, _destinationLocation!.longitude);
-    final east = math.max(_pickupLocation.longitude, _destinationLocation!.longitude);
+    double south =
+        math.min(_pickupLocation.latitude, _destinationLocation!.latitude);
+    double north =
+        math.max(_pickupLocation.latitude, _destinationLocation!.latitude);
+    double west =
+        math.min(_pickupLocation.longitude, _destinationLocation!.longitude);
+    double east =
+        math.max(_pickupLocation.longitude, _destinationLocation!.longitude);
+
+    for (final poly in _polylines) {
+      for (final p in poly.points) {
+        if (p.latitude < south) south = p.latitude;
+        if (p.latitude > north) north = p.latitude;
+        if (p.longitude < west) west = p.longitude;
+        if (p.longitude > east) east = p.longitude;
+      }
+    }
 
     final latSpan = north - south;
     // Compenser la hauteur du modal (55% de l'écran) pour que le tracé soit bien visible en haut
@@ -447,8 +1007,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         _destinationAddress = result.mainText.isNotEmpty
             ? result.mainText
             : result.fullAddress;
+        _activeQuote = null;
       });
       _updateMapMarkers();
+      _requestDeliveryQuote();
     }
   }
 
@@ -467,8 +1029,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         _pickupAddress = result.mainText.isNotEmpty
             ? result.mainText
             : result.fullAddress;
+        _activeQuote = null;
       });
       _updateMapMarkers();
+      _requestDeliveryQuote();
     }
   }
 
@@ -479,6 +1043,12 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
     }
 
     if (!mounted) return;
+
+    if (_activeQuote == null && !_deliveryBloc.state.isLoadingQuote) {
+      _requestDeliveryQuote();
+    }
+
+    _deliveryBloc.add(DeliveryCategorySelected(_selectedDeliveryType));
 
     final estimatedPrice =
         _selectedDeliveryType == 'cargo' ? _cargoPrice : _motoPrice;
@@ -494,6 +1064,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
       placesService: _placesService,
       deliveryType: _selectedDeliveryType,
       estimatedPrice: estimatedPrice,
+      deliveryBloc: _deliveryBloc,
+      initialQuote: _activeQuote,
       onEditPickup: _editPickupAddress,
       onEditDestination: _chooseDestination,
       onAddressesUpdated: (pickup, pickupLoc, dest, destLoc) {
@@ -503,8 +1075,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
           if (pickupLoc != null) _pickupLocation = pickupLoc;
           _destinationAddress = dest;
           if (destLoc != null) _destinationLocation = destLoc;
+          _activeQuote = null;
         });
         _updateMapMarkers();
+        _requestDeliveryQuote();
       },
       onDetailsUpdated: (pickupDet, destDet) {
         if (!mounted) return;
@@ -516,10 +1090,18 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
     );
 
     if (result == true && mounted) {
-      setState(() {
-        _isOrderTracking = true;
-      });
-      _fitMapToBounds();
+      final order = _deliveryBloc.state.createdOrder ??
+          DeliveryService.lastCreatedOrder;
+      if (order != null) {
+        _applyActiveOrder(order);
+      } else {
+        setState(() {
+          _isOrderTracking = true;
+        });
+        _fitMapToBounds();
+        // Appel unique GET /v1/deliveries/current si la commande n'est pas encore en mémoire (aucun polling)
+        _deliveryBloc.add(const DeliveryCurrentRequested());
+      }
     }
   }
 
@@ -537,6 +1119,56 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
         _pickupDetails = result;
       });
     }
+  }
+
+  Widget _buildDeliveryTrackingSheet() {
+    return DeliveryTrackingSheet(
+      pickupAddress: _pickupAddress,
+      destinationAddress: _destinationAddress ?? '',
+      pickupPhone: _pickupDetails?.contactPhone ?? '',
+      destinationPhone: _destinationDetails?.contactPhone ?? '',
+      pickupDetails: _pickupDetails,
+      destinationDetails: _destinationDetails,
+      order: _createdOrder,
+      liveDriver: _liveDriver,
+      liveEtaMinutes: _liveEtaMinutes,
+      price: _createdOrder?.price ??
+          (_selectedDeliveryType == 'cargo' ? _cargoPrice : _motoPrice),
+      paymentMethod: _formatPaymentLabel(
+        _createdOrder?.payment.method ??
+            PaymentMethodsService().selectedCodeNotifier.value,
+      ),
+      onDetailsUpdated: (pickup, destination) {
+        setState(() {
+          _pickupDetails = pickup;
+          _destinationDetails = destination;
+        });
+      },
+      onOpenOrderDetails: () {
+        final id = _createdOrder?.id ?? '';
+        if (id.isNotEmpty) {
+          _deliveryBloc.add(DeliveryDetailsRequested(id));
+        }
+      },
+      onConfirmCancel: _cancelActiveDelivery,
+      onCancelledChanged: (cancelled) {
+        if (mounted && _isTrackingCancelled != cancelled) {
+          setState(() => _isTrackingCancelled = cancelled);
+        }
+      },
+      onShare: () {},
+      onCancelOrder: () {
+        _unsubscribeDeliveryWebSocket();
+        _deliveryBloc.add(const DeliveryOrderReset());
+        setState(() {
+          _isOrderTracking = false;
+          _isTrackingCancelled = false;
+          _createdOrder = null;
+          _liveDriver = null;
+          _courierLocation = null;
+        });
+      },
+    );
   }
 
   @override
@@ -558,7 +1190,9 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
     final safeTop = math.max(mediaQuery.padding.top, mediaQuery.viewPadding.top);
     final topBarPadding = safeTop > 0 ? safeTop + 8 : 16.0;
 
-    return Scaffold(
+    return BlocProvider<DeliveryBloc>.value(
+      value: _deliveryBloc,
+      child: Scaffold(
       backgroundColor: AppColors.white,
       body: Stack(
         children: [
@@ -577,6 +1211,9 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
               onMapCreated: (controller) {
                 _mapController = controller;
                 MapStyleService.applyStyle(controller);
+                if (_destinationLocation != null) {
+                  _fitMapToBounds();
+                }
               },
               onCameraMoveStarted: () {
                 if (!_isMapMoving) {
@@ -703,7 +1340,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
               shadowColor: AppColors.pureBlack.withOpacity(0.18),
               child: InkWell(
                 onTap: () {
-                  if (_isOrderTracking) {
+                  if (_isOrderTracking &&
+                      (_createdOrder == null || !_createdOrder!.isActive)) {
                     setState(() => _isOrderTracking = false);
                   } else {
                     Navigator.of(context).pop();
@@ -752,7 +1390,38 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
             ),
 
           // 4. MODAL INFÉRIEUR COULISSANT : SUIVI DE COMMANDE OU SÉLECTION VÉHICULE
-          if (_isOrderTracking)
+          if (_isOrderTracking &&
+              (_isTrackingCancelled || _createdOrder?.isCancelled == true))
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(24)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.shadowMarker,
+                        blurRadius: 16,
+                        offset: Offset(0, -4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(24)),
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      child: _buildDeliveryTrackingSheet(),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else if (_isOrderTracking)
             DraggableScrollableSheet(
               initialChildSize: 0.60,
               minChildSize: 0.38,
@@ -760,33 +1429,27 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
               snap: true,
               snapSizes: const [0.38, 0.60, 0.94],
               builder: (context, trackingScrollController) {
-                return SingleChildScrollView(
-                  controller: trackingScrollController,
-                  physics: const ClampingScrollPhysics(),
-                  child: DeliveryTrackingSheet(
-                    pickupAddress: _pickupAddress,
-                    destinationAddress: _destinationAddress ?? '',
-                    pickupPhone: _pickupDetails?.contactPhone ?? '+221784226719',
-                    destinationPhone:
-                        _destinationDetails?.contactPhone ?? '+221784226719',
-                    pickupDetails: _pickupDetails,
-                    destinationDetails: _destinationDetails,
-                    price: _selectedDeliveryType == 'cargo'
-                        ? _cargoPrice
-                        : _motoPrice,
-                    paymentMethod: 'Espèces',
-                    onDetailsUpdated: (pickup, destination) {
-                      setState(() {
-                        _pickupDetails = pickup;
-                        _destinationDetails = destination;
-                      });
-                    },
-                    onShare: () {},
-                    onCancelOrder: () {
-                      setState(() {
-                        _isOrderTracking = false;
-                      });
-                    },
+                return Container(
+                  decoration: const BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(24)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.shadowMarker,
+                        blurRadius: 16,
+                        offset: Offset(0, -4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(24)),
+                    child: SingleChildScrollView(
+                      controller: trackingScrollController,
+                      physics: const ClampingScrollPhysics(),
+                      child: _buildDeliveryTrackingSheet(),
+                    ),
                   ),
                 );
               },
@@ -952,8 +1615,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                                     const SizedBox(height: 8),
                                     Text(
                                       isMoto
-                                          ? 'à partir de $_motoPrice F · 13 min. >'
-                                      : 'à partir de $_cargoPrice F · 5 min. >',
+                                          ? 'à partir de $_motoPrice F · ${_formatOptionDuration(_activeQuote?.motoOption, '13 min.')} >'
+                                          : 'à partir de $_cargoPrice F · ${_formatOptionDuration(_activeQuote?.carOption, '5 min.')} >',
                                       style: GoogleFonts.inter(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
@@ -1118,25 +1781,49 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
                               children: [
                                 Expanded(
                                   child: _buildVehicleCard(
-                                    title: 'Express Moto',
-                                    timeBadge: '9 min.',
+                                    title: _activeQuote?.motoOption?.name
+                                                .isNotEmpty ==
+                                            true
+                                        ? _activeQuote!.motoOption!.name
+                                        : 'Express Moto',
+                                    timeBadge: _formatOptionDuration(
+                                      _activeQuote?.motoOption,
+                                      '9 min.',
+                                    ),
                                     price: 'à partir de $_motoPrice F',
                                     imagePath: AppConstants.assetDeliveryBike,
                                     isSelected: isMoto,
-                                    onTap: () => setState(
-                                        () => _selectedDeliveryType = 'moto'),
+                                    onTap: () {
+                                      setState(
+                                          () => _selectedDeliveryType = 'moto');
+                                      _deliveryBloc.add(
+                                        const DeliveryCategorySelected('moto'),
+                                      );
+                                    },
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: _buildVehicleCard(
-                                    title: 'Express Voiture',
-                                    timeBadge: '5 min.',
+                                    title: _activeQuote?.carOption?.name
+                                                .isNotEmpty ==
+                                            true
+                                        ? _activeQuote!.carOption!.name
+                                        : 'Express Voiture',
+                                    timeBadge: _formatOptionDuration(
+                                      _activeQuote?.carOption,
+                                      '5 min.',
+                                    ),
                                     price: 'à partir de $_cargoPrice F',
                                     imagePath: AppConstants.assetDeliveryExpressCar,
                                     isSelected: !isMoto,
-                                    onTap: () => setState(
-                                        () => _selectedDeliveryType = 'cargo'),
+                                    onTap: () {
+                                      setState(
+                                          () => _selectedDeliveryType = 'cargo');
+                                      _deliveryBloc.add(
+                                        const DeliveryCategorySelected('cargo'),
+                                      );
+                                    },
                                   ),
                                 ),
                               ],
@@ -1352,6 +2039,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage> {
             },
           ),
         ],
+      ),
       ),
     );
   }
