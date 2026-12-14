@@ -65,19 +65,20 @@ class AuthRepository {
 
   /// Request OTP code via SMS or WhatsApp
   Future<OtpRequestResponseModel> requestOtp(String phone) async {
+    final normalizedPhone = AuthApiService.formatPhoneWithCountryCode(phone);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_pending_phone', phone);
+    await prefs.setString('auth_pending_phone', normalizedPhone);
 
     if (_isTest) {
       return OtpRequestResponseModel(
         channel: 'SMS',
-        phone: '+221 $phone',
+        phone: normalizedPhone,
         expiresIn: 300,
         debugCode: '353025',
       );
     }
 
-    final response = await _apiService.requestOtp(phone);
+    final response = await _apiService.requestOtp(normalizedPhone);
     return response;
   }
 
@@ -87,6 +88,7 @@ class AuthRepository {
     required String code,
     String app = 'client',
   }) async {
+    final normalizedPhone = AuthApiService.formatPhoneWithCountryCode(phone);
     final AuthTokensModel tokens;
 
     if (_isTest) {
@@ -95,7 +97,7 @@ class AuthRepository {
         refreshToken: 'test_refresh_token',
         user: UserModel(
           id: 'test_user_id',
-          phone: phone,
+          phone: normalizedPhone,
           firstName: 'Fatou',
           lastName: 'Fall',
           lang: 'fr',
@@ -106,7 +108,7 @@ class AuthRepository {
       );
     } else {
       tokens = await _apiService.verifyOtp(
-        phone: phone,
+        phone: normalizedPhone,
         code: code,
         app: app,
       );
@@ -115,8 +117,8 @@ class AuthRepository {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_access_token', tokens.accessToken);
     await prefs.setString('auth_refresh_token', tokens.refreshToken);
-    await prefs.setString('auth_pending_phone', phone);
-    await prefs.setString('user_phone', phone);
+    await prefs.setString('auth_pending_phone', normalizedPhone);
+    await prefs.setString('user_phone', normalizedPhone);
 
     UserModel? userToSave = tokens.user;
     if (userToSave == null ||

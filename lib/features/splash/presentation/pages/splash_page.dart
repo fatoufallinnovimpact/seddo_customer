@@ -36,13 +36,14 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<Offset> _slideAnimation;
   late final Future<Widget> _destinationFuture;
   Timer? _splashTimer;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1200),
     );
 
     // Fade in animation clair et progressif
@@ -75,23 +76,33 @@ class _SplashPageState extends State<SplashPage>
 
     // Démarrer l'animation une fois le premier frame affiché pour garantir une visibilité totale de l'effet
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(milliseconds: 200), () {
+      Future.delayed(const Duration(milliseconds: 150), () {
         if (mounted) {
           _animationController.forward();
         }
       });
     });
 
-    // Naviguer après l'animation complète et bien visible du logo
+    // Naviguer après l'animation du logo (rapide et fluide, sans jamais bloquer)
     _splashTimer = Timer(
-      const Duration(milliseconds: 2600),
+      const Duration(milliseconds: 1800),
       _navigateToNextScreen,
     );
   }
 
   Future<void> _navigateToNextScreen() async {
-    final targetPage = await _destinationFuture;
-    if (!mounted) return;
+    if (_hasNavigated || !mounted) return;
+    Widget targetPage = const OnboardingPage();
+    try {
+      targetPage = await _destinationFuture.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => const OnboardingPage(),
+      );
+    } catch (_) {
+      targetPage = const OnboardingPage();
+    }
+    if (_hasNavigated || !mounted) return;
+    _hasNavigated = true;
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
@@ -99,7 +110,7 @@ class _SplashPageState extends State<SplashPage>
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
-        transitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: const Duration(milliseconds: 500),
       ),
     );
   }
@@ -107,9 +118,15 @@ class _SplashPageState extends State<SplashPage>
   Future<Widget> _resolveTargetPage() async {
     try {
       final authRepo = widget.authRepository ?? AuthRepository();
-      final isAuth = await authRepo.isAuthenticated();
+      final isAuth = await authRepo
+          .isAuthenticated()
+          .timeout(const Duration(seconds: 2), onTimeout: () => false);
       if (!isAuth) {
-        await authRepo.clearIncompleteSession();
+        try {
+          await authRepo
+              .clearIncompleteSession()
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {}
         return const OnboardingPage();
       }
 
@@ -160,7 +177,7 @@ class _SplashPageState extends State<SplashPage>
 
       return activePage ?? const HomePage();
     } catch (_) {
-      return const HomePage();
+      return const OnboardingPage();
     }
   }
 

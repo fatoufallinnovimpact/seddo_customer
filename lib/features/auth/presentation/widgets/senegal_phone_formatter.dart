@@ -12,7 +12,14 @@ class SenegalPhoneInputFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     // Extract only digits
-    final digitsOnly = newValue.text.replaceAll(RegExp(r'\D'), '');
+    var digitsOnly = newValue.text.replaceAll(RegExp(r'\D'), '');
+
+    // Si l'utilisateur colle un numéro déjà préfixé (+221 / 00221 / 221), retirer l'indicatif
+    if (digitsOnly.startsWith('00221') && digitsOnly.length >= 14) {
+      digitsOnly = digitsOnly.substring(5);
+    } else if (digitsOnly.startsWith('221') && digitsOnly.length >= 12) {
+      digitsOnly = digitsOnly.substring(3);
+    }
 
     // Strictly cap at 9 digits: once 9 digits are reached, ignore any further input
     final cappedDigits = digitsOnly.length > maxDigits

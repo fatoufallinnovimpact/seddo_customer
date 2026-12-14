@@ -29,13 +29,16 @@ import ActivityKit
     GMSServices.provideAPIKey(activeIosKey)
 
     // Initialisation sécurisée de Firebase avec GoogleService-Info.plist
-    if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+    if FirebaseApp.app() == nil,
+       let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
        let _ = NSDictionary(contentsOfFile: path) {
       FirebaseApp.configure()
     }
 
-    // Configuration des notifications push et délégués
-    Messaging.messaging().delegate = self
+    // Configuration des notifications push et délégués (uniquement si Firebase est configuré)
+    if FirebaseApp.app() != nil {
+      Messaging.messaging().delegate = self
+    }
     UNUserNotificationCenter.current().delegate = self
     application.registerForRemoteNotifications()
 

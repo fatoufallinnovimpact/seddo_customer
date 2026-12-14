@@ -15,13 +15,39 @@ class AuthApiService {
 
   AuthApiService({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
+  /// Normalise le numéro au format international E.164 avec l'indicatif présélectionné (+221).
+  /// Ex : "77 123 45 12" -> "+221771234512", "+221 77 123 45 12" -> "+221771234512".
+  static String formatPhoneWithCountryCode(
+    String phone, {
+    String defaultCountryCode = '+221',
+  }) {
+    final trimmed = phone.trim();
+    if (trimmed.isEmpty) return '';
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return trimmed;
+    if (trimmed.startsWith('+')) {
+      return '+$digits';
+    }
+    if (digits.startsWith('00') && digits.length > 2) {
+      return '+${digits.substring(2)}';
+    }
+    final cleanCodeDigits = defaultCountryCode.replaceAll(RegExp(r'\D'), '');
+    if (cleanCodeDigits.isNotEmpty &&
+        digits.startsWith(cleanCodeDigits) &&
+        digits.length == cleanCodeDigits.length + 9) {
+      return '+$digits';
+    }
+    return '+$cleanCodeDigits$digits';
+  }
+
   /// POST /v1/auth/otp/request
   /// Sends a 6-digit OTP code to the provided phone number.
   Future<OtpRequestResponseModel> requestOtp(String phone) async {
+    final formattedPhone = formatPhoneWithCountryCode(phone);
     try {
       final response = await _dio.post(
         ApiEndpoints.otpRequest,
-        data: {'phone': phone.trim()},
+        data: {'phone': formattedPhone},
       );
 
       final data = _parseResponseData(response.data);
@@ -38,11 +64,12 @@ class AuthApiService {
     required String code,
     String app = 'client',
   }) async {
+    final formattedPhone = formatPhoneWithCountryCode(phone);
     try {
       final response = await _dio.post(
         ApiEndpoints.otpVerify,
         data: {
-          'phone': phone.trim(),
+          'phone': formattedPhone,
           'code': code.trim(),
           'app': app,
         },
