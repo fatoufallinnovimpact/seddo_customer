@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:seddo/core/navigation/slide_page_route.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/auth/data/models/user_model.dart';
@@ -704,8 +705,14 @@ class _RideBookingPageState extends State<RideBookingPage>
         } else {
           _fetchRoute();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Impossible de commander la course. Veuillez réessayer.'),
+            SnackBar(
+              content: Text(
+                ApiErrorLocalizer.localizeMap(
+                  RideService.lastCreateRideError,
+                  fallbackFr: 'Impossible de commander la course. Veuillez réessayer.',
+                  fallbackEn: 'Unable to book the ride. Please try again.',
+                ),
+              ),
               backgroundColor: AppColors.errorRed,
             ),
           );
@@ -716,7 +723,13 @@ class _RideBookingPageState extends State<RideBookingPage>
           _fetchRoute();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Erreur: $e'),
+              content: Text(
+                ApiErrorLocalizer.localizeError(
+                  e,
+                  fallbackFr: 'Impossible de commander la course. Veuillez réessayer.',
+                  fallbackEn: 'Unable to book the ride. Please try again.',
+                ),
+              ),
               backgroundColor: AppColors.errorRed,
             ),
           );

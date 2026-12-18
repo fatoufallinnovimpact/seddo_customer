@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/safety/data/repositories/safety_repository.dart';
 import 'package:seddo/features/safety/domain/bloc/safety_event.dart';
@@ -16,33 +17,64 @@ class SafetyBloc extends Bloc<SafetyEvent, SafetyState> {
 
   SafetyBloc({SafetyRepository? repository})
       : _repository = repository ?? SafetyRepository(),
-        super(const SafetyState()) {
+        super(_buildInitialState(repository)) {
     on<SafetyLoadRequested>(_onLoadRequested);
     on<SafetySosTriggered>(_onSosTriggered);
     on<SafetySosDismissed>(_onSosDismissed);
     on<SafetyContactAdded>(_onContactAdded);
+    on<SafetyContactUpdated>(_onContactUpdated);
     on<SafetyContactRemoved>(_onContactRemoved);
     on<SafetyAutoShareToggled>(_onAutoShareToggled);
     on<SafetyPinCodeToggled>(_onPinCodeToggled);
     on<SafetyDetourAlertToggled>(_onDetourAlertToggled);
   }
 
+  static SafetyState _buildInitialState(SafetyRepository? repository) {
+    final cached = repository != null
+        ? repository.memoryCachedContacts
+        : SafetyRepository().memoryCachedContacts;
+    if (cached != null) {
+      return SafetyState(
+        status: SafetyStatus.success,
+        contacts: cached,
+      );
+    }
+    return const SafetyState();
+  }
+
   Future<void> _onLoadRequested(
     SafetyLoadRequested event,
     Emitter<SafetyState> emit,
   ) async {
-    emit(state.copyWith(status: SafetyStatus.loading, clearError: true));
+    // 1. Hydratation instantanée depuis le cache mémoire / SharedPreferences (sans spinner)
+    if (state.status == SafetyStatus.initial) {
+      final cached = await _repository.getCachedEmergencyContacts();
+      if (cached != null) {
+        emit(state.copyWith(
+          status: SafetyStatus.success,
+          contacts: cached,
+          clearError: true,
+        ));
+      }
+    }
+
+    // 2. Synchronisation silencieuse en arrière-plan depuis l'API (stale-while-revalidate)
     try {
       final contacts = await _repository.getEmergencyContacts();
-      emit(state.copyWith(
-        status: SafetyStatus.success,
-        contacts: contacts,
-      ));
+      if (state.status != SafetyStatus.success || state.contacts != contacts) {
+        emit(state.copyWith(
+          status: SafetyStatus.success,
+          contacts: contacts,
+          clearError: true,
+        ));
+      }
     } catch (e) {
-      emit(state.copyWith(
-        status: SafetyStatus.failure,
-        errorMessage: e.toString(),
-      ));
+      if (state.status != SafetyStatus.success) {
+        emit(state.copyWith(
+          status: SafetyStatus.failure,
+          errorMessage: ApiErrorLocalizer.localizeError(e),
+        ));
+      }
     }
   }
 
@@ -65,7 +97,7 @@ class SafetyBloc extends Bloc<SafetyEvent, SafetyState> {
     } catch (e) {
       emit(state.copyWith(
         isSendingSos: false,
-        errorMessage: e.toString(),
+        errorMessage: ApiErrorLocalizer.localizeError(e),
       ));
     }
   }
@@ -102,7 +134,31 @@ class SafetyBloc extends Bloc<SafetyEvent, SafetyState> {
     } catch (e) {
       emit(state.copyWith(
         isUpdatingContacts: false,
-        errorMessage: e.toString(),
+        errorMessage: ApiErrorLocalizer.localizeError(e),
+      ));
+    }
+  }
+
+  Future<void> _onContactUpdated(
+    SafetyContactUpdated event,
+    Emitter<SafetyState> emit,
+  ) async {
+    emit(state.copyWith(isUpdatingContacts: true, clearError: true));
+    try {
+      final updatedList = await _repository.updateEmergencyContact(
+        event.originalId,
+        event.updatedContact,
+        state.contacts,
+      );
+      emit(state.copyWith(
+        isUpdatingContacts: false,
+        contacts: updatedList,
+        userFeedbackMessage: 'updated:${event.updatedContact.name}',
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        isUpdatingContacts: false,
+        errorMessage: ApiErrorLocalizer.localizeError(e),
       ));
     }
   }
@@ -124,7 +180,7 @@ class SafetyBloc extends Bloc<SafetyEvent, SafetyState> {
     } catch (e) {
       emit(state.copyWith(
         isUpdatingContacts: false,
-        errorMessage: e.toString(),
+        errorMessage: ApiErrorLocalizer.localizeError(e),
       ));
     }
   }

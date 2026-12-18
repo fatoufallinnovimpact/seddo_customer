@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/privacy/data/repositories/privacy_repository.dart';
 import 'package:seddo/features/privacy/domain/bloc/privacy_event.dart';
 import 'package:seddo/features/privacy/domain/bloc/privacy_state.dart';
@@ -41,7 +42,7 @@ class PrivacyBloc extends Bloc<PrivacyEvent, PrivacyState> {
     } catch (e) {
       emit(state.copyWith(
         status: PrivacyStatus.failure,
-        errorMessage: e.toString(),
+        errorMessage: ApiErrorLocalizer.localizeError(e),
       ));
     }
   }
@@ -103,7 +104,7 @@ class PrivacyBloc extends Bloc<PrivacyEvent, PrivacyState> {
         feedbackMessageKey: 'privacy.download_dialog_snack',
       ));
     } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
+      emit(state.copyWith(errorMessage: ApiErrorLocalizer.localizeError(e)));
     }
   }
 
@@ -117,7 +118,7 @@ class PrivacyBloc extends Bloc<PrivacyEvent, PrivacyState> {
         feedbackMessageKey: 'privacy.clear_dialog_snack',
       ));
     } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
+      emit(state.copyWith(errorMessage: ApiErrorLocalizer.localizeError(e)));
     }
   }
 
@@ -131,7 +132,7 @@ class PrivacyBloc extends Bloc<PrivacyEvent, PrivacyState> {
         feedbackMessageKey: 'privacy.delete_dialog_snack',
       ));
     } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
+      emit(state.copyWith(errorMessage: ApiErrorLocalizer.localizeError(e)));
     }
   }
 }

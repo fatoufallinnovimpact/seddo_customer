@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
+import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_model.dart';
 import 'package:seddo/features/delivery/data/repositories/delivery_repository.dart';
 import 'package:seddo/features/delivery/data/services/delivery_service.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
@@ -17,16 +18,21 @@ class _MockDeliveryHttpAdapter implements HttpClientAdapter {
   Map<String, dynamic>? lastQuoteBody;
   Map<String, dynamic>? lastOrderBody;
   Map<String, dynamic>? lastCancelBody;
+  Map<String, dynamic>? lastRatingBody;
   String? lastRequestPath;
   int currentEndpointCalls = 0;
   int detailsEndpointCalls = 0;
   int cancelEndpointCalls = 0;
+  int ratingEndpointCalls = 0;
+  int nearbyDeliveriesCalls = 0;
+  Map<String, dynamic>? lastNearbyQueryParams;
   int nextStatusCode = 200;
   Map<String, dynamic> quoteResponseJson;
   Map<String, dynamic> orderResponseJson;
   Map<String, dynamic>? currentResponseJson;
   Map<String, dynamic>? detailsResponseJson;
   Map<String, dynamic>? cancelResponseJson;
+  Map<String, dynamic>? nearbyDeliveriesResponseJson;
   Map<String, dynamic>? errorResponseJson;
 
   _MockDeliveryHttpAdapter({
@@ -53,6 +59,53 @@ class _MockDeliveryHttpAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode(err),
         nextStatusCode,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    if (options.path.contains('/rating')) {
+      ratingEndpointCalls++;
+      lastRatingBody = bodyMap;
+      return ResponseBody.fromString(
+        jsonEncode({'ok': true}),
+        201,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    if (options.path.contains('/v1/drivers/nearby/deliveries')) {
+      nearbyDeliveriesCalls++;
+      lastNearbyQueryParams = Map<String, dynamic>.from(options.queryParameters);
+      return ResponseBody.fromString(
+        jsonEncode(
+          nearbyDeliveriesResponseJson ??
+              const {
+                'radiusM': 3000,
+                'categories': [
+                  {
+                    'category': 'EXPRESS',
+                    'name': 'Express Moto',
+                    'vehicleTypes': ['MOTO', 'CAR'],
+                    'count': 0,
+                    'etaS': null,
+                    'vehicles': [],
+                  },
+                  {
+                    'category': 'EXPRESS_CAR',
+                    'name': 'Express Voiture',
+                    'vehicleTypes': ['CAR'],
+                    'count': 0,
+                    'etaS': null,
+                    'vehicles': [],
+                  },
+                ],
+              },
+        ),
+        200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
         },
@@ -630,6 +683,206 @@ void main() {
       expect(st.cancelResult!.refundAmount, equals(520));
       expect(st.createdOrder!.isCancelled, isTrue);
       expect(st.createdOrder!.cancelFee, equals(200));
+    });
+
+    test('DeliveryNearbyDriversRequested fetches GET /v1/drivers/nearby/deliveries and maps MOTO/CAR vehicles by category', () async {
+      adapter.nearbyDeliveriesResponseJson = {
+        'radiusM': 3000,
+        'categories': [
+          {
+            'category': 'EXPRESS',
+            'name': 'Express Moto',
+            'vehicleTypes': ['MOTO', 'CAR'],
+            'count': 2,
+            'etaS': 240,
+            'vehicles': [
+              {
+                'id': 'drv_m1',
+                'lat': 14.6690,
+                'lng': -17.4320,
+                'heading': 45,
+                'vehicleType': 'MOTO',
+              },
+              {
+                'id': 'drv_c1',
+                'lat': 14.6710,
+                'lng': -17.4350,
+                'heading': 120,
+                'vehicleType': 'CAR',
+              },
+            ],
+          },
+          {
+            'category': 'EXPRESS_CAR',
+            'name': 'Express Voiture',
+            'vehicleTypes': ['CAR'],
+            'count': 1,
+            'etaS': 360,
+            'vehicles': [
+              {
+                'id': 'drv_c1',
+                'lat': 14.6710,
+                'lng': -17.4350,
+                'heading': 120,
+                'vehicleType': 'CAR',
+              },
+            ],
+          },
+        ],
+      };
+
+      final loadedF = bloc.stream.firstWhere((s) => s.nearbyDrivers != null);
+      bloc.add(
+        const DeliveryNearbyDriversRequested(lat: 14.6681, lng: -17.4316),
+      );
+      final st = await loadedF;
+
+      expect(adapter.nearbyDeliveriesCalls, equals(1));
+      expect(adapter.lastNearbyQueryParams!['lat'], equals(14.6681));
+      expect(adapter.lastNearbyQueryParams!['lng'], equals(-17.4316));
+
+      final nearby = st.nearbyDrivers!;
+      expect(nearby.radiusM, equals(3000));
+      expect(nearby.vehiclesFor('moto').length, equals(2));
+      expect(nearby.vehiclesFor('moto')[0].isMoto, isTrue);
+      expect(nearby.vehiclesFor('moto')[1].isCar, isTrue);
+      expect(nearby.vehiclesFor('cargo').length, equals(1));
+      expect(nearby.vehiclesFor('cargo').first.isCar, isTrue);
+      expect(nearby.categoryFor('moto')!.etaMinutes, equals(4));
+      expect(nearby.categoryFor('cargo')!.etaMinutes, equals(6));
+
+      // Also verify empty backend payload (count: 0, vehicles: [])
+      final emptyParsed = NearbyDeliveryDriversResponseModel.fromJson({
+        'radiusM': 3000,
+        'categories': [
+          {
+            'category': 'EXPRESS',
+            'name': 'Express Moto',
+            'vehicleTypes': ['MOTO', 'CAR'],
+            'count': 0,
+            'etaS': null,
+            'vehicles': [],
+          },
+          {
+            'category': 'EXPRESS_CAR',
+            'name': 'Express Voiture',
+            'vehicleTypes': ['CAR'],
+            'count': 0,
+            'etaS': null,
+            'vehicles': [],
+          },
+        ],
+      });
+      expect(emptyParsed.vehiclesFor('moto'), isEmpty);
+      expect(emptyParsed.vehiclesFor('cargo'), isEmpty);
+    });
+
+    test('DeliveryOrderModel distinguishes live route.polyline from static plannedPolyline and WebSocket route updates mark hasLiveRoute', () async {
+      // Static plannedPolyline only (route: null)
+      final staticOrder = DeliveryOrderModel.fromJson(_sampleOrderJson);
+      expect(staticOrder.hasLiveRoute, isFalse);
+      expect(staticOrder.plannedPolylinePoints.length, greaterThan(2));
+
+      // Live backend route.polyline present
+      final liveOrder = DeliveryOrderModel.fromJson({
+        ..._sampleOrderJson,
+        'status': 'ACCEPTED',
+        'route': {
+          'polyline': _sampleOrderJson['plannedPolyline'],
+          'traffic': [
+            {'from': 0, 'to': 10, 'speed': 'NORMAL'},
+          ],
+        },
+      });
+      expect(liveOrder.hasLiveRoute, isTrue);
+      expect(liveOrder.plannedPolylinePoints.length, greaterThan(2));
+
+      // WebSocket ride.route update marks hasLiveRoute = true
+      bloc.add(DeliveryActiveOrderSeeded(staticOrder));
+      await bloc.stream.firstWhere((s) => s.createdOrder?.id == staticOrder.id);
+
+      const livePts = [LatLng(14.7262, -17.4905), LatLng(14.7300, -17.4950)];
+      final routeUpdatedF = bloc.stream.firstWhere(
+        (s) => s.createdOrder?.hasLiveRoute == true,
+      );
+      bloc.add(
+        const DeliveryRealtimeRouteReceived(
+          points: livePts,
+          traffic: [],
+        ),
+      );
+      final updatedState = await routeUpdatedF;
+      expect(updatedState.createdOrder!.hasLiveRoute, isTrue);
+      expect(updatedState.createdOrder!.plannedPolylinePoints, equals(livePts));
+    });
+
+    test('Driver cancellation via WebSocket clears assigned driver on SEARCHING requeue and marks CANCELLED immediately', () async {
+      final acceptedOrder = DeliveryOrderModel.fromJson({
+        ..._sampleOrderJson,
+        'status': 'ACCEPTED',
+        'driver': {
+          'id': 'drv-42',
+          'firstName': 'Moussa',
+          'lastName': 'Diop',
+          'phone': '+221771112233',
+          'rating': 4.8,
+        },
+      });
+      expect(acceptedOrder.trackingStep, equals(2));
+      expect(acceptedOrder.driver, isNotNull);
+
+      bloc.add(DeliveryActiveOrderSeeded(acceptedOrder));
+      await bloc.stream.firstWhere((s) => s.createdOrder?.status == 'ACCEPTED');
+
+      // Case 1: Backend requeues delivery to SEARCHING after driver cancels
+      final searchingF = bloc.stream.firstWhere(
+        (s) => s.createdOrder?.status == 'SEARCHING',
+      );
+      bloc.add(
+        const DeliveryRealtimeStatusReceived(
+          status: 'SEARCHING',
+          driver: null,
+        ),
+      );
+      final searchingState = await searchingF;
+      expect(searchingState.createdOrder!.driver, isNull);
+      expect(searchingState.createdOrder!.trackingStep, equals(1));
+      expect(searchingState.createdOrder!.isCancelled, isFalse);
+
+      // Case 2: Backend cancels delivery directly (CANCELLED_BY_DRIVER)
+      final cancelledF = bloc.stream.firstWhere(
+        (s) => s.createdOrder?.isCancelled == true,
+      );
+      bloc.add(
+        const DeliveryRealtimeStatusReceived(
+          status: 'CANCELLED_BY_DRIVER',
+          cancelReason: 'Le coursier a annulé',
+        ),
+      );
+      final cancelledState = await cancelledF;
+      expect(cancelledState.createdOrder!.isCancelled, isTrue);
+      expect(cancelledState.createdOrder!.cancelReason, equals('Le coursier a annulé'));
+    });
+
+    test('DeliveryDriverRatingSubmitted posts {stars} (RateRideDto) to POST /v1/rides/{id}/rating', () async {
+      bloc.add(
+        const DeliveryDriverRatingSubmitted(
+          deliveryId: 'f89de672-737d-4808-8739-292f3702595a',
+          rating: 5,
+          comment: 'Livreur ponctuel',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(adapter.ratingEndpointCalls, equals(1));
+      expect(
+        adapter.lastRequestPath,
+        contains('/v1/rides/f89de672-737d-4808-8739-292f3702595a/rating'),
+      );
+      expect(adapter.lastRatingBody, isNotNull);
+      expect(adapter.lastRatingBody!['stars'], equals(5));
+      expect(adapter.lastRatingBody!.containsKey('rating'), isFalse);
+      expect(adapter.lastRatingBody!['comment'], equals('Livreur ponctuel'));
     });
   });
 }

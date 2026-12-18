@@ -91,10 +91,8 @@ void main() {
       expect(find.text('Wave'), findsOneWidget);
       expect(find.text('Espèces'), findsOneWidget);
 
-      // Select Espèces and tap Terminer
+      // Select Espèces — switches immediately and closes modal automatically
       await tester.tap(find.text('Espèces'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Terminer'));
       await tester.pumpAndSettle();
 
       // 9. Tap on Commander to confirm

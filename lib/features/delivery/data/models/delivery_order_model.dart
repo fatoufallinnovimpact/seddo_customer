@@ -239,6 +239,7 @@ class DeliveryOrderModel extends Equatable {
   final String plannedPolyline;
   final List<LatLng> plannedPolylinePoints;
   final List<TrafficSegmentModel> plannedTraffic;
+  final bool hasLiveRoute;
   final int distanceM;
   final int durationS;
   final int price;
@@ -284,6 +285,7 @@ class DeliveryOrderModel extends Equatable {
     this.plannedPolyline = '',
     this.plannedPolylinePoints = const [],
     this.plannedTraffic = const [],
+    this.hasLiveRoute = false,
     this.distanceM = 0,
     this.durationS = 0,
     this.price = 0,
@@ -332,10 +334,12 @@ class DeliveryOrderModel extends Equatable {
         ? Map<String, dynamic>.from(root['route'] as Map)
         : null;
 
-    final encodedPoly = (routeObj?['polyline'] ??
-            root['plannedPolyline'] ??
-            json['plannedPolyline'] ??
-            '') as String;
+    final routePolyline = (routeObj?['polyline'] as String?) ?? '';
+    final hasLiveRoute = routePolyline.isNotEmpty;
+    final encodedPoly = (hasLiveRoute
+            ? routePolyline
+            : (root['plannedPolyline'] ?? json['plannedPolyline'] ?? ''))
+        as String;
     final decodedPoints = encodedPoly.isNotEmpty
         ? RouteService.decodePolyline(encodedPoly)
         : <LatLng>[];
@@ -374,10 +378,17 @@ class DeliveryOrderModel extends Equatable {
     DriverModel? parsedDriver;
     if (root['driver'] is Map) {
       try {
-        parsedDriver = DriverModel.fromJson(
-          Map<String, dynamic>.from(root['driver'] as Map),
+        parsedDriver = DriverModel.fromRideJson(
+          root,
+          fallbackRating: 0.0,
         );
-      } catch (_) {}
+      } catch (_) {
+        try {
+          parsedDriver = DriverModel.fromJson(
+            Map<String, dynamic>.from(root['driver'] as Map),
+          );
+        } catch (_) {}
+      }
     }
 
     DateTime? parseDate(dynamic raw) =>
@@ -393,6 +404,7 @@ class DeliveryOrderModel extends Equatable {
       plannedPolyline: encodedPoly,
       plannedPolylinePoints: decodedPoints,
       plannedTraffic: traffic,
+      hasLiveRoute: hasLiveRoute && decodedPoints.length >= 2,
       distanceM: (root['distanceM'] as num?)?.round() ?? 0,
       durationS: (root['durationS'] as num?)?.round() ?? 0,
       price: (root['price'] as num?)?.round() ?? 0,
@@ -447,11 +459,15 @@ class DeliveryOrderModel extends Equatable {
   bool get isNoDriver => status.toUpperCase() == 'NO_DRIVER';
 
   bool get isCancelled {
-    final s = status.toUpperCase();
+    final s = status.toUpperCase().trim();
     return s == 'CANCELLED' ||
-        s.startsWith('CANCEL') ||
+        s.contains('CANCEL') ||
+        s.contains('REJECT') ||
+        s.contains('DECLIN') ||
+        s.contains('ABORT') ||
         s == 'NO_DRIVER' ||
-        s == 'REJECTED';
+        s == 'NO_SHOW' ||
+        s == 'EXPIRED';
   }
 
   bool get isCompleted {
@@ -472,6 +488,9 @@ class DeliveryOrderModel extends Equatable {
   int get trackingStep {
     final s = status.toUpperCase().trim();
     if (isCompleted) return 5;
+    if (s == 'SEARCHING' || s == 'PAYMENT_PENDING' || s == 'PENDING') {
+      return 1;
+    }
     if (s == 'IN_PROGRESS' ||
         s == 'STARTED' ||
         s == 'PICKED_UP' ||
@@ -492,6 +511,9 @@ class DeliveryOrderModel extends Equatable {
       return 2;
     }
     if (isCancelled) {
+      if (isNoDriver || s == 'EXPIRED' || driver == null) {
+        return 1;
+      }
       if (startedAt != null) return 4;
       if (arrivedAt != null) return 3;
       if (acceptedAt != null || driver != null) return 2;
@@ -504,8 +526,10 @@ class DeliveryOrderModel extends Equatable {
   DeliveryOrderModel copyWith({
     String? status,
     DriverModel? driver,
+    bool clearDriver = false,
     List<LatLng>? plannedPolylinePoints,
     List<TrafficSegmentModel>? plannedTraffic,
+    bool? hasLiveRoute,
     int? cancelFee,
     String? cancelReason,
     Map<String, dynamic>? refund,
@@ -522,6 +546,7 @@ class DeliveryOrderModel extends Equatable {
       plannedPolylinePoints:
           plannedPolylinePoints ?? this.plannedPolylinePoints,
       plannedTraffic: plannedTraffic ?? this.plannedTraffic,
+      hasLiveRoute: hasLiveRoute ?? this.hasLiveRoute,
       distanceM: distanceM,
       durationS: durationS,
       price: price,
@@ -552,7 +577,7 @@ class DeliveryOrderModel extends Equatable {
       dropoffAddress: dropoffAddress,
       sender: sender,
       recipient: recipient,
-      driver: driver ?? this.driver,
+      driver: clearDriver ? null : (driver ?? this.driver),
       priceDetail: priceDetail,
       payment: payment,
       raw: raw,
@@ -570,6 +595,7 @@ class DeliveryOrderModel extends Equatable {
         plannedPolyline,
         plannedPolylinePoints,
         plannedTraffic,
+        hasLiveRoute,
         distanceM,
         durationS,
         price,

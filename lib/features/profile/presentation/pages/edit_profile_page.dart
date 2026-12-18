@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/features/auth/data/models/user_model.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
@@ -169,7 +170,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erreur lors du téléchargement de la photo: $e'),
+            content: Text(
+              ApiErrorLocalizer.localizeError(
+                e,
+                fallbackFr: 'Impossible de mettre à jour la photo de profil. Veuillez réessayer.',
+                fallbackEn: 'Unable to upload profile photo. Please try again.',
+              ),
+            ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -318,7 +325,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erreur de mise à jour: $e'),
+            content: Text(
+              ApiErrorLocalizer.localizeError(
+                e,
+                fallbackFr: 'Impossible de mettre à jour votre profil. Veuillez réessayer.',
+                fallbackEn: 'Unable to update your profile. Please try again.',
+              ),
+            ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),

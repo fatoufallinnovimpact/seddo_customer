@@ -190,6 +190,7 @@ class DriverModel {
     String? fallbackCarColor,
     String? fallbackName,
     String? fallbackPhotoUrl,
+    double fallbackRating = 4.9,
   }) {
     final unwrapped = rawJson['data'] is Map<String, dynamic>
         ? rawJson['data'] as Map<String, dynamic>
@@ -552,10 +553,15 @@ class DriverModel {
         }
 
         return parseRating(driverRaw['rating']) ??
+            parseRating(driverRaw['ratingAvg']) ??
+            parseRating(driverRaw['averageRating']) ??
+            parseRating(driverRaw['rating_avg']) ??
             parseRating(driverRaw['note']) ??
             parseRating(driverRaw['score']) ??
             parseRating(driverRaw['evaluation']) ??
             parseRating(userRaw['rating']) ??
+            parseRating(userRaw['ratingAvg']) ??
+            parseRating(userRaw['averageRating']) ??
             parseRating(userRaw['note']) ??
             parseRating(json['driverRating']) ??
             parseRating(json['driver_rating']) ??
@@ -565,7 +571,7 @@ class DriverModel {
             parseRating((driverRaw['stats'] is Map)
                 ? (driverRaw['stats'] as Map)['rating']
                 : null) ??
-            4.9;
+            fallbackRating;
       }(),
       totalRides: (driverRaw['totalRides'] as num?)?.toInt() ?? 1250,
       carModel: resolvedCarModel,

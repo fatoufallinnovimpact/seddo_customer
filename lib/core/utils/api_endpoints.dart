@@ -47,8 +47,10 @@ abstract class ApiEndpoints {
   static String rideSos(String id) => '$baseUrl/v1/rides/$id/sos';
   static String rideLiveActivityToken(String id) => '$baseUrl/v1/rides/$id/live-activity-token';
 
-  // Drivers nearby endpoint (GET /v1/drivers/nearby?lat={lat}&lng={lng})
+  // Drivers nearby endpoints (GET /v1/drivers/nearby, GET /v1/drivers/nearby/deliveries)
   static String get driversNearby => '$baseUrl/v1/drivers/nearby';
+  static String get driversNearbyDeliveries =>
+      '$baseUrl/v1/drivers/nearby/deliveries';
 
   // User saved places endpoints (GET /v1/users/me/places, POST /v1/users/me/places, DELETE /v1/users/me/places/{id})
   static String get userPlaces => '$baseUrl/v1/users/me/places';

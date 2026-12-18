@@ -10,6 +10,7 @@ import 'package:seddo/features/auth/data/models/otp_request_response_model.dart'
 import 'package:seddo/features/auth/data/models/user_model.dart';
 import 'package:seddo/features/auth/data/services/auth_api_service.dart';
 import 'package:seddo/features/auth/data/services/device_api_service.dart';
+import 'package:seddo/features/safety/data/services/safety_service.dart';
 import 'package:seddo/services/notification_service.dart';
 import 'package:seddo/services/realtime_service.dart';
 
@@ -283,6 +284,8 @@ class AuthRepository {
     await prefs.remove('fcm_device_token');
     await prefs.remove('auth_cached_photo_base64');
     await prefs.remove('cached_trips_count');
+    SafetyService.clearMemoryCache();
+    await prefs.remove('seddo_emergency_contacts');
   }
 
   /// Clears session when profile was not completed so user can restart cleanly from onboarding

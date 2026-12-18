@@ -18,6 +18,8 @@ abstract class MapMarkerHelper {
   static BitmapDescriptor? _userHaloMarkerIcon;
   static BitmapDescriptor? _blackUserMarkerIcon;
   static BitmapDescriptor? _svgDestinationFlagIcon;
+  static BitmapDescriptor? _deliveryCourierMotoIcon;
+  static BitmapDescriptor? _deliveryCourierCarIcon;
   static final Map<String, BitmapDescriptor> _transitMarkerIcons = {};
 
   /// Clear in-memory cached marker icons to force reload on hot restart or asset updates.
@@ -31,7 +33,70 @@ abstract class MapMarkerHelper {
     _userHaloMarkerIcon = null;
     _blackUserMarkerIcon = null;
     _svgDestinationFlagIcon = null;
+    _deliveryCourierMotoIcon = null;
+    _deliveryCourierCarIcon = null;
     _transitMarkerIcons.clear();
+  }
+
+  /// Charge un asset PNG HD (ex: 2048×2048) redimensionné proprement à la densité écran (`dpr`)
+  /// pour l'afficher comme marqueur de carte net et bien proportionné sur Android & iOS.
+  static Future<BitmapDescriptor?> _loadResizedAssetMarker(
+    String assetPath, {
+    required double logicalSize,
+  }) async {
+    try {
+      final dpr = ui.PlatformDispatcher.instance.views.isNotEmpty
+          ? ui.PlatformDispatcher.instance.views.first.devicePixelRatio
+          : 3.0;
+      final targetPixels = (logicalSize * dpr).round().clamp(96, 360);
+      final byteData = await rootBundle.load(assetPath);
+      final codec = await ui.instantiateImageCodec(
+        byteData.buffer.asUint8List(),
+        targetWidth: targetPixels,
+        targetHeight: targetPixels,
+      );
+      final frame = await codec.getNextFrame();
+      final resizedBytes =
+          await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      frame.image.dispose();
+      if (resizedBytes != null) {
+        return BitmapDescriptor.bytes(
+          resizedBytes.buffer.asUint8List(),
+          imagePixelRatio: dpr,
+          width: logicalSize,
+          height: logicalSize,
+        );
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Marqueur top-down moto livreur (`assets/images/livreur.png`) pour la carte Livraison Express Moto.
+  static Future<BitmapDescriptor> getDeliveryCourierMotoMarker() async {
+    if (_deliveryCourierMotoIcon != null) return _deliveryCourierMotoIcon!;
+    final loaded = await _loadResizedAssetMarker(
+      AppConstants.assetDeliveryCourierMotoMarker,
+      logicalSize: 62,
+    );
+    if (loaded != null) {
+      _deliveryCourierMotoIcon = loaded;
+      return loaded;
+    }
+    return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
+  }
+
+  /// Marqueur top-down voiture livreur (`assets/images/licar.png`) pour la carte Livraison Express Voiture.
+  static Future<BitmapDescriptor> getDeliveryCourierCarMarker() async {
+    if (_deliveryCourierCarIcon != null) return _deliveryCourierCarIcon!;
+    final loaded = await _loadResizedAssetMarker(
+      AppConstants.assetDeliveryCourierCarMarker,
+      logicalSize: 66,
+    );
+    if (loaded != null) {
+      _deliveryCourierCarIcon = loaded;
+      return loaded;
+    }
+    return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
   }
 
   static final Map<int, BitmapDescriptor> _coloredCarMarkerCache = {};
@@ -664,11 +729,11 @@ abstract class MapMarkerHelper {
     return _svgDestinationFlagIcon!;
   }
 
-  /// Marqueur de prise en charge pour la livraison / colis (conforme à la capture Yango/Seddo) :
-  /// Bulle blanche avec "Prise en charge ~9 min", squircle orange avec silhouette Icons.hail_rounded,
-  /// tige verticale noire et point d'ancrage orange au sol.
+  /// Marqueur de prise en charge pour la livraison / colis :
+  /// Bulle blanche avec "Prise en charge" + vraie durée backend (si disponible), squircle orange
+  /// avec silhouette Icons.hail_rounded, tige verticale noire et point d'ancrage orange au sol.
   static Future<BitmapDescriptor> getDeliveryPickupMarker({
-    String eta = '~9 min',
+    String eta = '',
   }) async {
     const double dpr = 3.0;
     const double logicalWidth = 148.0;
@@ -748,33 +813,47 @@ abstract class MapMarkerHelper {
       Offset(4 + (28 - textPainter.width) / 2, 4 + (28 - textPainter.height) / 2),
     );
 
-    // 6. Textes : "Prise en charge" et "~9 min"
+    // 6. Textes : "Prise en charge" et vraie durée backend (si disponible)
+    final cleanEta = eta.trim();
     final labelPainter = TextPainter(
-      text: TextSpan(
-        children: [
-          const TextSpan(
-            text: 'Prise en charge\n',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w500,
-              color: AppColors.darkMarker,
-              height: 1.15,
+      text: cleanEta.isNotEmpty
+          ? TextSpan(
+              children: [
+                const TextSpan(
+                  text: 'Prise en charge\n',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.darkMarker,
+                    height: 1.15,
+                  ),
+                ),
+                TextSpan(
+                  text: cleanEta,
+                  style: const TextStyle(
+                    fontSize: 12.0,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.darkMarker,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            )
+          : const TextSpan(
+              text: 'Prise en charge',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.darkMarker,
+                height: 1.15,
+              ),
             ),
-          ),
-          TextSpan(
-            text: eta,
-            style: const TextStyle(
-              fontSize: 12.0,
-              fontWeight: FontWeight.w800,
-              color: AppColors.darkMarker,
-              height: 1.15,
-            ),
-          ),
-        ],
-      ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: logicalWidth - 42);
-    labelPainter.paint(canvas, const Offset(38, 4.5));
+    final textTop = cleanEta.isNotEmpty
+        ? 4.5
+        : (36.0 - labelPainter.height) / 2.0;
+    labelPainter.paint(canvas, Offset(38, textTop));
 
     final picture = pictureRecorder.endRecording();
     final image = await picture.toImage(pixelWidth, pixelHeight);

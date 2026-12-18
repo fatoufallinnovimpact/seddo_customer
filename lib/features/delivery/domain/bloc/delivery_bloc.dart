@@ -1,9 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/data/repositories/delivery_repository.dart';
 import 'package:seddo/features/delivery/data/services/delivery_service.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
+import 'package:seddo/features/ride/data/models/driver_model.dart';
 
 /// BLoC central de la livraison Express Seddo :
 /// - Gère le devis dynamique (`POST /v1/deliveries/quote`) avec polyline, trafic, créneaux et suppléments.
@@ -27,8 +29,34 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     on<DeliveryActiveOrderSeeded>(_onActiveOrderSeeded);
     on<DeliveryDetailsRequested>(_onDetailsRequested);
     on<DeliveryCancelRequested>(_onCancelRequested);
+    on<DeliveryNearbyDriversRequested>(_onNearbyDriversRequested);
     on<DeliveryRealtimeStatusReceived>(_onRealtimeStatusReceived);
     on<DeliveryRealtimeRouteReceived>(_onRealtimeRouteReceived);
+    on<DeliveryDriverRatingSubmitted>(_onDriverRatingSubmitted);
+  }
+
+  static bool _isPlaceholderDriverName(String? name) {
+    final n = (name ?? '').trim().toLowerCase();
+    return n.isEmpty || n == 'chauffeur seddo' || n == 'coursier seddo';
+  }
+
+  static DriverModel? _mergeDriver(DriverModel? incoming, DriverModel? existing) {
+    if (incoming == null) return existing;
+    if (existing == null) return incoming;
+    final useExistingName = _isPlaceholderDriverName(incoming.name) &&
+        !_isPlaceholderDriverName(existing.name);
+    final useExistingPhone = (incoming.phone.trim().isEmpty ||
+            incoming.phone == '+221 77 123 45 67') &&
+        existing.phone.trim().isNotEmpty &&
+        existing.phone != '+221 77 123 45 67';
+    return incoming.copyWith(
+      name: useExistingName ? existing.name : incoming.name,
+      phone: useExistingPhone ? existing.phone : incoming.phone,
+      photoUrl: (incoming.photoUrl != null && incoming.photoUrl!.trim().isNotEmpty)
+          ? incoming.photoUrl
+          : existing.photoUrl,
+      rating: useExistingName ? existing.rating : incoming.rating,
+    );
   }
 
   DeliveryRepository get repository => _repository;
@@ -52,6 +80,7 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
       final quote = await _repository.getQuote(
         pickup: event.pickup,
         dropoff: event.dropoff,
+        pickupAddress: event.pickupAddress,
         dropoffAddress: event.dropoffAddress,
         pickupNote: effectiveNote,
       );
@@ -80,7 +109,11 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
       emit(
         state.copyWith(
           isLoadingQuote: false,
-          quoteError: 'Impossible de récupérer le devis de livraison.',
+          quoteError: ApiErrorLocalizer.localizeError(
+            e,
+            fallbackFr: 'Impossible de récupérer le devis de livraison.',
+            fallbackEn: 'Unable to fetch the delivery quote.',
+          ),
           quoteErrorCode: 'UNKNOWN',
         ),
       );
@@ -158,7 +191,11 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
       emit(
         state.copyWith(
           isSubmittingOrder: false,
-          orderError: 'Impossible de finaliser la commande de livraison.',
+          orderError: ApiErrorLocalizer.localizeError(
+            e,
+            fallbackFr: 'Impossible de finaliser la commande de livraison.',
+            fallbackEn: 'Unable to finalize the delivery order.',
+          ),
           orderErrorCode: 'UNKNOWN',
         ),
       );
@@ -226,8 +263,19 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     try {
       final details = await _repository.getDeliveryDetails(event.deliveryId);
       final existing = state.createdOrder;
+      final detailStatus = details.status.toUpperCase().trim();
+      final shouldClearDriver = detailStatus == 'SEARCHING' ||
+          detailStatus == 'PAYMENT_PENDING' ||
+          detailStatus == 'PENDING' ||
+          details.isNoDriver ||
+          detailStatus == 'EXPIRED' ||
+          detailStatus == 'CANCELLED_BY_DRIVER' ||
+          detailStatus == 'DRIVER_CANCELLED';
       final merged = details.copyWith(
-        driver: details.driver ?? existing?.driver,
+        clearDriver: shouldClearDriver && details.driver == null,
+        driver: shouldClearDriver && details.driver == null
+            ? null
+            : _mergeDriver(details.driver, existing?.driver),
         plannedPolylinePoints: details.plannedPolylinePoints.length >= 2
             ? details.plannedPolylinePoints
             : existing?.plannedPolylinePoints,
@@ -289,13 +337,34 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
           cancelError: e.message,
         ),
       );
-    } catch (_) {
+    } catch (e) {
       emit(
         state.copyWith(
           isCancellingDelivery: false,
-          cancelError: 'Impossible d\'annuler la livraison pour le moment.',
+          cancelError: ApiErrorLocalizer.localizeError(
+            e,
+            fallbackFr: 'Impossible d\'annuler la livraison pour le moment.',
+            fallbackEn: 'Unable to cancel the delivery right now.',
+          ),
         ),
       );
+    }
+  }
+
+  Future<void> _onNearbyDriversRequested(
+    DeliveryNearbyDriversRequested event,
+    Emitter<DeliveryState> emit,
+  ) async {
+    try {
+      final result = await _repository.getNearbyDeliveryDrivers(
+        lat: event.lat,
+        lng: event.lng,
+      );
+      if (result != null) {
+        emit(state.copyWith(nearbyDrivers: result));
+      }
+    } catch (_) {
+      // Silencieux : ne jamais bloquer le parcours devis/commande
     }
   }
 
@@ -305,12 +374,35 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
   ) {
     final current = state.createdOrder;
     if (current == null) return;
+    final normStatus = event.status.toUpperCase().trim();
+    final shouldClearDriver = normStatus == 'SEARCHING' ||
+        normStatus == 'PAYMENT_PENDING' ||
+        normStatus == 'PENDING' ||
+        normStatus == 'NO_DRIVER' ||
+        normStatus == 'EXPIRED' ||
+        normStatus == 'CANCELLED_BY_DRIVER' ||
+        normStatus == 'DRIVER_CANCELLED';
     final updated = current.copyWith(
-      status: event.status.toUpperCase().trim(),
-      driver: event.driver ?? current.driver,
+      status: normStatus,
+      clearDriver: shouldClearDriver && event.driver == null,
+      driver: shouldClearDriver && event.driver == null
+          ? null
+          : _mergeDriver(event.driver, current.driver),
+      cancelReason: event.cancelReason ?? current.cancelReason,
     );
     DeliveryService.lastCreatedOrder = updated;
     emit(state.copyWith(createdOrder: updated));
+  }
+
+  Future<void> _onDriverRatingSubmitted(
+    DeliveryDriverRatingSubmitted event,
+    Emitter<DeliveryState> emit,
+  ) async {
+    await _repository.submitDriverRating(
+      deliveryId: event.deliveryId,
+      rating: event.rating,
+      comment: event.comment,
+    );
   }
 
   void _onRealtimeRouteReceived(
@@ -324,6 +416,7 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
       plannedTraffic: event.traffic.isNotEmpty
           ? event.traffic
           : current.plannedTraffic,
+      hasLiveRoute: true,
     );
     DeliveryService.lastCreatedOrder = updated;
     emit(state.copyWith(createdOrder: updated));

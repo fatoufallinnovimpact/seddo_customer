@@ -8,6 +8,13 @@ class SafetyRepository {
   SafetyRepository({SafetyService? safetyService})
       : _safetyService = safetyService ?? SafetyService();
 
+  List<SafetyContactModel>? get memoryCachedContacts =>
+      SafetyService.memoryCachedContacts;
+
+  Future<List<SafetyContactModel>?> getCachedEmergencyContacts() {
+    return _safetyService.getCachedContacts();
+  }
+
   Future<List<SafetyContactModel>> getEmergencyContacts() {
     return _safetyService.fetchEmergencyContacts();
   }
@@ -23,6 +30,18 @@ class SafetyRepository {
     List<SafetyContactModel> currentList = const [],
   ]) {
     return _safetyService.addEmergencyContact(contact, currentList);
+  }
+
+  Future<List<SafetyContactModel>> updateEmergencyContact(
+    String originalIdOrPhone,
+    SafetyContactModel updatedContact, [
+    List<SafetyContactModel> currentList = const [],
+  ]) {
+    return _safetyService.updateEmergencyContact(
+      originalIdOrPhone,
+      updatedContact,
+      currentList,
+    );
   }
 
   Future<List<SafetyContactModel>> deleteEmergencyContact(

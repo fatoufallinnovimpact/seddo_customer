@@ -32,13 +32,14 @@ class UserLocationStorage {
   static void resetCache() {
     cached = null;
     _reverseGeocodeMemoryCache.clear();
+    PlacesService.clearReverseGeocodeCache();
   }
 
-  /// Cache mémoire des reverse geocodes indexé par coordonnées arrondies (~100m)
+  /// Cache mémoire des reverse geocodes indexé par coordonnées arrondies (~11m)
   static final Map<String, ({String short, String details})> _reverseGeocodeMemoryCache = {};
 
   static String _coordKey(double lat, double lng) =>
-      '${lat.toStringAsFixed(3)}_${lng.toStringAsFixed(3)}';
+      '${lat.toStringAsFixed(4)}_${lng.toStringAsFixed(4)}';
 
   /// Vérifie si le libellé correspond à une adresse de rue précise (ex: "77 Rue 4", "Rue PE 34", "Avenue...")
   /// et NON à un quartier générique ou une commune (ex: "Fann-Point E-Amitié", "Point E", "Fann Hock").
@@ -88,11 +89,7 @@ class UserLocationStorage {
         lower == 'dakar, sénégal' ||
         lower == 'dakar, senegal' ||
         lower.contains('gy 113') ||
-        lower.contains('gy-113') ||
-        lower.contains('voie de degagement') ||
-        lower.contains('voie de dégagement') ||
-        lower.contains('vdn') ||
-        lower.contains('autoroute')) {
+        lower.contains('gy-113')) {
       return false;
     }
 
@@ -186,10 +183,7 @@ class UserLocationStorage {
 
       if (short != null &&
           (short.toLowerCase().contains('gy 113') ||
-              short.toLowerCase().contains('gy-113') ||
-              short.toLowerCase().contains('voie de degagement') ||
-              short.toLowerCase().contains('voie de dégagement') ||
-              short.toLowerCase().contains('vdn'))) {
+              short.toLowerCase().contains('gy-113'))) {
         await prefs.remove(_keyAddressShort);
         await prefs.remove(_keyAddressDetails);
         cached = null;

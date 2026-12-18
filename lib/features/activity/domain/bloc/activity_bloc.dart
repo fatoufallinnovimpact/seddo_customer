@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/activity/data/models/activity_item_model.dart';
 import 'package:seddo/features/activity/data/repositories/activity_repository.dart';
@@ -69,7 +70,7 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
         ),
       );
     } catch (e) {
-      emit(ActivityErrorState(e.toString()));
+      emit(ActivityErrorState(ApiErrorLocalizer.localizeError(e)));
     }
   }
 

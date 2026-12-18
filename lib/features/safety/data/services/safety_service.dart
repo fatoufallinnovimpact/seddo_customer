@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:seddo/core/network/api_client.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/safety/data/models/safety_contact_model.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
@@ -17,6 +18,9 @@ import 'package:seddo/features/ride/data/services/ride_service.dart';
 /// Includes robust local caching in SharedPreferences.
 class SafetyService {
   static const String _storageKey = 'seddo_emergency_contacts';
+  static List<SafetyContactModel>? _memoryCache;
+  static Future<void>? _ongoingPreload;
+
   final Dio _dio;
   final SharedPreferences? _prefs;
 
@@ -26,8 +30,49 @@ class SafetyService {
   ])  : _prefs = prefs,
         _dio = dio ?? ApiClient().dio;
 
+  /// Accès synchrone au cache mémoire pour hydrater l'écran Sécurité dès la frame 0
+  /// sans aucun spinner ni latence perçue.
+  static List<SafetyContactModel>? get memoryCachedContacts =>
+      _memoryCache != null ? List<SafetyContactModel>.unmodifiable(_memoryCache!) : null;
+
+  /// Réinitialise le cache mémoire (ex: déconnexion ou tests).
+  static void clearMemoryCache() {
+    _memoryCache = null;
+  }
+
+  /// Précharge silencieusement les contacts (cache local puis API) en arrière-plan
+  /// au démarrage ou à l'ouverture du menu pour que la page Sécurité soit instantanée.
+  static Future<void> preload() {
+    if (_ongoingPreload != null) return _ongoingPreload!;
+    final service = SafetyService();
+    _ongoingPreload = () async {
+      try {
+        await service.getCachedContacts();
+        await service.fetchEmergencyContacts();
+      } catch (_) {
+        // Silencieux : ne jamais bloquer le démarrage ou le drawer
+      } finally {
+        _ongoingPreload = null;
+      }
+    }();
+    return _ongoingPreload!;
+  }
+
   Future<SharedPreferences> _getPrefs() async {
     return _prefs ?? await SharedPreferences.getInstance();
+  }
+
+  /// Retourne immédiatement les contacts déjà en mémoire ou en cache local SharedPreferences.
+  /// Retourne `null` uniquement si aucun cache n'a jamais été enregistré.
+  Future<List<SafetyContactModel>?> getCachedContacts() async {
+    if (_memoryCache != null) {
+      return List<SafetyContactModel>.from(_memoryCache!);
+    }
+    final local = await _getLocalSavedContactsOrNull();
+    if (local != null) {
+      _memoryCache = List<SafetyContactModel>.from(local);
+    }
+    return local;
   }
 
   /// Initial default presets for quick start / offline demo fallback
@@ -93,9 +138,13 @@ class SafetyService {
           '[SafetyService] ⚠️ Erreur GET ${ApiEndpoints.emergencyContacts} ($e), fallback cache local');
     }
 
-    // 2. Fallback to cached contacts in SharedPreferences
-    final cached = await _getLocalSavedContacts();
-    if (cached.isNotEmpty) {
+    // 2. Fallback to cached contacts in memory / SharedPreferences
+    if (_memoryCache != null) {
+      return List<SafetyContactModel>.from(_memoryCache!);
+    }
+    final cached = await _getLocalSavedContactsOrNull();
+    if (cached != null) {
+      _memoryCache = List<SafetyContactModel>.from(cached);
       return cached;
     }
 
@@ -103,16 +152,18 @@ class SafetyService {
     return List.from(defaultPresets);
   }
 
-  /// Save the full list locally in SharedPreferences
+  /// Save the full list in memory and locally in SharedPreferences
   Future<void> saveAll(List<SafetyContactModel> contacts) async {
+    _memoryCache = List<SafetyContactModel>.from(contacts);
     final prefs = await _getPrefs();
     final jsonString = jsonEncode(contacts.map((c) => c.toJson()).toList());
     await prefs.setString(_storageKey, jsonString);
   }
 
-  Future<List<SafetyContactModel>> _getLocalSavedContacts() async {
+  Future<List<SafetyContactModel>?> _getLocalSavedContactsOrNull() async {
     try {
       final prefs = await _getPrefs();
+      if (!prefs.containsKey(_storageKey)) return null;
       final String? jsonString = prefs.getString(_storageKey);
 
       if (jsonString != null && jsonString.isNotEmpty) {
@@ -127,12 +178,12 @@ class SafetyService {
             .toList();
       }
     } catch (_) {}
-    return const [];
+    return null;
   }
 
   /// Replaces the list of emergency contacts (max 3):
   /// PUT /v1/users/me/emergency-contacts
-  /// Request body: { "contacts": [ { "name": "...", "phone": "..." } ] }
+  /// Request body: { "contacts": [ { "name": "...", "phone": "...", "email": "..." } ] }
   Future<List<SafetyContactModel>> setEmergencyContacts(
     List<SafetyContactModel> contacts,
   ) async {
@@ -169,12 +220,20 @@ class SafetyService {
           list = raw['contacts'] as List<dynamic>;
         }
 
-        if (list != null && list.isNotEmpty) {
+        if (list != null) {
           final serverList = <SafetyContactModel>[];
           for (int i = 0; i < list.length; i++) {
             final item = list[i];
             if (item is Map<String, dynamic>) {
-              serverList.add(SafetyContactModel.fromJson(item, index: i));
+              var parsed = SafetyContactModel.fromJson(item, index: i);
+              // Préserver le lien de parenté local si le backend ne le renvoie pas
+              if (parsed.relationship.isEmpty) {
+                final match = capped.where((c) => c.phone.trim() == parsed.phone.trim());
+                if (match.isNotEmpty && match.first.relationship.isNotEmpty) {
+                  parsed = parsed.copyWith(relationship: match.first.relationship);
+                }
+              }
+              serverList.add(parsed);
             }
           }
           await saveAll(serverList);
@@ -184,7 +243,13 @@ class SafetyService {
     } catch (e) {
       debugPrint(
           '[SafetyService] ⚠️ Échec PUT ${ApiEndpoints.emergencyContacts} ($e)');
-      rethrow;
+      throw Exception(
+        ApiErrorLocalizer.localizeError(
+          e,
+          fallbackFr: 'Impossible de mettre à jour vos contacts d\'urgence. Veuillez réessayer.',
+          fallbackEn: 'Unable to update your emergency contacts. Please try again.',
+        ),
+      );
     }
 
     await saveAll(capped);
@@ -200,6 +265,26 @@ class SafetyService {
       throw Exception('Max emergency contacts limit reached');
     }
     final updated = [...currentList, contact];
+    return setEmergencyContacts(updated);
+  }
+
+  /// Updates an existing emergency contact in place and syncs via PUT /v1/users/me/emergency-contacts
+  Future<List<SafetyContactModel>> updateEmergencyContact(
+    String originalIdOrPhone,
+    SafetyContactModel updatedContact,
+    List<SafetyContactModel> currentList,
+  ) async {
+    var replaced = false;
+    final updated = currentList.map((c) {
+      if (!replaced && (c.id == originalIdOrPhone || c.phone == originalIdOrPhone)) {
+        replaced = true;
+        return updatedContact.copyWith(avatarThemeIndex: c.avatarThemeIndex);
+      }
+      return c;
+    }).toList();
+    if (!replaced) {
+      updated.add(updatedContact);
+    }
     return setEmergencyContacts(updated);
   }
 
@@ -248,7 +333,13 @@ class SafetyService {
         return response.statusCode == 200 || response.statusCode == 201;
       } catch (e) {
         debugPrint('[SafetyService] ⚠️ Erreur POST SOS ($e)');
-        rethrow;
+        throw Exception(
+          ApiErrorLocalizer.localizeError(
+            e,
+            fallbackFr: 'Impossible d\'envoyer l\'alerte SOS. Veuillez réessayer.',
+            fallbackEn: 'Unable to send the SOS alert. Please try again.',
+          ),
+        );
       }
     }
 

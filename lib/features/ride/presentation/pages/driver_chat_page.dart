@@ -18,12 +18,14 @@ class DriverChatPage extends StatefulWidget {
   final DriverModel driver;
   final String? rideId;
   final RideService? rideService;
+  final bool leaveRoomOnDispose;
 
   const DriverChatPage({
     super.key,
     required this.driver,
     this.rideId,
     this.rideService,
+    this.leaveRoomOnDispose = true,
   });
 
   @override
@@ -103,7 +105,7 @@ class _DriverChatPageState extends State<DriverChatPage> {
   void dispose() {
     _realtimeChatSub?.cancel();
     _realtimeReconnectSub?.cancel();
-    if (_effectiveRideId.isNotEmpty) {
+    if (widget.leaveRoomOnDispose && _effectiveRideId.isNotEmpty) {
       RealtimeService().leaveRide(_effectiveRideId);
     }
     _pollTimer?.cancel();

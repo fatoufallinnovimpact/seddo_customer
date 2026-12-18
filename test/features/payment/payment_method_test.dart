@@ -55,22 +55,18 @@ void main() {
       await tester.tap(find.text('Open Modal'));
       await tester.pumpAndSettle();
 
-      // Check all 3 payment options exist
+      // Check all 3 payment options exist (no validation button required)
       expect(find.text('Orange Money'), findsOneWidget);
       expect(find.text('Wave'), findsOneWidget);
       expect(find.text('Espèces'), findsOneWidget);
-      expect(find.text('Terminer'), findsOneWidget);
+      expect(find.text('Terminer'), findsNothing);
 
-      // Tap Wave option
+      // Tap Wave option — applies and closes automatically
       await tester.tap(find.text('Wave'));
       await tester.pumpAndSettle();
 
-      // Tap Terminer button
-      await tester.tap(find.text('Terminer'));
-      await tester.pumpAndSettle();
-
-      // Verify modal is closed and service saved WAVE
-      expect(find.text('Terminer'), findsNothing);
+      // Verify modal is closed and service saved WAVE immediately
+      expect(find.text('Wave'), findsNothing);
       expect(PaymentMethodsService().currentCode, 'WAVE');
     });
   });

@@ -45,6 +45,9 @@ class ReceiptPdfService {
   static const PdfColor _pdfWhite = PdfColor.fromInt(0xFFFFFFFF);
   static const PdfColor _pdfBlack = PdfColor.fromInt(0xFF000000);
   static const PdfColor _pdfOrangeMoney = PdfColor.fromInt(0xFFFF6600);
+  static const PdfColor _pdfWaveBlue = PdfColor.fromInt(0xFF00B2FE);
+  static const PdfColor _pdfCashGreen = PdfColor.fromInt(0xFF16A34A);
+  static const PdfColor _pdfNeutralCircle = PdfColor.fromInt(0xFFF3F4F6);
 
   static String _cleanForPdf(String text) {
     return text
@@ -74,26 +77,66 @@ class ReceiptPdfService {
     required String driverRating,
     required String paymentPhone,
     required String orangeRef,
+    String paymentMethodLabel = 'Orange Money',
   }) async {
     final pdf = pw.Document();
 
-    final cleanDepName = _cleanForPdf(departureName);
-    final cleanArrName = _cleanForPdf(arrivalName);
-    final cleanDate = _cleanForPdf('$dateText - $departureTime a $arrivalTime');
-    final cleanStats = _cleanForPdf('$distanceText - $durationText');
+    final cleanDepName = _cleanForPdf(departureName.trim().isNotEmpty ? departureName.trim() : 'Point de depart');
+    final cleanArrName = _cleanForPdf(arrivalName.trim().isNotEmpty ? arrivalName.trim() : 'Destination');
+    final timeRange = (departureTime.trim().isNotEmpty && arrivalTime.trim().isNotEmpty)
+        ? '${departureTime.trim()} a ${arrivalTime.trim()}'
+        : departureTime.trim();
+    final cleanDate = _cleanForPdf(
+      [if (dateText.trim().isNotEmpty) dateText.trim(), if (timeRange.isNotEmpty) timeRange].join(' - '),
+    );
+    final cleanStats = _cleanForPdf(
+      [if (distanceText.trim().isNotEmpty) distanceText.trim(), if (durationText.trim().isNotEmpty) durationText.trim()].join(' - '),
+    );
     final cleanPrice = _cleanForPdf(priceText);
     final cleanRideType = _cleanForPdf('$rideType - prix fixe');
-    final cleanDriverName = _cleanForPdf(driverName);
-    final cleanDriverCar = _cleanForPdf('$driverCar - Note: $driverRating/5');
-    final cleanDriverPlate = _cleanForPdf(driverPlate);
-    final cleanPayment = _cleanForPdf('Orange Money $paymentPhone');
+    final hasDriver = driverName.trim().isNotEmpty &&
+        driverName.trim() != '-' &&
+        !driverName.toLowerCase().contains('aucun');
+    final cleanDriverName =
+        _cleanForPdf(hasDriver ? driverName.trim() : 'Aucun chauffeur assigne');
+    final cleanDriverCar = hasDriver
+        ? _cleanForPdf(
+            [
+              if (driverCar.trim().isNotEmpty && driverCar.trim() != '-')
+                driverCar.trim(),
+              if (driverRating.trim().isNotEmpty && driverRating.trim() != '-')
+                'Note: ${driverRating.trim()}/5',
+            ].join(' - '),
+          )
+        : 'Aucun chauffeur disponible lors de la commande';
+    final hasPlate =
+        hasDriver && driverPlate.trim().isNotEmpty && driverPlate.trim() != '-';
+    final cleanDriverPlate = _cleanForPdf(hasPlate ? driverPlate.trim() : '');
+    final paymentText = paymentPhone.trim().isNotEmpty
+        ? '$paymentMethodLabel ${paymentPhone.trim()}'
+        : paymentMethodLabel;
+    final cleanPayment = _cleanForPdf(paymentText);
     final cleanRef = _cleanForPdf(orangeRef);
 
-    final initials = driverName.trim().isNotEmpty
+    final paymentLower = paymentMethodLabel.toLowerCase();
+    final isWavePayment = paymentLower.contains('wave');
+    final isCashPayment =
+        paymentLower.contains('esp') || paymentLower.contains('cash');
+    final paymentBadgeLabel = isWavePayment
+        ? 'WAVE'
+        : (isCashPayment ? 'CASH' : 'OM');
+    final paymentBadgeBg = isWavePayment
+        ? _pdfWaveBlue
+        : (isCashPayment ? _pdfCashGreen : _pdfBlack);
+    final paymentBadgeTextColor = isWavePayment || isCashPayment
+        ? _pdfWhite
+        : _pdfOrangeMoney;
+
+    final initials = hasDriver
         ? (driverName.trim().length >= 2
             ? driverName.trim().substring(0, 2).toUpperCase()
             : driverName.trim().toUpperCase())
-        : 'MS';
+        : '--';
 
     pdf.addPage(
       pw.Page(
@@ -292,14 +335,14 @@ class ReceiptPdfService {
                     pw.Divider(color: _pdfBorder, thickness: 1),
                     pw.SizedBox(height: 14),
 
-                    // Driver Row
+                    // Driver Row (or clean "Aucun chauffeur assigne")
                     pw.Row(
                       children: [
                         pw.Container(
                           width: 38,
                           height: 38,
-                          decoration: const pw.BoxDecoration(
-                            color: _pdfAvatarBg,
+                          decoration: pw.BoxDecoration(
+                            color: hasDriver ? _pdfAvatarBg : _pdfNeutralCircle,
                             shape: pw.BoxShape.circle,
                           ),
                           child: pw.Center(
@@ -308,7 +351,9 @@ class ReceiptPdfService {
                               style: pw.TextStyle(
                                 fontSize: 13,
                                 fontWeight: pw.FontWeight.bold,
-                                color: _pdfSlateDark,
+                                color: hasDriver
+                                    ? _pdfSlateDark
+                                    : _pdfTextSecondary,
                               ),
                             ),
                           ),
@@ -326,36 +371,39 @@ class ReceiptPdfService {
                                   color: _pdfSlateDark,
                                 ),
                               ),
-                              pw.SizedBox(height: 2),
-                              pw.Text(
-                                cleanDriverCar,
-                                style: const pw.TextStyle(
-                                  fontSize: 11,
-                                  color: _pdfTextSecondary,
+                              if (cleanDriverCar.isNotEmpty) ...[
+                                pw.SizedBox(height: 2),
+                                pw.Text(
+                                  cleanDriverCar,
+                                  style: const pw.TextStyle(
+                                    fontSize: 11,
+                                    color: _pdfTextSecondary,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
-                        pw.Container(
-                          padding: const pw.EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: pw.BoxDecoration(
-                            color: _pdfPlateBg,
-                            borderRadius: pw.BorderRadius.circular(6),
-                          ),
-                          child: pw.Text(
-                            cleanDriverPlate,
-                            style: pw.TextStyle(
-                              color: _pdfWhite,
-                              fontWeight: pw.FontWeight.bold,
-                              fontSize: 11,
-                              letterSpacing: 0.8,
+                        if (hasPlate)
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            decoration: pw.BoxDecoration(
+                              color: _pdfPlateBg,
+                              borderRadius: pw.BorderRadius.circular(6),
+                            ),
+                            child: pw.Text(
+                              cleanDriverPlate,
+                              style: pw.TextStyle(
+                                color: _pdfWhite,
+                                fontWeight: pw.FontWeight.bold,
+                                fontSize: 11,
+                                letterSpacing: 0.8,
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
 
@@ -378,17 +426,17 @@ class ReceiptPdfService {
                           children: [
                             pw.Container(
                               padding: const pw.EdgeInsets.symmetric(
-                                horizontal: 4,
+                                horizontal: 5,
                                 vertical: 2,
                               ),
                               decoration: pw.BoxDecoration(
-                                color: _pdfBlack,
+                                color: paymentBadgeBg,
                                 borderRadius: pw.BorderRadius.circular(3),
                               ),
                               child: pw.Text(
-                                'OM',
+                                paymentBadgeLabel,
                                 style: pw.TextStyle(
-                                  color: _pdfOrangeMoney,
+                                  color: paymentBadgeTextColor,
                                   fontSize: 8,
                                   fontWeight: pw.FontWeight.bold,
                                 ),
@@ -499,6 +547,7 @@ class ReceiptPdfService {
     required String driverRating,
     required String paymentPhone,
     required String orangeRef,
+    String paymentMethodLabel = 'Orange Money',
   }) async {
     try {
       final bytes = await generateReceiptPdfBytes(
@@ -517,9 +566,13 @@ class ReceiptPdfService {
         driverRating: driverRating,
         paymentPhone: paymentPhone,
         orangeRef: orangeRef,
+        paymentMethodLabel: paymentMethodLabel,
       );
 
-      final safeRef = orangeRef.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+      final rawRef = orangeRef.trim().isNotEmpty
+          ? orangeRef.trim()
+          : '${DateTime.now().millisecondsSinceEpoch}';
+      final safeRef = rawRef.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
       final fileName = 'Recu_Seddo_$safeRef.pdf';
       return await saveBytesToDevice(bytes: bytes, fileName: fileName);
     } catch (e) {

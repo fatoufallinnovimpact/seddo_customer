@@ -190,6 +190,13 @@ class FcmService {
         text.contains('introuvable')) {
       return 'NO_DRIVER';
     }
+    if (text.contains('autre coursier') ||
+        text.contains('autre chauffeur') ||
+        text.contains('nouveau coursier') ||
+        text.contains('nouveau chauffeur') ||
+        text.contains('recherche d')) {
+      return 'SEARCHING';
+    }
     if (text.contains('annul')) return 'CANCELLED';
     if (text.contains('est arrivé') || text.contains('est arrive')) {
       return 'DRIVER_ARRIVED';

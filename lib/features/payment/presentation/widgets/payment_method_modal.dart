@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -5,15 +7,12 @@ import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 
-/// Modal bottom sheet pour la sélection du mode de paiement,
-/// correspondant exactement à la maquette fournie par l'utilisateur :
+/// Modal bottom sheet pour la sélection instantanée du mode de paiement :
 /// - Titre "Méthode de paiement" avec bouton de fermeture
-/// - 3 options :
-///   * Orange : logo Orange ("orange™"), sous-titre "Paiement par numéro de téléphone ou code QR"
-///   * Wave : logo Wave (Pingouin sur fond cyan), sous-titre "Paiement par numéro de téléphone ou code QR"
-///   * Espèces : billets de banque verts (exactement comme sur la photo)
-/// - Sélecteur radio avec cercle orange et coche blanche (Icons.check) si sélectionné
-/// - Bouton "Terminer" grand format stylisé avec nos tons sobres gris/noir et blanc
+/// - 3 options : Orange Money, Wave, Espèces
+/// - Sélecteur radio avec cercle orange et coche blanche si sélectionné
+/// - La sélection applique et enregistre automatiquement le changement
+///   sans nécessiter de bouton de validation supplémentaire.
 class PaymentMethodModal extends StatefulWidget {
   final String initialCode;
 
@@ -41,7 +40,7 @@ class PaymentMethodModal extends StatefulWidget {
 
 class _PaymentMethodModalState extends State<PaymentMethodModal> {
   late String _selectedCode;
-  bool _isSaving = false;
+  bool _isClosing = false;
 
   @override
   void initState() {
@@ -49,19 +48,19 @@ class _PaymentMethodModalState extends State<PaymentMethodModal> {
     _selectedCode = widget.initialCode.toUpperCase();
   }
 
-  Future<void> _handleConfirm() async {
-    if (_isSaving) return;
-    setState(() => _isSaving = true);
+  void _handleSelect(String code) {
+    if (_isClosing) return;
+    setState(() {
+      _selectedCode = code;
+      _isClosing = true;
+    });
 
-    try {
-      await PaymentMethodsService().selectPaymentMethod(_selectedCode);
-      if (mounted) {
-        Navigator.of(context).pop(_selectedCode);
-      }
-    } catch (_) {
-      if (mounted) {
-        Navigator.of(context).pop(_selectedCode);
-      }
+    // Met à jour selectedCodeNotifier immédiatement (synchrone) et
+    // enregistre en local + backend sans bloquer la fermeture de la modal.
+    unawaited(PaymentMethodsService().selectPaymentMethod(code));
+
+    if (mounted) {
+      Navigator.of(context).pop(code);
     }
   }
 
@@ -169,45 +168,7 @@ class _PaymentMethodModalState extends State<PaymentMethodModal> {
             fit: BoxFit.contain,
           ),
 
-          const SizedBox(height: 28),
-
-          // Bouton "Terminer"
-          // Stylisé selon les tons sobres gris/noir et blanc demandés par l'utilisateur
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: _isSaving ? null : _handleConfirm,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.buttonBlack,
-                foregroundColor: AppColors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: _isSaving
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.white,
-                        ),
-                      ),
-                    )
-                  : Text(
-                      'Terminer',
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.white,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-            ),
-          ),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -223,11 +184,7 @@ class _PaymentMethodModalState extends State<PaymentMethodModal> {
     final isSelected = _selectedCode == code;
 
     return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedCode = code;
-        });
-      },
+      onTap: () => _handleSelect(code),
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),

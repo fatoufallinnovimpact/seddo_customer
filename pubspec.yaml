@@ -2,7 +2,7 @@ name: seddo
 description: "A new Flutter project."
 publish_to: 'none' 
 
-version: 1.0.0+35
+version: 1.0.0+36
 
 environment:
   sdk: ^3.12.2
@@ -74,8 +74,11 @@ flutter:
     - assets/images/fr.jpg
     - assets/images/images.png
     - assets/images/livcarnodimensions.png
+    - assets/images/licar.png
+    - assets/images/lika.png
     - assets/images/livraison.png
     - assets/images/livrcar.png
+    - assets/images/livreur.png
     - assets/images/motodim.webp
     - assets/images/motosansdim.png
     - assets/images/onboarding_bg_hd.png

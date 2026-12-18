@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:seddo/core/navigation/slide_page_route.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
@@ -132,7 +133,7 @@ class _RegisterNamePageState extends State<RegisterNamePage> {
       } catch (e) {
         if (mounted) {
           setState(() => _isLoading = false);
-          final message = e.toString().replaceFirst('Exception: ', '');
+          final message = ApiErrorLocalizer.localizeError(e);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(message),

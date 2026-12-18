@@ -12,30 +12,39 @@ import 'package:seddo/core/utils/app_constants.dart';
 /// 2. Appeler par téléphone (Numéroteur cellulaire physique via url_launcher)
 class DeliveryCallCourierModal extends StatelessWidget {
   final DriverModel driver;
+  final String? rideId;
 
   const DeliveryCallCourierModal({
     super.key,
     required this.driver,
+    this.rideId,
   });
 
   static Future<void> show(
     BuildContext context, {
     required DriverModel driver,
+    String? rideId,
   }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.transparent,
-      builder: (_) => DeliveryCallCourierModal(driver: driver),
+      builder: (_) => DeliveryCallCourierModal(
+        driver: driver,
+        rideId: rideId,
+      ),
     );
   }
 
   Future<void> _callInApp(BuildContext context) async {
     Navigator.of(context).pop();
+    final effectiveRideId = (rideId != null && rideId!.trim().isNotEmpty)
+        ? rideId!.trim()
+        : 'delivery_${driver.id}';
     await InAppCallPage.show(
       context,
       driver: driver,
-      rideId: 'delivery_${driver.id}',
+      rideId: effectiveRideId,
     );
   }
 

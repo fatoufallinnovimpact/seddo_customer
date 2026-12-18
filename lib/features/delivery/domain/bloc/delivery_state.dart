@@ -1,10 +1,12 @@
 import 'package:equatable/equatable.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
+import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_model.dart';
 
 class DeliveryState extends Equatable {
   final bool isLoadingQuote;
   final DeliveryQuoteModel? quote;
+  final NearbyDeliveryDriversResponseModel? nearbyDrivers;
   final String? quoteError;
   final String? quoteErrorCode;
 
@@ -30,10 +32,11 @@ class DeliveryState extends Equatable {
   const DeliveryState({
     this.isLoadingQuote = false,
     this.quote,
+    this.nearbyDrivers,
     this.quoteError,
     this.quoteErrorCode,
     this.selectedCategory = 'moto',
-    this.selectedDelay = 'IN_2H',
+    this.selectedDelay = 'ASAP',
     this.insulatedBag = false,
     this.pickupNote = '',
     this.isSubmittingOrder = false,
@@ -54,6 +57,7 @@ class DeliveryState extends Equatable {
     bool? isLoadingQuote,
     DeliveryQuoteModel? quote,
     bool clearQuote = false,
+    NearbyDeliveryDriversResponseModel? nearbyDrivers,
     String? quoteError,
     String? quoteErrorCode,
     bool clearQuoteError = false,
@@ -78,6 +82,7 @@ class DeliveryState extends Equatable {
     return DeliveryState(
       isLoadingQuote: isLoadingQuote ?? this.isLoadingQuote,
       quote: clearQuote ? null : (quote ?? this.quote),
+      nearbyDrivers: nearbyDrivers ?? this.nearbyDrivers,
       quoteError: clearQuoteError ? null : (quoteError ?? this.quoteError),
       quoteErrorCode:
           clearQuoteError ? null : (quoteErrorCode ?? this.quoteErrorCode),
@@ -106,6 +111,7 @@ class DeliveryState extends Equatable {
   List<Object?> get props => [
         isLoadingQuote,
         quote,
+        nearbyDrivers,
         quoteError,
         quoteErrorCode,
         selectedCategory,

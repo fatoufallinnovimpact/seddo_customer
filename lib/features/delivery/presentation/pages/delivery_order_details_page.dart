@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/map_config.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
@@ -63,7 +64,7 @@ class DeliveryOrderDetailsPage extends StatefulWidget {
     required this.destinationLocation,
     this.pickupDetails,
     this.destinationDetails,
-    this.selectedTimeOption = '2hours',
+    this.selectedTimeOption = 'asap',
     this.courierChoice = 'any',
     this.estimatedPrice = 700,
     this.insulatedBag = false,
@@ -511,6 +512,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
       final refreshed = await bloc.repository.getQuote(
         pickup: _pickupLocation,
         dropoff: _destinationLocation,
+        pickupAddress: _pickupAddress,
         dropoffAddress: _destinationAddress,
         pickupNote: widget.courierNote,
       );
@@ -519,14 +521,6 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
           _currentQuote = refreshed;
         });
       }
-      bloc.add(
-        DeliveryQuoteRequested(
-          pickup: _pickupLocation,
-          dropoff: _destinationLocation,
-          dropoffAddress: _destinationAddress,
-          pickupNote: widget.courierNote,
-        ),
-      );
       return refreshed.optionFor(widget.courierChoice)?.quoteId;
     } catch (_) {
       return existingId;
@@ -675,6 +669,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             DeliveryQuoteRequested(
               pickup: _pickupLocation,
               dropoff: _destinationLocation,
+              pickupAddress: _pickupAddress,
               dropoffAddress: _destinationAddress,
               pickupNote: widget.courierNote,
             ),
@@ -683,7 +678,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.message,
+              ApiErrorLocalizer.localizeMessage(e.message),
               style: GoogleFonts.inter(fontWeight: FontWeight.w600),
             ),
             backgroundColor: AppColors.errorRed,
@@ -698,7 +693,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Impossible de valider la commande. Veuillez réessayer.',
+              ApiErrorLocalizer.localizeError(
+                e,
+                fallbackFr: 'Impossible de valider la commande. Veuillez réessayer.',
+                fallbackEn: 'Unable to confirm the order. Please try again.',
+              ),
               style: GoogleFonts.inter(fontWeight: FontWeight.w600),
             ),
             backgroundColor: AppColors.errorRed,
@@ -746,6 +745,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
               ? await widget.deliveryBloc!.repository.createDelivery(req)
               : await DeliveryService().createDelivery(req);
           DeliveryService.lastCreatedOrder = order;
+          widget.deliveryBloc?.add(DeliveryActiveOrderSeeded(order));
           return order.raw;
         } on DeliveryApiException catch (e) {
           DeliveryService.lastCreateError = {
@@ -756,6 +756,61 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
           return null;
         } catch (_) {
           return null;
+        }
+      },
+      onCheckOrderStatus: (orderId) async {
+        final repo = widget.deliveryBloc?.repository;
+        try {
+          if (orderId.isNotEmpty) {
+            final details = repo != null
+                ? await repo.getDeliveryDetails(orderId)
+                : await DeliveryService().getDeliveryDetails(orderId);
+            DeliveryService.lastCreatedOrder = details;
+            widget.deliveryBloc?.add(DeliveryActiveOrderSeeded(details));
+            return details.raw;
+          }
+        } catch (_) {}
+        try {
+          final current = repo != null
+              ? await repo.getCurrentDelivery()
+              : await DeliveryService().getCurrentDelivery();
+          if (current != null) {
+            DeliveryService.lastCreatedOrder = current;
+            widget.deliveryBloc?.add(DeliveryActiveOrderSeeded(current));
+            return current.raw;
+          }
+        } catch (_) {}
+        return null;
+      },
+      onCancelOrder: (orderId, reason) async {
+        final repo = widget.deliveryBloc?.repository;
+        if (repo != null) {
+          await repo.cancelDelivery(deliveryId: orderId, reason: reason);
+        } else {
+          await DeliveryService().cancelDelivery(
+            deliveryId: orderId,
+            reason: reason,
+          );
+        }
+        widget.deliveryBloc?.add(const DeliveryOrderReset());
+      },
+      onOrderCompleted: (completedData) {
+        final baseOrder = DeliveryService.lastCreatedOrder ??
+            widget.deliveryBloc?.state.createdOrder;
+        final rideObj = completedData['ride'] is Map<String, dynamic>
+            ? completedData['ride'] as Map<String, dynamic>
+            : completedData;
+        final nextStatus =
+            (rideObj['status'] as String? ?? 'SEARCHING').toUpperCase().trim();
+        if (baseOrder != null) {
+          final parsed = DeliveryOrderModel.fromJson(completedData);
+          final synced = (parsed.id.isNotEmpty && parsed.price > 0)
+              ? parsed
+              : baseOrder.copyWith(
+                  status: nextStatus.isNotEmpty ? nextStatus : 'SEARCHING',
+                );
+          DeliveryService.lastCreatedOrder = synced;
+          widget.deliveryBloc?.add(DeliveryActiveOrderSeeded(synced));
         }
       },
     );
@@ -789,6 +844,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
         DeliveryQuoteRequested(
           pickup: _pickupLocation,
           dropoff: _destinationLocation,
+          pickupAddress: _pickupAddress,
           dropoffAddress: _destinationAddress,
           pickupNote: widget.courierNote,
         ),
@@ -947,7 +1003,6 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
           icon: Icons.directions_car_outlined,
           title: 'À l\'entrée',
           subtitle: 'Vous rejoignez le coursier à l\'extérieur',
-          price: '+0 F',
           isSelected: _deliveryMode == 'entrance',
           onTap: () {
             setState(() => _deliveryMode = 'entrance');
@@ -962,10 +1017,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     required IconData icon,
     required String title,
     required String subtitle,
-    required String price,
+    String? price,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final hasPrice = price != null && price.isNotEmpty;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -1007,15 +1063,17 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              price,
-              style: GoogleFonts.inter(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.slateDark,
+            if (hasPrice) ...[
+              const SizedBox(width: 8),
+              Text(
+                price,
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.slateDark,
+                ),
               ),
-            ),
+            ],
             const SizedBox(width: 12),
             Container(
               width: 24,

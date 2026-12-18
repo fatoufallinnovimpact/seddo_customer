@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/network/api_client.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/base_url.dart';
 import 'package:seddo/features/home/data/models/home_suggestions_model.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
@@ -190,8 +191,15 @@ class RideService {
             e.error is SocketException) {
           lastCreateRideError = {
             'code': 'NO_CONNECTION',
-            'message':
-                'Aucune connexion Internet. Veuillez vérifier votre connexion et réessayer.',
+            'message': ApiErrorLocalizer.localize(
+              code: 'NO_CONNECTION',
+            ),
+          };
+        } else if (lastCreateRideError != null) {
+          lastCreateRideError = {
+            ...lastCreateRideError!,
+            if (e.response?.statusCode != null)
+              'statusCode': e.response!.statusCode,
           };
         }
 
@@ -291,8 +299,9 @@ class RideService {
         if (e is SocketException || e is TimeoutException) {
           lastCreateRideError = {
             'code': 'NO_CONNECTION',
-            'message':
-                'Aucune connexion Internet. Veuillez vérifier votre connexion et réessayer.',
+            'message': ApiErrorLocalizer.localize(
+              code: 'NO_CONNECTION',
+            ),
           };
         }
       }
@@ -642,7 +651,13 @@ class RideService {
       } else {
         debugPrint('[RideService] ⚠️ Erreur inattendue POST SOS: $e');
       }
-      rethrow;
+      throw Exception(
+        ApiErrorLocalizer.localizeError(
+          e,
+          fallbackFr: 'Impossible d\'envoyer l\'alerte SOS. Veuillez réessayer.',
+          fallbackEn: 'Unable to send the SOS alert. Please try again.',
+        ),
+      );
     }
     return false;
   }
@@ -805,12 +820,29 @@ class RideService {
   }
 
   static final Map<String, Map<String, dynamic>> _rideDetailsCache = {};
+  static final Set<String> _fullDetailCachedIds = {};
+  static final Map<String, Future<Map<String, dynamic>?>> _inFlightDetailFetches = {};
 
-  /// Enregistre les détails d'une course en cache mémoire pour accès instantané sans requête
-  static void cacheRideDetails(String id, Map<String, dynamic> data) {
-    if (id.isNotEmpty) {
-      _rideDetailsCache[id] = data;
+  /// Enregistre les détails d'une course en cache mémoire pour accès instantané sans requête.
+  /// Ne laisse jamais un résumé partiel écraser des détails complets déjà chargés.
+  static void cacheRideDetails(
+    String id,
+    Map<String, dynamic> data, {
+    bool isFullDetail = false,
+  }) {
+    if (id.isEmpty) return;
+    if (!isFullDetail && _fullDetailCachedIds.contains(id)) return;
+    _rideDetailsCache[id] = data;
+    if (isFullDetail) {
+      _fullDetailCachedIds.add(id);
     }
+  }
+
+  /// Indique si les détails complets (GET /v1/rides/{id}) sont déjà prêts en mémoire.
+  static bool hasFullCachedRideDetails(String id) {
+    return id.isNotEmpty &&
+        _fullDetailCachedIds.contains(id) &&
+        _rideDetailsCache.containsKey(id);
   }
 
   /// Récupère les détails synchrones de la course depuis le cache mémoire (0 ms)
@@ -818,17 +850,30 @@ class RideService {
     return _rideDetailsCache[id];
   }
 
+  /// Précharge silencieusement GET /v1/rides/{id} en mémoire (dédupliqué) pour un affichage instantané sans flash.
+  Future<Map<String, dynamic>?> prefetchRideDetails(String id) {
+    if (id.isEmpty) return Future.value(null);
+    if (hasFullCachedRideDetails(id)) {
+      return Future.value(_rideDetailsCache[id]);
+    }
+    final inFlight = _inFlightDetailFetches[id];
+    if (inFlight != null) return inFlight;
+
+    final future = _fetchAndCacheRideDetails(id).whenComplete(() {
+      _inFlightDetailFetches.remove(id);
+    });
+    _inFlightDetailFetches[id] = future;
+    return future;
+  }
+
   /// GET /v1/rides/{id}
   /// Détail d’une course : vue client (chauffeur, code de départ, paiement, remboursement) ou vue chauffeur (gain net).
   Future<Map<String, dynamic>?> getRideDetails(String id) async {
-    // Si disponible en cache mémoire, renvoyer instantanément pour une réactivité 100% fluide
-    final cached = _rideDetailsCache[id];
-    if (cached != null) {
-      // Rafraîchir en arrière-plan sans bloquer
-      _fetchAndCacheRideDetails(id);
-      return cached;
+    // Si les détails complets sont déjà en mémoire, les renvoyer instantanément
+    if (hasFullCachedRideDetails(id)) {
+      return _rideDetailsCache[id];
     }
-    return _fetchAndCacheRideDetails(id);
+    return prefetchRideDetails(id);
   }
 
   Future<Map<String, dynamic>?> _fetchAndCacheRideDetails(String id) async {
@@ -849,7 +894,7 @@ class RideService {
             : response.data as Map<String, dynamic>;
         debugPrint(
             '[RideService] ✅ Détail de la course reçu: id=$id, status=${data['status']}, code=${data['code'] ?? data['startCode'] ?? data['departureCode']}');
-        _rideDetailsCache[id] = data;
+        cacheRideDetails(id, data, isFullDetail: true);
         return data;
       }
     } catch (e) {

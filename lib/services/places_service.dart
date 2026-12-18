@@ -376,9 +376,11 @@ class PlacesService {
     var cleanRoute = route.trim();
     var number = streetNumber?.trim();
 
-    // Si cleanRoute commence déjà par un numéro (ex: "52 Rue GY 113" -> number="52", route="Rue GY 113")
-    final prefixMatch = RegExp(r'^(\d+)\s*,?\s*(?:Rue|Av|Avenue|Bd|Boulevard)\b', caseSensitive: false)
-        .firstMatch(cleanRoute);
+    // Si cleanRoute commence déjà par un numéro (ex: "52 Rue GY 113" ou "1340 LIB 307")
+    final prefixMatch = RegExp(
+      r'^(\d+)\s*,?\s*(?:Rue|Av|Avenue|Bd|Boulevard|(?:LIB|GY|PE|FN|HLM|MZ|DK|SC|YF|DD|OKM|NG|AL|PA|CA|GD)[ -]?\d+)\b',
+      caseSensitive: false,
+    ).firstMatch(cleanRoute);
     if (prefixMatch != null) {
       number ??= prefixMatch.group(1);
       cleanRoute = cleanRoute.substring(prefixMatch.group(1)!.length).trim();
@@ -416,7 +418,17 @@ class PlacesService {
         lower.startsWith('allée') ||
         lower.startsWith('allee') ||
         lower.startsWith('impasse') ||
-        RegExp(r'\b(?:LIB|GY|PE|FN|HLM|MZ|DK)[ -]?\d+\b', caseSensitive: false).hasMatch(route);
+        RegExp(
+          r'\b(?:LIB|GY|PE|FN|HLM|MZ|DK|SC|YF|DD|OKM|NG|AL|PA|CA|GD)[ -]?\d+[A-Z]?\b',
+          caseSensitive: false,
+        ).hasMatch(route);
+  }
+
+  static String _normalizeRouteKey(String route) {
+    return route
+        .toLowerCase()
+        .replaceFirst(RegExp(r'^(?:rue|rte|route|av\.?|avenue|bd|boulevard)\s+'), '')
+        .replaceAll(RegExp(r'[\s\-_]+'), '');
   }
 
   /// Vérifie si le nom de rue est cohérent avec le quartier détecté à Dakar
@@ -442,10 +454,35 @@ class PlacesService {
     return true;
   }
 
+  /// Cache mémoire court terme (~11m, 5 min) pour éviter les bascules aléatoires
+  /// Google Geocoding <-> Nominatim sur une même position GPS.
+  static final Map<String, ({PlaceSearchResult result, DateTime savedAt})>
+      _reverseGeocodeCache = {};
+
+  static void clearReverseGeocodeCache() => _reverseGeocodeCache.clear();
+
   /// Reverse geocode coordinates (lat, lng) to a clean human-readable exact street address
   Future<PlaceSearchResult> reverseGeocode(double lat, double lng) async {
+    final cacheKey = '${lat.toStringAsFixed(4)}_${lng.toStringAsFixed(4)}';
+    final cachedEntry = _reverseGeocodeCache[cacheKey];
+    if (cachedEntry != null &&
+        DateTime.now().difference(cachedEntry.savedAt).inMinutes < 5) {
+      return cachedEntry.result;
+    }
+
     await _ensureRemoteKeysLoaded();
     final key = effectiveApiKey;
+
+    PlaceSearchResult cacheAndReturn(PlaceSearchResult result) {
+      _reverseGeocodeCache[cacheKey] = (
+        result: result,
+        savedAt: DateTime.now(),
+      );
+      if (_reverseGeocodeCache.length > 60) {
+        _reverseGeocodeCache.remove(_reverseGeocodeCache.keys.first);
+      }
+      return result;
+    }
 
     // 1. Google Maps Geocoding API officiel
     try {
@@ -458,8 +495,8 @@ class PlacesService {
           'language': 'fr',
         },
         options: Options(
-          sendTimeout: const Duration(seconds: 5),
-          receiveTimeout: const Duration(seconds: 5),
+          sendTimeout: const Duration(seconds: 6),
+          receiveTimeout: const Duration(seconds: 6),
         ),
       );
 
@@ -574,21 +611,30 @@ class PlacesService {
               bestPremise = itemPremise;
               bestRouteIsExpressway = itemIsExpress;
             }
-            // 3. Compléter le numéro si c'est la même rue
-            else if (itemRoute.toLowerCase() == bestRoute.toLowerCase() &&
+            // 3. Compléter le numéro si c'est la même rue (ex: "Rue LIB-307" == "LIB 307")
+            else if (_normalizeRouteKey(itemRoute) == _normalizeRouteKey(bestRoute) &&
                 bestStreetNumber == null &&
                 itemStreetNumber != null) {
               bestStreetNumber = itemStreetNumber;
             }
 
-            // Extraire un éventuel numéro en tête du formatted_address (ex: "561 Rue LIB 42")
+            // Extraire un éventuel numéro en tête ou après la rue dans formatted_address
+            // (ex: "561 Rue LIB 42", "1340 LIB 307", "LIB 307, 1340")
             if (bestStreetNumber == null && bestRoute != null) {
               final prefixNumMatch = RegExp(
-                r'^(\d+)\s*,?\s*(?:Rue|Av|Avenue|Bd|Boulevard)\b',
+                r'^(\d{1,5})\s*,?\s*(?:Rue|Av|Avenue|Bd|Boulevard|' +
+                    RegExp.escape(bestRoute) +
+                    r')\b',
+                caseSensitive: false,
+              ).firstMatch(formatted);
+              final suffixNumMatch = RegExp(
+                RegExp.escape(bestRoute) + r'\s*,\s*(\d{1,5})\b',
                 caseSensitive: false,
               ).firstMatch(formatted);
               if (prefixNumMatch != null) {
                 bestStreetNumber = prefixNumMatch.group(1);
+              } else if (suffixNumMatch != null) {
+                bestStreetNumber = suffixNumMatch.group(1);
               }
             }
           }
@@ -600,7 +646,7 @@ class PlacesService {
           for (final item in results) {
             final formatted = item['formatted_address'] as String? ?? '';
             final streetMatch = RegExp(
-              r'\b((?:Rue|Avenue|Av\.|Boulevard|Bd|Route|Rte)\s+[A-Za-z0-9\-_]+(?:\s+[A-Za-z0-9\-_]+)?)',
+              r'\b((?:Rue|Avenue|Av\.|Boulevard|Bd|Route|Rte)\s+[A-Za-z0-9\-_]+(?:\s+[A-Za-z0-9\-_]+)?|(?:LIB|GY|PE|FN|HLM|MZ|DK|SC|YF|DD|OKM|NG|AL|PA|CA|GD)[ -]?\d+[A-Z]?)\b',
               caseSensitive: false,
             ).firstMatch(formatted);
             if (streetMatch != null) {
@@ -615,11 +661,11 @@ class PlacesService {
                 if (bestRoute == null || (bestRouteIsExpressway && !isExpressway(candidate))) {
                   bestRoute = candidate;
                   bestRouteIsExpressway = isExpressway(candidate);
-                  final numMatch = RegExp(r'\b(\d{1,4})\s*,\s*' + RegExp.escape(candidate))
+                  final numMatch = RegExp(r'\b(\d{1,5})\s*,\s*' + RegExp.escape(candidate))
                           .firstMatch(formatted) ??
-                      RegExp(r'\b(\d{1,4})\s+' + RegExp.escape(candidate))
+                      RegExp(r'\b(\d{1,5})\s+' + RegExp.escape(candidate))
                           .firstMatch(formatted) ??
-                      RegExp(RegExp.escape(candidate) + r'[\s,]+(\d{1,4})\b')
+                      RegExp(RegExp.escape(candidate) + r'[\s,]+(\d{1,5})\b')
                           .firstMatch(formatted);
                   if (numMatch != null) {
                     bestStreetNumber = numMatch.group(1);
@@ -659,30 +705,53 @@ class PlacesService {
         }
 
         // Construction du sous-titre selon la hiérarchie Yango :
-        // Ex: "Sicap Liberte, Grand Dakar, Département de Dakar"
+        // Ex: "Sicap Liberté, Grand Dakar, Département de Dakar"
+        String normLabel(String value) => value
+            .toLowerCase()
+            .replaceAll(RegExp(r'[éèêë]'), 'e')
+            .replaceAll(RegExp(r'[àâä]'), 'a')
+            .replaceAll(RegExp(r'[îï]'), 'i')
+            .replaceAll(RegExp(r'[ôö]'), 'o')
+            .replaceAll(RegExp(r'[ùûü]'), 'u')
+            .replaceAll('ç', 'c')
+            .replaceAll('œ', 'oe')
+            .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+            .trim();
+
         String buildSecondary({String? excludeMain}) {
           final parts = <String>[];
+          final normExclude = excludeMain != null ? normLabel(excludeMain) : null;
           void add(String? s) {
             if (s == null) return;
             final t = s.trim();
             if (t.isEmpty) return;
-            if (excludeMain != null && t.toLowerCase() == excludeMain.toLowerCase()) return;
-            if (parts.any((p) => p.toLowerCase() == t.toLowerCase())) return;
+            final nt = normLabel(t);
+            if (nt.isEmpty) return;
+            if (normExclude != null && nt == normExclude) return;
+            if (parts.any((p) => normLabel(p) == nt)) return;
             parts.add(t);
           }
 
-          // 1. Quartier précis (ex: Sicap Liberte, Point E, Fann Hock)
+          // 1. Quartier précis (ex: Sicap Liberté, Point E, Fann Hock)
           add(district);
 
           // 2. Commune d'arrondissement (ex: Grand Dakar, Dakar Plateau)
-          if (bestSublocality != null &&
-              (district == null || !bestSublocality!.toLowerCase().contains(district.toLowerCase()))) {
-            add(bestSublocality);
+          // Ignorer les doublons d'accents/tirets (ex: "Sicap-Liberté" / "Sicap Liberte" vs "Sicap Liberté")
+          if (bestSublocality != null) {
+            final normSub = normLabel(bestSublocality);
+            final normDist = district != null ? normLabel(district) : '';
+            final isDuplicateDistrict = normDist.isNotEmpty &&
+                (normSub == normDist ||
+                    normSub.contains(normDist) ||
+                    normDist.contains(normSub));
+            if (!isDuplicateDistrict) {
+              add(bestSublocality);
+            }
           }
 
           // 3. Département / Division administrative 2 (ex: Département de Dakar)
-          if (bestAdminArea2 != null && bestAdminArea2!.isNotEmpty) {
-            final admin2 = bestAdminArea2!;
+          if (bestAdminArea2 != null && bestAdminArea2.isNotEmpty) {
+            final admin2 = bestAdminArea2;
             if (isSenegal &&
                 (admin2.toLowerCase() == 'dakar' ||
                     admin2.toLowerCase() == 'région de dakar')) {
@@ -690,7 +759,7 @@ class PlacesService {
             } else {
               add(admin2);
             }
-          } else if (bestLocality != null && bestLocality!.isNotEmpty) {
+          } else if (bestLocality != null && bestLocality.isNotEmpty) {
             add(bestLocality);
           } else if (isSenegal && !parts.any((p) => p.toLowerCase().contains('dakar'))) {
             add('Département de Dakar');
@@ -719,14 +788,17 @@ class PlacesService {
           );
           final cleanSec = buildSecondary(excludeMain: cleanMain);
           final full = '$cleanMain, $cleanSec';
+          debugPrint('[PlacesService] ✅ Adresse résolue: "$cleanMain" | "$cleanSec"');
 
-          return PlaceSearchResult(
-            id: 'geo_${lat.toStringAsFixed(5)}_${lng.toStringAsFixed(5)}',
-            mainText: cleanMain,
-            secondaryText: cleanSec,
-            fullAddress: full,
-            latitude: lat,
-            longitude: lng,
+          return cacheAndReturn(
+            PlaceSearchResult(
+              id: 'geo_${lat.toStringAsFixed(5)}_${lng.toStringAsFixed(5)}',
+              mainText: cleanMain,
+              secondaryText: cleanSec,
+              fullAddress: full,
+              latitude: lat,
+              longitude: lng,
+            ),
           );
         }
 
@@ -736,13 +808,15 @@ class PlacesService {
           final cleanSec = buildSecondary(excludeMain: cleanMain);
           final full = '$cleanMain, $cleanSec';
 
-          return PlaceSearchResult(
-            id: 'geo_${lat.toStringAsFixed(5)}_${lng.toStringAsFixed(5)}',
-            mainText: cleanMain,
-            secondaryText: cleanSec,
-            fullAddress: full,
-            latitude: lat,
-            longitude: lng,
+          return cacheAndReturn(
+            PlaceSearchResult(
+              id: 'geo_${lat.toStringAsFixed(5)}_${lng.toStringAsFixed(5)}',
+              mainText: cleanMain,
+              secondaryText: cleanSec,
+              fullAddress: full,
+              latitude: lat,
+              longitude: lng,
+            ),
           );
         }
 
@@ -756,13 +830,15 @@ class PlacesService {
           final cleanSec = buildSecondary(excludeMain: cleanMain);
           final full = '$cleanMain, $cleanSec';
 
-          return PlaceSearchResult(
-            id: 'geo_${lat.toStringAsFixed(5)}_${lng.toStringAsFixed(5)}',
-            mainText: cleanMain,
-            secondaryText: cleanSec,
-            fullAddress: full,
-            latitude: lat,
-            longitude: lng,
+          return cacheAndReturn(
+            PlaceSearchResult(
+              id: 'geo_${lat.toStringAsFixed(5)}_${lng.toStringAsFixed(5)}',
+              mainText: cleanMain,
+              secondaryText: cleanSec,
+              fullAddress: full,
+              latitude: lat,
+              longitude: lng,
+            ),
           );
         }
 
@@ -1213,16 +1289,13 @@ class PlacesService {
       return 'Mermoz';
     }
 
-    // 4. Sicap - Liberté
+    // 4. Sicap - Liberté (conserver "Sicap Liberté" comme Yango ; ne forcer "Liberté 6 Extension" que si explicitement renvoyé)
+    if (lower.contains('liberte 6') || lower.contains('liberté 6')) {
+      return lower.contains('extension') ? 'Liberté 6 Extension' : 'Liberté 6';
+    }
     if (lower.contains('sicap') &&
         (lower.contains('liberté') || lower.contains('liberte'))) {
-      if (lowerRoute.contains('lib') || (lat != null && lat >= 14.723)) {
-        return 'Liberté 6 Extension';
-      }
       return 'Sicap Liberté';
-    }
-    if (lower.contains('liberte 6') || lower.contains('liberté 6')) {
-      return 'Liberté 6 Extension';
     }
     if (lower.contains('sicap')) {
       return 'Sicap Liberté';

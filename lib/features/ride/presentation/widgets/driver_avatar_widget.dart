@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class DriverAvatarHelper {
   static String? _cachedToken;
   static final Map<String, Uint8List> _bytesCache = {};
+  static final Map<String, Future<Uint8List?>> _inFlightFetches = {};
 
   static Future<String?> getToken() async {
     if (_cachedToken != null && _cachedToken!.isNotEmpty) return _cachedToken;
@@ -62,6 +63,7 @@ class DriverAvatarHelper {
 
   static void clearCache() {
     _bytesCache.clear();
+    _inFlightFetches.clear();
     _cachedToken = null;
   }
 
@@ -83,25 +85,66 @@ class DriverAvatarHelper {
       return null;
     }
 
-    try {
-      final service = rideService ?? RideService();
-      final bytes = await service.getPartyPhoto(
-        rideId: effectiveRideId ?? '',
-        party: 'driver',
-        explicitUrl: cleanPhoto,
-      );
+    final dedupeKey = (cleanPhoto != null && cleanPhoto.isNotEmpty)
+        ? cleanPhoto
+        : 'ride_$effectiveRideId';
 
-      if (bytes != null && bytes.isNotEmpty) {
-        if (photoUrl != null && photoUrl.trim().isNotEmpty) {
-          _bytesCache[photoUrl.trim()] = bytes;
+    if (rideService == null && _inFlightFetches.containsKey(dedupeKey)) {
+      return _inFlightFetches[dedupeKey];
+    }
+
+    Future<Uint8List?> runFetch() async {
+      try {
+        final service = rideService ?? RideService();
+        final bytes = await service.getPartyPhoto(
+          rideId: effectiveRideId ?? '',
+          party: 'driver',
+          explicitUrl: cleanPhoto,
+        );
+
+        if (bytes != null && bytes.isNotEmpty) {
+          if (cleanPhoto != null && cleanPhoto.isNotEmpty) {
+            _bytesCache[cleanPhoto] = bytes;
+          }
+          if (effectiveRideId != null && effectiveRideId.isNotEmpty) {
+            _bytesCache['ride_$effectiveRideId'] = bytes;
+          }
+          return bytes;
         }
-        if (effectiveRideId != null && effectiveRideId.isNotEmpty) {
-          _bytesCache['ride_$effectiveRideId'] = bytes;
-        }
-        return bytes;
-      }
-    } catch (_) {}
-    return null;
+      } catch (_) {}
+      return null;
+    }
+
+    if (rideService != null) {
+      return runFetch();
+    }
+
+    final future = runFetch().whenComplete(() {
+      _inFlightFetches.remove(dedupeKey);
+    });
+    _inFlightFetches[dedupeKey] = future;
+    return future;
+  }
+
+  /// Précharge la photo en mémoire et la décode dans l'ImageCache Flutter
+  /// afin qu'elle s'affiche instantanément sur la première frame sans aucun flash.
+  static Future<void> preloadAndPrecache(
+    BuildContext? context, {
+    String? photoUrl,
+    String? rideId,
+  }) async {
+    final bytes = await fetchDriverPhoto(
+      photoUrl: photoUrl,
+      rideId: rideId,
+    );
+    if (bytes != null &&
+        bytes.isNotEmpty &&
+        context != null &&
+        context.mounted) {
+      try {
+        await precacheImage(MemoryImage(bytes), context);
+      } catch (_) {}
+    }
   }
 }
 
@@ -156,6 +199,13 @@ class _DriverAvatarWidgetState extends State<DriverAvatarWidget> {
   void didUpdateWidget(covariant DriverAvatarWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.photoUrl != oldWidget.photoUrl || widget.rideId != oldWidget.rideId) {
+      final cached = DriverAvatarHelper.getCached(
+        photoUrl: widget.photoUrl,
+        rideId: widget.rideId,
+      );
+      if (cached != null) {
+        _imageBytes = cached;
+      }
       _loadPhotoAndToken();
     }
   }
@@ -192,6 +242,11 @@ class _DriverAvatarWidgetState extends State<DriverAvatarWidget> {
   Widget build(BuildContext context) {
     final resolvedUrl = DriverAvatarHelper.resolveUrl(widget.photoUrl, widget.rideId);
     final initials = _getInitials();
+    final cachedBytes = _imageBytes ??
+        DriverAvatarHelper.getCached(
+          photoUrl: widget.photoUrl,
+          rideId: widget.rideId,
+        );
 
     final initialsWidget = Center(
       child: Text(
@@ -206,36 +261,33 @@ class _DriverAvatarWidgetState extends State<DriverAvatarWidget> {
     );
 
     Widget imageContent;
-    if (_imageBytes != null && _imageBytes!.isNotEmpty) {
+    if (cachedBytes != null && cachedBytes.isNotEmpty) {
       imageContent = Image.memory(
-        _imageBytes!,
+        cachedBytes,
+        key: const ValueKey('driver_avatar_memory'),
         width: widget.size,
         height: widget.size,
         fit: BoxFit.cover,
+        gaplessPlayback: true,
         errorBuilder: (context, error, stackTrace) => initialsWidget,
       );
-    } else if (resolvedUrl != null) {
-      // N'appeler Image.network vers notre API que si le jeton d'authentification est prêt,
-      // pour éviter les requêtes non-authentifiées qui provoquent une erreur 401.
-      final isApiUrl = resolvedUrl.contains('/v1/rides/');
-      if (!isApiUrl || (_token != null && _token!.isNotEmpty)) {
-        imageContent = Image.network(
-          resolvedUrl,
-          width: widget.size,
-          height: widget.size,
-          fit: BoxFit.cover,
-          headers: _token != null && _token!.isNotEmpty
-              ? {'Authorization': 'Bearer $_token'}
-              : null,
-          errorBuilder: (context, error, stackTrace) => initialsWidget,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return initialsWidget;
-          },
-        );
-      } else {
-        imageContent = initialsWidget;
-      }
+    } else if (resolvedUrl != null && !resolvedUrl.contains('/v1/rides/')) {
+      imageContent = Image.network(
+        resolvedUrl,
+        key: ValueKey('driver_avatar_net_$resolvedUrl'),
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        headers: _token != null && _token!.isNotEmpty
+            ? {'Authorization': 'Bearer $_token'}
+            : null,
+        errorBuilder: (context, error, stackTrace) => initialsWidget,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return initialsWidget;
+        },
+      );
     } else {
       imageContent = initialsWidget;
     }
@@ -250,7 +302,11 @@ class _DriverAvatarWidgetState extends State<DriverAvatarWidget> {
         boxShadow: widget.boxShadow,
       ),
       child: ClipOval(
-        child: imageContent,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          switchInCurve: Curves.easeOut,
+          child: imageContent,
+        ),
       ),
     );
   }

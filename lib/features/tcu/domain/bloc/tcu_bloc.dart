@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/tcu/data/models/tcu_route_model.dart';
 import 'package:seddo/features/tcu/data/repositories/tcu_repository.dart';
 import 'package:seddo/features/tcu/domain/bloc/tcu_event.dart';
@@ -46,7 +47,7 @@ class TcuBloc extends Bloc<TcuEvent, TcuState> {
         ),
       );
     } catch (e) {
-      emit(TcuErrorState(e.toString()));
+      emit(TcuErrorState(ApiErrorLocalizer.localizeError(e)));
     }
   }
 

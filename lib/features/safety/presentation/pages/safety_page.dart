@@ -2,10 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/safety/domain/bloc/safety_bloc.dart';
-import 'package:seddo/features/safety/presentation/widgets/safety_contacts_section.dart';
+import 'package:seddo/features/safety/presentation/widgets/safety_contacts_entry_card.dart';
 import 'package:seddo/features/safety/presentation/widgets/safety_hero_banner.dart';
 import 'package:seddo/features/safety/presentation/widgets/safety_settings_section.dart';
 import 'package:seddo/features/safety/presentation/widgets/safety_sos_card.dart';
@@ -46,11 +47,20 @@ class _SafetyPageView extends StatelessWidget {
           (current.errorMessage != null &&
               current.errorMessage != previous.errorMessage),
       listener: (context, state) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
         if (state.userFeedbackMessage != null) {
+          final rawMsg = state.userFeedbackMessage!;
+          final feedbackText = rawMsg.startsWith('updated:')
+              ? 'safety.contact_updated'.tr(
+                  args: [rawMsg.substring('updated:'.length)],
+                )
+              : rawMsg.startsWith('safety.')
+                  ? rawMsg.tr()
+                  : 'safety.contact_added'.tr(args: [rawMsg]);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'safety.contact_added'.tr(args: [state.userFeedbackMessage!]),
+                feedbackText,
                 style: GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.w600,
                   color: AppColors.white,
@@ -66,7 +76,7 @@ class _SafetyPageView extends StatelessWidget {
         } else if (state.errorMessage != null) {
           final errorText = state.errorMessage!.startsWith('safety.')
               ? state.errorMessage!.tr()
-              : state.errorMessage!;
+              : ApiErrorLocalizer.localizeMessage(state.errorMessage!);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -106,7 +116,7 @@ class _SafetyPageView extends StatelessWidget {
                       SizedBox(height: AppConstants.spacingLg),
                       SafetySosCard(),
                       SizedBox(height: AppConstants.spacingLg),
-                      SafetyContactsSection(),
+                      SafetyContactsEntryCard(),
                       SizedBox(height: AppConstants.spacingLg),
                       SafetySettingsSection(),
                       SizedBox(height: AppConstants.spacingLg),

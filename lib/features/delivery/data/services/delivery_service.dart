@@ -1,11 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/network/api_client.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
+import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_model.dart';
+import 'package:seddo/features/ride/data/models/ride_share_result_model.dart';
+import 'package:seddo/features/ride/presentation/widgets/driver_avatar_widget.dart';
 
 /// Exception typée renvoyée par les endpoints de livraison (`POST /v1/deliveries/quote` et `POST /v1/deliveries`).
 class DeliveryApiException implements Exception {
@@ -39,6 +44,7 @@ class DeliveryService {
   Future<DeliveryQuoteModel> requestQuote({
     required LatLng pickup,
     required LatLng dropoff,
+    String? pickupAddress,
     String? dropoffAddress,
     String? pickupNote,
   }) async {
@@ -46,6 +52,8 @@ class DeliveryService {
       'pickup': {
         'lat': pickup.latitude,
         'lng': pickup.longitude,
+        if (pickupAddress != null && pickupAddress.trim().isNotEmpty)
+          'address': pickupAddress.trim(),
       },
       'dropoff': {
         'lat': dropoff.latitude,
@@ -58,7 +66,10 @@ class DeliveryService {
     };
 
     try {
-      debugPrint('[DeliveryService] 🚀 POST ${ApiEndpoints.deliveriesQuote}');
+      debugPrint(
+        '[DeliveryService] 🚀 POST ${ApiEndpoints.deliveriesQuote} '
+        'body=${jsonEncode(body)}',
+      );
       final response = await _dio.post(
         ApiEndpoints.deliveriesQuote,
         data: body,
@@ -94,7 +105,10 @@ class DeliveryService {
   ) async {
     final body = request.toJson();
     try {
-      debugPrint('[DeliveryService] 🚀 POST ${ApiEndpoints.deliveries}');
+      debugPrint(
+        '[DeliveryService] 🚀 POST ${ApiEndpoints.deliveries} '
+        'body=${jsonEncode(body)}',
+      );
       final response = await _dio.post(
         ApiEndpoints.deliveries,
         data: body,
@@ -111,7 +125,9 @@ class DeliveryService {
         lastCreatedOrder = order;
         debugPrint(
           '[DeliveryService] ✅ Livraison créée: id=${order.id}, ref=${order.ref}, '
-          'status=${order.status}, price=${order.price} ${order.currency}, code=${order.code}',
+          'category=${order.category}, status=${order.status}, delay=${order.delay}, '
+          'searchStartsAt=${order.searchStartsAt?.toIso8601String()}, '
+          'paymentStatus=${order.payment.status}, price=${order.price} ${order.currency}, code=${order.code}',
         );
         return order;
       }
@@ -157,6 +173,14 @@ class DeliveryService {
           final order = DeliveryOrderModel.fromJson(data);
           if (order.id.isNotEmpty) {
             lastCreatedOrder = order;
+            if (order.driver != null) {
+              unawaited(
+                DriverAvatarHelper.fetchDriverPhoto(
+                  photoUrl: order.driver!.photoUrl,
+                  rideId: order.id,
+                ),
+              );
+            }
             debugPrint(
               '[DeliveryService] ✅ Livraison en cours restaurée: '
               'id=${order.id}, ref=${order.ref}, status=${order.status}, code=${order.code}',
@@ -196,6 +220,14 @@ class DeliveryService {
         final order = DeliveryOrderModel.fromJson(data);
         if (order.id.isNotEmpty) {
           lastCreatedOrder = order;
+          if (order.driver != null) {
+            unawaited(
+              DriverAvatarHelper.fetchDriverPhoto(
+                photoUrl: order.driver!.photoUrl,
+                rideId: order.id,
+              ),
+            );
+          }
           debugPrint(
             '[DeliveryService] ✅ Détails livraison $deliveryId reçus: '
             'status=${order.status}, ref=${order.ref}, code=${order.code}, '
@@ -270,6 +302,146 @@ class DeliveryService {
     }
   }
 
+  /// POST /v1/rides/{id}/share
+  /// Génère le lien public de suivi en direct (identique aux courses normales Seddo).
+  Future<RideShareResultModel?> shareDelivery(
+    String deliveryId, {
+    String? contactName,
+    String? contactPhone,
+  }) async {
+    final cleanId = deliveryId.trim();
+    if (cleanId.isEmpty) return null;
+
+    final url = ApiEndpoints.rideShare(cleanId);
+    final hasContact =
+        (contactPhone != null && contactPhone.trim().isNotEmpty) ||
+            (contactName != null && contactName.trim().isNotEmpty);
+    final payload = hasContact
+        ? <String, dynamic>{
+            if (contactName != null && contactName.trim().isNotEmpty)
+              'contactName': contactName.trim(),
+            if (contactPhone != null && contactPhone.trim().isNotEmpty)
+              'contactPhone': contactPhone.trim(),
+          }
+        : const <String, dynamic>{};
+
+    try {
+      debugPrint('[DeliveryService] 🚀 POST $url (shareDelivery)');
+      final response = await _dio.post(
+        url,
+        data: payload,
+        options: Options(
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          response.data != null) {
+        final data = _decodeMap(response.data);
+        final result = RideShareResultModel.fromJson(data);
+        debugPrint(
+          '[DeliveryService] ✅ POST $url -> token: ${result.token}, url: ${result.url}',
+        );
+        return result;
+      }
+    } catch (e) {
+      if (hasContact && e is DioException && e.response?.statusCode == 400) {
+        return shareDelivery(cleanId);
+      }
+      debugPrint('[DeliveryService] ⚠️ Erreur POST $url: $e');
+    }
+    return null;
+  }
+
+  /// POST /v1/rides/{id}/rating
+  /// Enregistre la note (1 à 5 étoiles) attribuée au coursier de la livraison.
+  /// Schéma backend (RateRideDto, identique aux courses VTC) : { "stars": 1..5, "comment": "..." }
+  Future<bool> submitRating({
+    required String deliveryId,
+    required int rating,
+    String? comment,
+  }) async {
+    if (deliveryId.trim().isEmpty || rating < 1 || rating > 5) return false;
+    final url = ApiEndpoints.rideRating(deliveryId);
+    final body = <String, dynamic>{
+      'stars': rating,
+      if (comment != null && comment.trim().isNotEmpty)
+        'comment': comment.trim(),
+    };
+    try {
+      debugPrint(
+        '[DeliveryService] 🚀 POST $url body=$body',
+      );
+      final response = await _dio.post(
+        url,
+        data: body,
+        options: Options(
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      final ok = response.statusCode == 200 || response.statusCode == 201;
+      if (ok) {
+        debugPrint(
+          '[DeliveryService] ✅ Note $rating★ enregistrée en base pour $deliveryId (HTTP ${response.statusCode})',
+        );
+      } else {
+        debugPrint(
+          '[DeliveryService] ⚠️ Réponse inattendue POST $url [${response.statusCode}]: ${response.data}',
+        );
+      }
+      return ok;
+    } on DioException catch (e) {
+      debugPrint(
+        '[DeliveryService] ⚠️ Erreur POST $url [${e.response?.statusCode}]: ${e.response?.data ?? e.message}',
+      );
+      return false;
+    } catch (e) {
+      debugPrint('[DeliveryService] ⚠️ Erreur POST $url: $e');
+      return false;
+    }
+  }
+
+  /// GET /v1/drivers/nearby/deliveries?lat=...&lng=...
+  /// Livreurs disponibles autour du client, ventilés par catégorie (EXPRESS, EXPRESS_CAR).
+  Future<NearbyDeliveryDriversResponseModel?> getNearbyDeliveryDrivers({
+    required double lat,
+    required double lng,
+  }) async {
+    try {
+      final url = ApiEndpoints.driversNearbyDeliveries;
+      debugPrint(
+        '[DeliveryService] 🚀 GET $url?lat=$lat&lng=$lng',
+      );
+      final response = await _dio.get(
+        url,
+        queryParameters: {'lat': lat, 'lng': lng},
+        options: Options(
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final data = _decodeMap(response.data);
+        final parsed = NearbyDeliveryDriversResponseModel.fromJson(data);
+        final expressCount = parsed.categoryFor('moto')?.count ?? 0;
+        final carCount = parsed.categoryFor('cargo')?.count ?? 0;
+        debugPrint(
+          '[DeliveryService] ✅ Livreurs proches reçus (radius=${parsed.radiusM}m): '
+          'EXPRESS=$expressCount, EXPRESS_CAR=$carCount',
+        );
+        return parsed;
+      }
+    } catch (e) {
+      debugPrint(
+        '[DeliveryService] ⚠️ Erreur GET /v1/drivers/nearby/deliveries: $e',
+      );
+    }
+    return null;
+  }
+
   Map<String, dynamic> _decodeMap(dynamic raw) {
     if (raw is String) {
       final decoded = jsonDecode(raw);
@@ -284,50 +456,6 @@ class DeliveryService {
     return const {};
   }
 
-  /// Extrait proprement le message d'erreur renvoyé par le backend (String ou List NestJS)
-  /// et traduit les messages de validation techniques en français clair pour l'utilisateur.
-  String? _extractReadableServerMessage(Map<String, dynamic> errMap) {
-    final raw = errMap['message'];
-    final parts = <String>[];
-
-    if (raw is List) {
-      for (final item in raw) {
-        final s = item?.toString().trim() ?? '';
-        if (s.isNotEmpty) parts.add(_humanizeBackendMessage(s));
-      }
-    } else if (raw is String && raw.trim().isNotEmpty) {
-      parts.add(_humanizeBackendMessage(raw.trim()));
-    }
-
-    if (parts.isEmpty) return null;
-    return parts.join('\n');
-  }
-
-  String _humanizeBackendMessage(String raw) {
-    final lower = raw.toLowerCase();
-    if (lower.contains('handover')) {
-      return 'Veuillez choisir un mode de remise valide (Porte-à-porte ou À l\'entrée).';
-    }
-    if (lower.contains('phone') && (lower.contains('invalid') || lower.contains('must be') || lower.contains('match'))) {
-      return 'Numéro de téléphone invalide. Vérifiez le numéro saisi (ex: +221 77 XXX XX XX).';
-    }
-    if (lower.contains('quoteid') || lower.contains('quote')) {
-      if (lower.contains('expired')) {
-        return 'Le devis a expiré. Nous recalculons le tarif...';
-      }
-      if (lower.contains('used')) {
-        return 'Ce devis a déjà été utilisé. Veuillez réessayer.';
-      }
-    }
-    if (lower.contains('delay') && lower.contains('must be')) {
-      return 'Veuillez sélectionner un créneau de livraison valide.';
-    }
-    if (lower.contains('paymentmethod') && lower.contains('must be')) {
-      return 'Veuillez sélectionner un moyen de paiement valide (Espèces, Wave ou Orange Money).';
-    }
-    return raw;
-  }
-
   DeliveryApiException _mapDioError(DioException e, {required bool isQuote}) {
     final statusCode = e.response?.statusCode;
     final errMap = _decodeMap(e.response?.data);
@@ -335,81 +463,41 @@ class DeliveryService {
         .toString()
         .toUpperCase()
         .trim();
-    final serverMsg = _extractReadableServerMessage(errMap);
+    final localizedMsg = ApiErrorLocalizer.localize(
+      code: rawCode,
+      rawMessage: errMap['message'],
+      statusCode: statusCode,
+      dioType: e.type,
+      fallbackFr: isQuote
+          ? 'Impossible de calculer le devis de livraison.'
+          : 'Impossible de valider la commande de livraison.',
+      fallbackEn: isQuote
+          ? 'Unable to calculate the delivery fare.'
+          : 'Unable to complete the delivery order.',
+      fallbackWo: isQuote
+          ? 'Mënunu waññi njug yónnee bi.'
+          : 'Mënunu wóoral commande yónnee bi.',
+    );
 
     debugPrint(
       '[DeliveryService] ⚠️ Erreur ${isQuote ? 'quote' : 'create'} '
-      '[$statusCode] code=$rawCode msg=$serverMsg',
+      '[$statusCode] code=$rawCode msg=$localizedMsg',
     );
 
     if (e.type == DioExceptionType.connectionError ||
         e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.sendTimeout ||
         e.type == DioExceptionType.receiveTimeout) {
-      return const DeliveryApiException(
+      return DeliveryApiException(
         code: 'NO_CONNECTION',
-        message: 'Connexion réseau indisponible. Vérifiez votre accès Internet.',
+        message: localizedMsg,
       );
     }
 
-    switch (rawCode) {
-      case 'OUT_OF_ZONE':
-        return DeliveryApiException(
-          code: rawCode,
-          message: serverMsg ??
-              'Cette zone n\'est pas encore couverte par la livraison Seddo.',
-          statusCode: statusCode,
-        );
-      case 'NO_CATEGORY':
-        return DeliveryApiException(
-          code: rawCode,
-          message: serverMsg ??
-              'Aucune catégorie de livraison disponible pour ce trajet.',
-          statusCode: statusCode,
-        );
-      case 'QUOTE_EXPIRED':
-        return DeliveryApiException(
-          code: rawCode,
-          message: serverMsg ??
-              'Le devis a expiré. Nous recalculons le tarif...',
-          statusCode: statusCode,
-        );
-      case 'QUOTE_USED':
-        return DeliveryApiException(
-          code: rawCode,
-          message: serverMsg ??
-              'Ce devis a déjà été utilisé. Veuillez réessayer.',
-          statusCode: statusCode,
-        );
-      case 'ACTIVE_DELIVERY':
-        return DeliveryApiException(
-          code: rawCode,
-          message: serverMsg ??
-              'Vous avez déjà une livraison en cours.',
-          statusCode: statusCode,
-        );
-      case 'INVALID_PHONE':
-        return DeliveryApiException(
-          code: rawCode,
-          message: serverMsg ??
-              'Numéro de téléphone invalide. Vérifiez le format du numéro.',
-          statusCode: statusCode,
-        );
-      case 'QUOTE_SERVICE_MISMATCH':
-        return DeliveryApiException(
-          code: rawCode,
-          message: serverMsg ?? 'Devis incompatible avec la livraison.',
-          statusCode: statusCode,
-        );
-      default:
-        return DeliveryApiException(
-          code: rawCode.isNotEmpty ? rawCode : 'HTTP_${statusCode ?? 0}',
-          message: (serverMsg != null && serverMsg.isNotEmpty)
-              ? serverMsg
-              : (isQuote
-                  ? 'Impossible de calculer le devis de livraison.'
-                  : 'Impossible de valider la commande de livraison.'),
-          statusCode: statusCode,
-        );
-    }
+    return DeliveryApiException(
+      code: rawCode.isNotEmpty ? rawCode : 'HTTP_${statusCode ?? 0}',
+      message: localizedMsg,
+      statusCode: statusCode,
+    );
   }
 }

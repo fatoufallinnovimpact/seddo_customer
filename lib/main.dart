@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:seddo/core/localization/wolof_localizations_delegate.dart';
 import 'package:seddo/core/themes/app_theme.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/splash/presentation/pages/splash_page.dart';
@@ -154,6 +155,7 @@ class SeddoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    ApiErrorLocalizer.setLanguage(context.locale.languageCode);
     return ColoredBox(
       color: AppColors.white,
       child: MaterialApp(

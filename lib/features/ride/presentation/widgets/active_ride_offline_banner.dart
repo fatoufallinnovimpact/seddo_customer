@@ -10,12 +10,14 @@ class ActiveRideOfflineBanner extends StatelessWidget {
   final bool isOffline;
   final DateTime? lastUpdateTime;
   final VoidCallback? onRetry;
+  final String? message;
 
   const ActiveRideOfflineBanner({
     super.key,
     required this.isOffline,
     this.lastUpdateTime,
     this.onRetry,
+    this.message,
   });
 
   @override
@@ -79,7 +81,7 @@ class ActiveRideOfflineBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'ride.offline_banner'.tr(),
+                      message ?? 'ride.offline_banner'.tr(),
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,

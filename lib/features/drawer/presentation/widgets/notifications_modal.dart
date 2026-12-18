@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/auth/data/models/user_model.dart';
@@ -112,7 +113,13 @@ class _NotificationsModalState extends State<NotificationsModal> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erreur de mise à jour: $e'),
+            content: Text(
+              ApiErrorLocalizer.localizeError(
+                e,
+                fallbackFr: 'Impossible de mettre à jour vos préférences. Veuillez réessayer.',
+                fallbackEn: 'Unable to update your preferences. Please try again.',
+              ),
+            ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),

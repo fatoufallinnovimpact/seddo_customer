@@ -504,6 +504,8 @@ abstract class AppColors {
   static const Color redSoftAccent = Color(0xFFF87171);
   static const Color blueSkyLight = Color(0xFF93C5FD);
   static const Color primaryGlow25 = Color(0x40FB5B00);
+  static const Color deliveryTrackerGradientStart = Color(0xFFFF7426);
+  static const Color deliveryTrackerActionBorder = Color(0xFFF0F1F3);
   static const Color onboardingCreamBg = Color(0xFFFDF8F0);
 
   // Additional TCU / Transit & Map Canvas Tokens
@@ -570,4 +572,15 @@ abstract class AppColors {
   static const Color materialRed = Color(0xFFF44336);
   static const Color materialRedAccent = Color(0xFFFF5252);
   static const Color materialAmber = Color(0xFFFFC107);
+
+  // Delivery Driver Card Palette (#FFFFFF, #FB5B00, #FFB800, #22C55E)
+  static const Color deliveryDriverCardBorder = Color(0xFFF3F4F6);
+  static const Color deliveryDriverCardShadow = Color(0x0D000000);
+  static const Color deliveryDriverCallBorder = Color(0xFFFFE4D4);
+  static const Color deliveryDriverCallBg = Color(0xFFFFF9F5);
+  static const Color deliveryDriverOnlineGreen = Color(0xFF22C55E);
+  static const Color deliveryDriverStarActive = Color(0xFFFFB800);
+  static const Color deliveryDriverStarInactive = Color(0xFFE5E7EB);
+  static const Color deliveryDriverRatingBadgeBg = Color(0xFFFFF6E0);
+  static const Color deliveryDriverRatingBadgeText = Color(0xFFD97706);
 }

@@ -44,6 +44,20 @@ class SafetyContactAdded extends SafetyEvent {
   List<Object?> get props => [contact];
 }
 
+/// User updated an existing emergency contact
+class SafetyContactUpdated extends SafetyEvent {
+  final String originalId;
+  final SafetyContactModel updatedContact;
+
+  const SafetyContactUpdated({
+    required this.originalId,
+    required this.updatedContact,
+  });
+
+  @override
+  List<Object?> get props => [originalId, updatedContact];
+}
+
 /// User removed an emergency contact
 class SafetyContactRemoved extends SafetyEvent {
   final String contactId;

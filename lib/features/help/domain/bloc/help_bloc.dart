@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/help/data/repositories/help_repository.dart';
 import 'package:seddo/features/help/domain/bloc/help_event.dart';
 import 'package:seddo/features/help/domain/bloc/help_state.dart';
@@ -35,7 +36,7 @@ class HelpBloc extends Bloc<HelpEvent, HelpState> {
     } catch (e) {
       emit(state.copyWith(
         status: HelpStatus.failure,
-        errorMessage: e.toString(),
+        errorMessage: ApiErrorLocalizer.localizeError(e),
       ));
     }
   }

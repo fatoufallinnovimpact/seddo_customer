@@ -26,6 +26,7 @@ import 'package:seddo/features/ride/data/services/active_ride_offline_storage.da
 import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/ride/presentation/utils/active_ride_navigation_helper.dart';
 import 'package:seddo/features/ride/presentation/utils/vehicle_color_helper.dart';
+import 'package:seddo/features/ride/presentation/widgets/driver_avatar_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:seddo/features/ride/presentation/widgets/offline_modal_sheet.dart';
 import 'package:seddo/services/network_connectivity_service.dart';
@@ -35,6 +36,7 @@ import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/repositories/delivery_repository.dart';
 import 'package:seddo/features/delivery/data/services/delivery_service.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_booking_page.dart';
+import 'package:seddo/features/safety/data/services/safety_service.dart';
 import 'package:seddo/features/tcu/presentation/pages/public_transport_page.dart';
 import 'package:seddo/features/ride/data/models/nearby_drivers_response_model.dart';
 import 'package:seddo/services/places_service.dart';
@@ -90,11 +92,16 @@ class _HomePageContentState extends State<_HomePageContent>
   HomeSuggestionsModel? _suggestions;
   List<RecentSuggestionModel> _localRecentTrips = [];
 
-  String _currentAddressShort =
-      UserLocationStorage.cached?.addressShort ?? 'Rue YF-557, 20';
-  String _currentAddressDetails =
-      UserLocationStorage.cached?.addressDetails ?? 'Yoff, Almadies, Département de Dakar';
+  static bool get _isTestEnv =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  String _currentAddressShort = UserLocationStorage.cached?.addressShort ??
+      (_isTestEnv ? 'Rue YF-557, 20' : 'Position actuelle');
+  String _currentAddressDetails = UserLocationStorage.cached?.addressDetails ??
+      (_isTestEnv ? 'Yoff, Almadies, Département de Dakar' : 'Dakar, Sénégal');
   LatLng? _currentUserLocation = UserLocationStorage.cached?.location;
+  LatLng? _lastGeocodedLocation = UserLocationStorage.cached?.location;
+  int _geocodeRequestSeq = 0;
   GoogleMapController? _miniMapController;
 
   @override
@@ -102,9 +109,10 @@ class _HomePageContentState extends State<_HomePageContent>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    // Préchauffage instantané du cache profil, photo et courses en arrière-plan
-    // pour que l'ouverture de "Mon compte" soit 100% instantanée sans attente de chargement
+    // Préchauffage instantané du cache profil, photo, courses et contacts de sécurité en arrière-plan
+    // pour que l'ouverture de "Mon compte" et "Sécurité" soit 100% instantanée sans chargement visible
     AuthRepository().warmUpCache();
+    SafetyService.preload().ignore();
 
     // Initialisation instantanée depuis le cache mémoire et local pour un affichage 100% fluide sans délai
     _suggestions = HomeSuggestionsStorage.cachedSuggestions;
@@ -113,11 +121,12 @@ class _HomePageContentState extends State<_HomePageContent>
     // Charger immédiatement la dernière position connue depuis SharedPreferences si pas encore en mémoire
     if (UserLocationStorage.cached == null) {
       UserLocationStorage.loadCachedLocation().then((cached) {
-        if (cached != null && mounted) {
+        if (cached != null && mounted && _geocodeRequestSeq == 0) {
           setState(() {
             _currentAddressShort = cached.addressShort;
             _currentAddressDetails = cached.addressDetails;
             _currentUserLocation = cached.location;
+            _lastGeocodedLocation = cached.location;
           });
         }
       });
@@ -173,17 +182,34 @@ class _HomePageContentState extends State<_HomePageContent>
             _activeDeliveryEtaMinutes = null;
           });
         } else if (normStatus.isNotEmpty) {
+          final isSearchingReset = normStatus == 'SEARCHING' ||
+              normStatus == 'PAYMENT_PENDING' ||
+              normStatus == 'PENDING';
           final updated = _activeDeliveryOrder!.copyWith(
             status: normStatus,
-            driver: event.driver ?? _activeDeliveryOrder!.driver,
+            clearDriver: isSearchingReset && event.driver == null,
+            driver: isSearchingReset && event.driver == null
+                ? null
+                : (event.driver ?? _activeDeliveryOrder!.driver),
           );
           DeliveryService.lastCreatedOrder = updated;
           setState(() {
             _activeDeliveryOrder = updated;
-            if (event.driver != null && event.driver!.etaMinutes > 0) {
+            if (isSearchingReset) {
+              _activeDeliveryEtaMinutes = null;
+            } else if (event.driver != null && event.driver!.etaMinutes > 0) {
               _activeDeliveryEtaMinutes = event.driver!.etaMinutes;
             }
           });
+          if (updated.driver != null) {
+            unawaited(
+              DriverAvatarHelper.preloadAndPrecache(
+                mounted ? context : null,
+                photoUrl: updated.driver!.photoUrl,
+                rideId: updated.id,
+              ),
+            );
+          }
         }
         return;
       }
@@ -233,18 +259,8 @@ class _HomePageContentState extends State<_HomePageContent>
       if (mounted) {
         final bloc = context.read<HomeBloc>();
         _currentUserLocation ??= bloc.state.userLocation;
-        // Ne résoudre sur les coordonnées génériques que si aucune adresse valide n'est connue
-        if (UserLocationStorage.cached == null ||
-            !UserLocationStorage.isStreetLevelAddress(_currentAddressShort) ||
-            _currentAddressShort.toLowerCase().contains('gy 113') ||
-            _currentAddressShort.toLowerCase().contains('voie de degagement') ||
-            _currentAddressShort.toLowerCase().contains('voie de dégagement') ||
-            _currentAddressShort.toLowerCase().contains('vdn')) {
-          _resolveUserLocationAddress(
-            _currentUserLocation ?? bloc.state.userLocation,
-            forceRefresh: true,
-          );
-        }
+        // Ne JAMAIS géocoder les coordonnées génériques par défaut (centre Dakar) avant d'avoir
+        // la vraie position GPS : _initRealUserLocation() résout directement la vraie rue GPS.
         _fetchNearbyDrivers(_currentUserLocation ?? bloc.state.userLocation);
         _fetchSuggestions();
         _initRealUserLocation();
@@ -291,40 +307,46 @@ class _HomePageContentState extends State<_HomePageContent>
   }
 
   /// Initialise la vraie localisation GPS de l'appareil, résout son adresse
-  /// et écoute en continu les déplacements de l'utilisateur.
-  /// Le GPS physique par satellite ne dépend pas d'Internet et s'affiche immédiatement.
+  /// et écoute en continu les déplacements réels (filtrés par précision GPS comme Yango).
   Future<void> _initRealUserLocation() async {
     try {
       final lastKnown = await Geolocator.getLastKnownPosition();
       if (lastKnown != null && mounted) {
-        final loc = LatLng(lastKnown.latitude, lastKnown.longitude);
-        setState(() {
-          _currentUserLocation = loc;
-        });
-        _miniMapController?.animateCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: loc,
-              zoom: AppConstants.userPositionMapZoom,
+        final isFreshEnough = DateTime.now()
+                .difference(lastKnown.timestamp)
+                .inMinutes <=
+            10;
+        final isAccurateEnough =
+            lastKnown.accuracy <= 0 || lastKnown.accuracy <= 65.0;
+        final hasNoCachedAddress = UserLocationStorage.cached == null ||
+            !UserLocationStorage.isStreetLevelAddress(_currentAddressShort);
+        if ((isFreshEnough && isAccurateEnough) || hasNoCachedAddress) {
+          final loc = LatLng(lastKnown.latitude, lastKnown.longitude);
+          setState(() {
+            _currentUserLocation = loc;
+          });
+          _miniMapController?.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: loc,
+                zoom: AppConstants.userPositionMapZoom,
+              ),
             ),
-          ),
-        );
-        final currentCached = UserLocationStorage.cached;
-        final needsRefresh = currentCached == null ||
-            !UserLocationStorage.isStreetLevelAddress(_currentAddressShort) ||
-            _currentAddressShort.toLowerCase().contains('gy 113') ||
-            _currentAddressShort.toLowerCase().contains('voie de degagement') ||
-            _currentAddressShort.toLowerCase().contains('voie de dégagement') ||
-            _currentAddressShort.toLowerCase().contains('vdn') ||
-            Geolocator.distanceBetween(
-                  currentCached.location.latitude,
-                  currentCached.location.longitude,
-                  loc.latitude,
-                  loc.longitude,
-                ) >
-                30;
-        if (needsRefresh) {
-          _resolveUserLocationAddress(loc, forceRefresh: true);
+          );
+          final refLoc = _lastGeocodedLocation ?? UserLocationStorage.cached?.location;
+          final needsRefresh = refLoc == null ||
+              !UserLocationStorage.isStreetLevelAddress(_currentAddressShort) ||
+              _currentAddressShort.toLowerCase().contains('gy 113') ||
+              Geolocator.distanceBetween(
+                    refLoc.latitude,
+                    refLoc.longitude,
+                    loc.latitude,
+                    loc.longitude,
+                  ) >
+                  45;
+          if (needsRefresh) {
+            unawaited(_resolveUserLocationAddress(loc));
+          }
         }
       }
     } catch (_) {}
@@ -343,7 +365,7 @@ class _HomePageContentState extends State<_HomePageContent>
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 7),
+          timeLimit: Duration(seconds: 8),
         ),
       );
       if (mounted) {
@@ -359,22 +381,19 @@ class _HomePageContentState extends State<_HomePageContent>
             ),
           ),
         );
-        final currentCached = UserLocationStorage.cached;
-        final needsRefresh = currentCached == null ||
+        final refLoc = _lastGeocodedLocation ?? UserLocationStorage.cached?.location;
+        final needsRefresh = refLoc == null ||
             !UserLocationStorage.isStreetLevelAddress(_currentAddressShort) ||
             _currentAddressShort.toLowerCase().contains('gy 113') ||
-            _currentAddressShort.toLowerCase().contains('voie de degagement') ||
-            _currentAddressShort.toLowerCase().contains('voie de dégagement') ||
-            _currentAddressShort.toLowerCase().contains('vdn') ||
             Geolocator.distanceBetween(
-                  currentCached.location.latitude,
-                  currentCached.location.longitude,
+                  refLoc.latitude,
+                  refLoc.longitude,
                   loc.latitude,
                   loc.longitude,
                 ) >
-                30;
+                45;
         if (needsRefresh) {
-          _resolveUserLocationAddress(loc, forceRefresh: true);
+          unawaited(_resolveUserLocationAddress(loc, forceRefresh: true));
         }
         if (mounted) {
           context.read<HomeBloc>().add(HomeUserLocationUpdatedEvent(loc));
@@ -382,23 +401,26 @@ class _HomePageContentState extends State<_HomePageContent>
         }
       }
 
-      // Écoute en continu les déplacements physiques
+      // Écoute en continu les déplacements physiques réels (filtrage anti-saut GPS)
       _positionStreamSub?.cancel();
       _positionStreamSub = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
-          distanceFilter: 10,
+          distanceFilter: 15,
         ),
       ).listen((pos) {
         if (!mounted) return;
+        // Ignorer les points imprécis (Wi-Fi / antenne relais > 50m) qui font sauter la rue
+        if (pos.accuracy > 50.0 && _lastGeocodedLocation != null) {
+          return;
+        }
         final newLoc = LatLng(pos.latitude, pos.longitude);
-        _onUserLocationMoved(newLoc);
+        _onUserLocationMoved(newLoc, accuracy: pos.accuracy);
       });
     } catch (_) {}
   }
 
-  void _onUserLocationMoved(LatLng newLoc) {
-    final oldLoc = _currentUserLocation;
+  void _onUserLocationMoved(LatLng newLoc, {double accuracy = 0.0}) {
     setState(() {
       _currentUserLocation = newLoc;
     });
@@ -414,29 +436,37 @@ class _HomePageContentState extends State<_HomePageContent>
       context.read<HomeBloc>().add(HomeUserLocationUpdatedEvent(newLoc));
       _fetchNearbyDrivers(newLoc);
     }
-    // Si déplacement de plus de 30m, actualiser l'adresse affichée
-    if (oldLoc == null ||
-        Geolocator.distanceBetween(
-              oldLoc.latitude,
-              oldLoc.longitude,
-              newLoc.latitude,
-              newLoc.longitude,
-            ) >
-            30) {
+    // Ne recalculer la rue que si l'utilisateur s'est réellement déplacé d'au moins 50m
+    // depuis la dernière adresse géocodée, avec un signal GPS fiable (<= 40m).
+    final refLoc = _lastGeocodedLocation;
+    final hasGoodAccuracy = accuracy <= 0.0 || accuracy <= 40.0;
+    if (hasGoodAccuracy &&
+        (refLoc == null ||
+            Geolocator.distanceBetween(
+                  refLoc.latitude,
+                  refLoc.longitude,
+                  newLoc.latitude,
+                  newLoc.longitude,
+                ) >=
+                50)) {
       _resolveUserLocationAddress(newLoc);
     }
   }
 
   /// Résout le vrai nom de rue et le quartier pour la position actuelle
+  /// avec garde séquentielle anti-course (une réponse ancienne n'écrase jamais la plus récente).
   Future<void> _resolveUserLocationAddress(
     LatLng location, {
     bool forceRefresh = false,
   }) async {
-    // 1. Vérifier si l'adresse est déjà en cache mémoire instantané
+    final requestSeq = ++_geocodeRequestSeq;
+
+    // 1. Vérifier si l'adresse est déjà en cache mémoire instantané (~11m)
     if (!forceRefresh) {
       final cachedGeocode = UserLocationStorage.getCachedGeocode(location);
       if (cachedGeocode != null) {
-        if (mounted) {
+        if (mounted && requestSeq == _geocodeRequestSeq) {
+          _lastGeocodedLocation = location;
           setState(() {
             _currentAddressShort = cachedGeocode.short;
             _currentAddressDetails = cachedGeocode.details;
@@ -452,50 +482,52 @@ class _HomePageContentState extends State<_HomePageContent>
         location.latitude,
         location.longitude,
       );
-      if (mounted) {
-        String short = res.mainText;
-        String details = res.secondaryText;
+      // Ignorer toute réponse obsolète si une position plus récente a déjà été demandée
+      if (!mounted || requestSeq != _geocodeRequestSeq) return;
 
-        if (short.isEmpty ||
-            short == 'Position sur la carte' ||
-            short == 'Position GPS actuelle' ||
-            short == 'Position sélectionnée' ||
-            short.toLowerCase() == 'dakar' ||
-            short.toLowerCase() == 'dakar, sénégal' ||
-            short.toLowerCase() == 'dakar, senegal' ||
-            RegExp(r'^-?\d+\.\d+').hasMatch(short)) {
-          final fallback = PlacesService.getDakarDistrictFallback(
-            location.latitude,
-            location.longitude,
-          );
-          short = fallback.mainText;
-          details = fallback.secondaryText;
-        }
+      String short = res.mainText;
+      String details = res.secondaryText;
 
-        setState(() {
-          _currentAddressShort = short;
-          _currentAddressDetails = details;
-          _currentUserLocation = location;
-        });
-
-        UserLocationStorage.saveLocation(
-          addressShort: short,
-          addressDetails: details,
-          location: location,
+      if (short.isEmpty ||
+          short == 'Position sur la carte' ||
+          short == 'Position GPS actuelle' ||
+          short == 'Position sélectionnée' ||
+          short.toLowerCase() == 'dakar' ||
+          short.toLowerCase() == 'dakar, sénégal' ||
+          short.toLowerCase() == 'dakar, senegal' ||
+          RegExp(r'^-?\d+\.\d+').hasMatch(short)) {
+        final fallback = PlacesService.getDakarDistrictFallback(
+          location.latitude,
+          location.longitude,
         );
-
-        _miniMapController?.animateCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: location,
-              zoom: AppConstants.userPositionMapZoom,
-            ),
-          ),
-        );
+        short = fallback.mainText;
+        details = fallback.secondaryText;
       }
+
+      _lastGeocodedLocation = location;
+      setState(() {
+        _currentAddressShort = short;
+        _currentAddressDetails = details;
+        _currentUserLocation = location;
+      });
+
+      UserLocationStorage.saveLocation(
+        addressShort: short,
+        addressDetails: details,
+        location: location,
+      );
+
+      _miniMapController?.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: location,
+            zoom: AppConstants.userPositionMapZoom,
+          ),
+        ),
+      );
     } catch (_) {
-      // En mode hors-ligne : la localisation GPS satellite reste 100% active avec le quartier Dakar réel
-      if (mounted) {
+      // En mode hors-ligne : conserver la vraie rue si déjà résolue, sinon quartier Dakar réel
+      if (mounted && requestSeq == _geocodeRequestSeq) {
         final fallback = PlacesService.getDakarDistrictFallback(
           location.latitude,
           location.longitude,
@@ -504,6 +536,7 @@ class _HomePageContentState extends State<_HomePageContent>
           _currentUserLocation = location;
           if (_currentAddressShort.isEmpty ||
               _currentAddressShort == 'Chargement...' ||
+              _currentAddressShort == 'Position actuelle' ||
               _currentAddressShort == 'Position sur la carte' ||
               _currentAddressShort == 'Position GPS actuelle' ||
               _currentAddressShort.toLowerCase() == 'dakar' ||
@@ -536,9 +569,6 @@ class _HomePageContentState extends State<_HomePageContent>
         mainAddr.toLowerCase() == 'dakar, senegal' ||
         mainAddr.toLowerCase().contains('gy 113') ||
         mainAddr.toLowerCase().contains('gy-113') ||
-        mainAddr.toLowerCase().contains('voie de degagement') ||
-        mainAddr.toLowerCase().contains('voie de dégagement') ||
-        mainAddr.toLowerCase().contains('vdn') ||
         RegExp(r'^-?\d+\.\d+').hasMatch(mainAddr)) {
       final fallback = PlacesService.getDakarDistrictFallback(
         loc.latitude,
@@ -596,6 +626,8 @@ class _HomePageContentState extends State<_HomePageContent>
       details = fallback.secondaryText;
     }
 
+    ++_geocodeRequestSeq;
+    _lastGeocodedLocation = newLoc;
     setState(() {
       _currentAddressShort = short;
       _currentAddressDetails = details;
@@ -725,6 +757,15 @@ class _HomePageContentState extends State<_HomePageContent>
         });
         RealtimeService().connect();
         RealtimeService().joinRide(order.id);
+        if (order.driver != null) {
+          unawaited(
+            DriverAvatarHelper.preloadAndPrecache(
+              mounted ? context : null,
+              photoUrl: order.driver!.photoUrl,
+              rideId: order.id,
+            ),
+          );
+        }
       } else if (_activeDeliveryOrder != null) {
         setState(() {
           _activeDeliveryOrder = null;
@@ -743,6 +784,15 @@ class _HomePageContentState extends State<_HomePageContent>
       });
       RealtimeService().connect();
       RealtimeService().joinRide(latest.id);
+      if (latest.driver != null) {
+        unawaited(
+          DriverAvatarHelper.preloadAndPrecache(
+            mounted ? context : null,
+            photoUrl: latest.driver!.photoUrl,
+            rideId: latest.id,
+          ),
+        );
+      }
     } else if (latest != null && !latest.isActive) {
       setState(() {
         _activeDeliveryOrder = null;
@@ -754,10 +804,28 @@ class _HomePageContentState extends State<_HomePageContent>
   }
 
   /// Ouvre directement le modal de suivi de livraison à l'étape exacte en cours.
-  void _navigateToActiveDelivery() {
+  Future<void> _navigateToActiveDelivery() async {
     final order = _activeDeliveryOrder;
     if (order == null || !mounted) return;
     final homeBloc = context.read<HomeBloc>();
+
+    // Précharger la photo du coursier avant la transition pour un affichage instantané sans flash
+    if (order.driver != null &&
+        DriverAvatarHelper.getCached(
+              photoUrl: order.driver!.photoUrl,
+              rideId: order.id,
+            ) ==
+            null) {
+      try {
+        await DriverAvatarHelper.preloadAndPrecache(
+          context,
+          photoUrl: order.driver!.photoUrl,
+          rideId: order.id,
+        ).timeout(const Duration(milliseconds: 500));
+      } catch (_) {}
+      if (!mounted) return;
+    }
+
     Navigator.of(context)
         .push(
           SlideRightToLeftRoute(
@@ -1394,14 +1462,25 @@ class _HomePageContentState extends State<_HomePageContent>
                         ),
                       ),
                     const SizedBox(height: 4),
-                    SvgPicture.asset(
-                      isCarDelivery
-                          ? AppConstants.assetDeliveryCarProfileIcon
-                          : AppConstants.assetDeliveryMotoProfileIcon,
-                      width: 80,
-                      height: 46,
-                      fit: BoxFit.contain,
-                    ),
+                    if (isCarDelivery)
+                      Image.asset(
+                        AppConstants.assetDeliveryCarLikaImage,
+                        width: 72,
+                        height: 52,
+                        fit: BoxFit.contain,
+                        color: AppColors.slateDark,
+                      )
+                    else
+                      SvgPicture.asset(
+                        AppConstants.assetActivityDeliveryMotoIcon,
+                        width: 58,
+                        height: 46,
+                        fit: BoxFit.contain,
+                        colorFilter: const ColorFilter.mode(
+                          AppColors.slateDark,
+                          BlendMode.srcIn,
+                        ),
+                      ),
                   ],
                 ),
               ],

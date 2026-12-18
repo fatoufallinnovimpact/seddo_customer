@@ -119,7 +119,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
 
 class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   // Option horaire sélectionnée : 'asap' | '30min' | '2hours'
-  String _selectedTimeOption = '2hours';
+  String _selectedTimeOption = 'asap';
 
   // Préférence du coursier : 'any' (N'importe quel coursier) | 'car' (Coursier en voiture)
   String _courierChoice = 'any';

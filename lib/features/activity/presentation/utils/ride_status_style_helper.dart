@@ -37,8 +37,10 @@ class RideStatusStyle {
       );
     }
 
-    // 3. Sans chauffeur / NO_DRIVER
-    if (s.contains('sans chauffeur') || s.contains('no_driver')) {
+    // 3. Sans chauffeur / Sans coursier / NO_DRIVER
+    if (s.contains('sans chauffeur') ||
+        s.contains('sans coursier') ||
+        s.contains('no_driver')) {
       return const RideStatusStyle(
         backgroundColor: AppColors.peachContainer,
         textColor: AppColors.primaryDark,

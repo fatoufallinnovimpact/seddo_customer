@@ -25,6 +25,7 @@ import 'package:seddo/features/payment/data/services/payment_methods_service.dar
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
 import 'package:seddo/features/privacy/presentation/pages/privacy_page.dart';
 import 'package:seddo/features/profile/presentation/pages/edit_profile_page.dart';
+import 'package:seddo/features/safety/data/services/safety_service.dart';
 import 'package:seddo/features/safety/presentation/pages/safety_page.dart';
 import 'package:seddo/features/saved_places/presentation/pages/saved_places_page.dart';
 
@@ -60,6 +61,7 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
       ..add(const DrawerAccountLoadRequested());
     PaymentMethodsService().init();
     PaymentMethodsService().refreshFromBackend().ignore();
+    SafetyService.preload().ignore();
   }
 
   @override

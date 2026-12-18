@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
@@ -75,7 +76,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ));
       _startTimer();
     } catch (e) {
-      final message = e.toString().replaceFirst('Exception: ', '');
+      final message = ApiErrorLocalizer.localizeError(e);
       emit(state.copyWith(
         status: AuthStatus.error,
         errorMessage: message,
@@ -125,7 +126,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         needsProfile: needsProfile,
       ));
     } catch (e) {
-      final message = e.toString().replaceFirst('Exception: ', '');
+      final message = ApiErrorLocalizer.localizeError(e);
       emit(state.copyWith(
         status: AuthStatus.error,
         errorMessage: message,
@@ -148,7 +149,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ));
       _startTimer();
     } catch (e) {
-      final message = e.toString().replaceFirst('Exception: ', '');
+      final message = ApiErrorLocalizer.localizeError(e);
       emit(state.copyWith(
         status: AuthStatus.error,
         errorMessage: message,
@@ -193,7 +194,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         needsProfile: false,
       ));
     } catch (e) {
-      final message = e.toString().replaceFirst('Exception: ', '');
+      final message = ApiErrorLocalizer.localizeError(e);
       emit(state.copyWith(
         status: AuthStatus.error,
         errorMessage: message,

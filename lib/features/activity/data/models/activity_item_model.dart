@@ -12,6 +12,8 @@ enum ActivityRideIconType {
   car,
   airport,
   briefcase,
+  deliveryMoto,
+  deliveryCar,
 }
 
 /// Model representing a single ride entry in the user's Activity page.
@@ -34,6 +36,8 @@ class ActivityRideItem extends Equatable {
   final String? driverInitials;
   final String orangeRef;
   final String category;
+  final String service;
+  final String? categoryName;
   final bool isRecentWithMap;
   final bool isCancelled;
   final bool isRefunded;
@@ -65,6 +69,8 @@ class ActivityRideItem extends Equatable {
     this.driverInitials,
     required this.orangeRef,
     this.category = 'ECO',
+    this.service = 'RIDE',
+    this.categoryName,
     this.isRecentWithMap = false,
     this.isCancelled = false,
     this.isRefunded = false,
@@ -78,14 +84,53 @@ class ActivityRideItem extends Equatable {
     this.createdAt,
   });
 
-  String get categoryLabel =>
-      category.toUpperCase() == 'CONFORT' ? 'Seddo Confort' : 'Seddo Éco';
+  /// True si l'entrée concerne une course de livraison (Moto ou Voiture).
+  bool get isDelivery {
+    final s = service.toUpperCase().trim();
+    final cat = category.toUpperCase().trim();
+    final catName = (categoryName ?? '').toLowerCase();
+    return s == 'DELIVERY' ||
+        cat.startsWith('EXPRESS') ||
+        cat.contains('DELIVERY') ||
+        catName.contains('express') ||
+        catName.contains('livraison') ||
+        iconType == ActivityRideIconType.deliveryMoto ||
+        iconType == ActivityRideIconType.deliveryCar;
+  }
+
+  /// True si la livraison est effectuée en voiture (Express Voiture).
+  bool get isDeliveryCar {
+    if (!isDelivery) return false;
+    final cat = category.toUpperCase().trim();
+    final catName = (categoryName ?? '').toLowerCase();
+    return cat.contains('CAR') ||
+        catName.contains('voiture') ||
+        catName.contains('car') ||
+        iconType == ActivityRideIconType.deliveryCar;
+  }
+
+  /// True si la livraison est effectuée en moto (Express Moto).
+  bool get isDeliveryMoto => isDelivery && !isDeliveryCar;
+
+  /// Libellé court affiché dans la liste d'activité pour distinguer les livraisons.
+  String get deliveryBadgeLabel =>
+      isDeliveryCar ? 'Livraison voiture' : 'Livraison moto';
+
+  String get categoryLabel {
+    if (isDelivery) {
+      if (categoryName != null && categoryName!.trim().isNotEmpty) {
+        return categoryName!.trim();
+      }
+      return isDeliveryCar ? 'Express Voiture' : 'Express Moto';
+    }
+    return category.toUpperCase() == 'CONFORT' ? 'Seddo Confort' : 'Seddo Éco';
+  }
 
   RideOptionModel toRideOptionModel() {
     final isConfort = category.toUpperCase() == 'CONFORT';
     return RideOptionModel(
       type: isConfort ? RideType.confort : RideType.eco,
-      title: isConfort ? 'Seddo Confort' : 'Seddo Éco',
+      title: categoryLabel,
       subtitle: '$arrivalTime · à $durationText',
       capacity: 4,
       price: price,
@@ -108,12 +153,40 @@ class ActivityRideItem extends Equatable {
     return '${buffer.toString()} F';
   }
 
+  static double _parseDriverRating(Map driverMap) {
+    final raw = driverMap['rating'] ??
+        driverMap['averageRating'] ??
+        driverMap['ratingAvg'];
+    if (raw is num) return raw.toDouble().clamp(0.0, 5.0);
+    if (raw is String) {
+      final parsed = double.tryParse(raw.trim());
+      if (parsed != null) return parsed.clamp(0.0, 5.0);
+    }
+    return 0.0;
+  }
+
   /// Parses an item returned by GET /v1/rides (RidesController_history)
   factory ActivityRideItem.fromBackendSummary(Map<String, dynamic> json) {
     final id = (json['id'] ?? '').toString();
     final ref = (json['ref'] ?? 'SD-1000').toString();
     final rawStatus = (json['status'] ?? '').toString().toUpperCase();
     final category = (json['category'] ?? 'ECO').toString().toUpperCase();
+    final categoryName = json['categoryName']?.toString().trim();
+    final rawService = (json['service'] ?? '').toString().toUpperCase().trim();
+    final hasDeliveryObj = json['delivery'] is Map;
+    final isDelivery = rawService == 'DELIVERY' ||
+        hasDeliveryObj ||
+        category.startsWith('EXPRESS') ||
+        category.contains('DELIVERY') ||
+        (categoryName?.toLowerCase().contains('express') ?? false) ||
+        (categoryName?.toLowerCase().contains('livraison') ?? false);
+    final service = isDelivery
+        ? 'DELIVERY'
+        : (rawService.isNotEmpty ? rawService : 'RIDE');
+    final isDeliveryCar = isDelivery &&
+        (category.contains('CAR') ||
+            (categoryName?.toLowerCase().contains('voiture') ?? false) ||
+            (categoryName?.toLowerCase().contains('car') ?? false));
     final price = (json['price'] as num?)?.toInt() ?? 0;
     final distanceM = (json['distanceM'] as num?)?.toInt() ?? 0;
 
@@ -124,7 +197,7 @@ class ActivityRideItem extends Equatable {
     if (rawStatus.contains('CANCEL')) {
       statusText = 'Annulée';
     } else if (rawStatus == 'NO_DRIVER') {
-      statusText = 'Sans chauffeur';
+      statusText = isDelivery ? 'Sans coursier' : 'Sans chauffeur';
     } else if (rawStatus == 'PAYMENT_FAILED') {
       statusText = 'Échec';
     } else if (rawStatus == 'COMPLETED') {
@@ -191,11 +264,13 @@ class ActivityRideItem extends Equatable {
     final durationText = '$approxMinutes min';
 
     // Departure and Destination
-    final pickupRaw = (json['pickupAddress'] ?? 'Dakar, Sénégal').toString();
-    final dropoffRaw = (json['dropoffAddress'] ?? 'Almadies').toString();
-
     final pMap = json['pickup'] is Map ? json['pickup'] as Map : null;
     final dMap = json['dropoff'] is Map ? json['dropoff'] as Map : null;
+    final pickupRaw =
+        (json['pickupAddress'] ?? pMap?['address'] ?? 'Dakar, Sénégal')
+            .toString();
+    final dropoffRaw =
+        (json['dropoffAddress'] ?? dMap?['address'] ?? 'Almadies').toString();
     final pLat = (pMap?['lat'] as num?)?.toDouble() ??
         (json['pickupLat'] as num?)?.toDouble() ??
         14.6937;
@@ -246,16 +321,22 @@ class ActivityRideItem extends Equatable {
       longitude: dLng,
     );
 
-    // Icon type
+    // Icon type (livraison moto / livraison voiture prioritaire sur les icônes VTC)
     ActivityRideIconType iconType = ActivityRideIconType.car;
-    final lowerDest = dropoffRaw.toLowerCase();
-    if (lowerDest.contains('aéroport') || lowerDest.contains('aibd')) {
-      iconType = ActivityRideIconType.airport;
-    } else if (lowerDest.contains('plateau') ||
-        lowerDest.contains('carnot') ||
-        lowerDest.contains('bureau') ||
-        lowerDest.contains('immeuble')) {
-      iconType = ActivityRideIconType.briefcase;
+    if (isDelivery) {
+      iconType = isDeliveryCar
+          ? ActivityRideIconType.deliveryCar
+          : ActivityRideIconType.deliveryMoto;
+    } else {
+      final lowerDest = dropoffRaw.toLowerCase();
+      if (lowerDest.contains('aéroport') || lowerDest.contains('aibd')) {
+        iconType = ActivityRideIconType.airport;
+      } else if (lowerDest.contains('plateau') ||
+          lowerDest.contains('carnot') ||
+          lowerDest.contains('bureau') ||
+          lowerDest.contains('immeuble')) {
+        iconType = ActivityRideIconType.briefcase;
+      }
     }
 
     DriverModel? driver;
@@ -277,13 +358,14 @@ class ActivityRideItem extends Equatable {
           id: 'driver_${json['id']}',
           name: dName,
           phone: (driverMap['phone'] ?? '').toString(),
-          rating: (driverMap['rating'] as num?)?.toDouble() ?? 4.8,
-          totalRides: 450,
+          rating: _parseDriverRating(driverMap),
+          totalRides: (driverMap['totalRides'] as num?)?.toInt() ?? 0,
           carModel: (vehicleMap?['model'] != null && vehicleMap?['make'] != null)
               ? '${vehicleMap!['make']} ${vehicleMap['model']}'
               : 'Toyota Corolla',
           carColor: (vehicleMap?['color'] ?? '').toString(),
           licensePlate: (vehicleMap?['plate'] ?? '').toString(),
+          photoUrl: driverMap['photoUrl']?.toString(),
           rideType: category == 'CONFORT' ? RideType.confort : RideType.eco,
           currentLocation: const LatLng(14.6937, -17.4647),
           etaMinutes: 3,
@@ -296,7 +378,8 @@ class ActivityRideItem extends Equatable {
     if (isCancelled) {
       subtitle = '$dateText · $timeStr · Annulée';
     } else if (rawStatus == 'NO_DRIVER') {
-      subtitle = '$dateText · $timeStr · Sans chauffeur';
+      subtitle =
+          '$dateText · $timeStr · ${isDelivery ? 'Sans coursier' : 'Sans chauffeur'}';
     } else if (driver != null) {
       subtitle = '${driver.name} · $distanceText';
     } else {
@@ -344,6 +427,8 @@ class ActivityRideItem extends Equatable {
       driverInitials: driverInitials,
       orangeRef: ref,
       category: category,
+      service: service,
+      categoryName: categoryName,
       isCancelled: isCancelled,
       isRefunded: isRefunded,
       iconType: iconType,
@@ -362,6 +447,22 @@ class ActivityRideItem extends Equatable {
     final ref = (json['ref'] ?? 'SD-1000').toString();
     final rawStatus = (json['status'] ?? '').toString().toUpperCase();
     final category = (json['category'] ?? 'ECO').toString().toUpperCase();
+    final categoryName = json['categoryName']?.toString().trim();
+    final rawService = (json['service'] ?? '').toString().toUpperCase().trim();
+    final hasDeliveryObj = json['delivery'] is Map;
+    final isDelivery = rawService == 'DELIVERY' ||
+        hasDeliveryObj ||
+        category.startsWith('EXPRESS') ||
+        category.contains('DELIVERY') ||
+        (categoryName?.toLowerCase().contains('express') ?? false) ||
+        (categoryName?.toLowerCase().contains('livraison') ?? false);
+    final service = isDelivery
+        ? 'DELIVERY'
+        : (rawService.isNotEmpty ? rawService : 'RIDE');
+    final isDeliveryCar = isDelivery &&
+        (category.contains('CAR') ||
+            (categoryName?.toLowerCase().contains('voiture') ?? false) ||
+            (categoryName?.toLowerCase().contains('car') ?? false));
     final price = (json['price'] as num?)?.toInt() ?? 0;
     final distanceM = (json['distanceM'] as num?)?.toInt() ?? 0;
     final durationS = (json['durationS'] as num?)?.toInt() ?? 0;
@@ -374,7 +475,7 @@ class ActivityRideItem extends Equatable {
     if (rawStatus.contains('CANCEL')) {
       statusText = 'Annulée';
     } else if (rawStatus == 'NO_DRIVER') {
-      statusText = 'Sans chauffeur';
+      statusText = isDelivery ? 'Sans coursier' : 'Sans chauffeur';
     } else if (rawStatus == 'PAYMENT_FAILED') {
       statusText = 'Échec';
     } else if (rawStatus == 'COMPLETED') {
@@ -463,17 +564,18 @@ class ActivityRideItem extends Equatable {
                 : 'Toyota Corolla';
         final carColor = (vehicleMap?['color'] ?? 'Gris argent').toString();
         final licensePlate = (vehicleMap?['plate'] ?? 'DK 3453 BC').toString();
-        final rating = (driverMap['rating'] as num?)?.toDouble() ?? 4.9;
+        final rating = _parseDriverRating(driverMap);
 
         driver = DriverModel(
           id: 'driver_$id',
           name: dName,
-          phone: (driverMap['phone'] ?? '+221 77 123 45 67').toString(),
+          phone: (driverMap['phone'] ?? '').toString(),
           rating: rating,
-          totalRides: 480,
+          totalRides: (driverMap['totalRides'] as num?)?.toInt() ?? 0,
           carModel: carModel,
           carColor: carColor,
           licensePlate: licensePlate,
+          photoUrl: driverMap['photoUrl']?.toString(),
           rideType: category == 'CONFORT' ? RideType.confort : RideType.eco,
           currentLocation: LatLng(pickupLat, pickupLng),
           etaMinutes: 3,
@@ -545,10 +647,17 @@ class ActivityRideItem extends Equatable {
     } else if (isCancelled) {
       subtitle = '$dateText · $timeStr · Annulée';
     } else if (rawStatus == 'NO_DRIVER') {
-      subtitle = '$dateText · $timeStr · Sans chauffeur';
+      subtitle =
+          '$dateText · $timeStr · ${isDelivery ? 'Sans coursier' : 'Sans chauffeur'}';
     } else {
       subtitle = '$dateText · $timeStr · $distanceText';
     }
+
+    final detailIconType = isDelivery
+        ? (isDeliveryCar
+            ? ActivityRideIconType.deliveryCar
+            : ActivityRideIconType.deliveryMoto)
+        : ActivityRideIconType.car;
 
     final depTime = created != null
         ? '${created.hour.toString().padLeft(2, '0')}:${created.minute.toString().padLeft(2, '0')}'
@@ -576,10 +685,12 @@ class ActivityRideItem extends Equatable {
       driverInitials: driverInitials,
       orangeRef: ref,
       category: category,
+      service: service,
+      categoryName: categoryName,
       isRecentWithMap: true,
       isCancelled: isCancelled,
       isRefunded: isRefunded,
-      iconType: ActivityRideIconType.car,
+      iconType: detailIconType,
       polylinePoints: polylinePoints,
       trafficSegments: trafficSegments,
       startCode: startCode,
@@ -609,6 +720,8 @@ class ActivityRideItem extends Equatable {
         driverInitials,
         orangeRef,
         category,
+        service,
+        categoryName,
         isRecentWithMap,
         isCancelled,
         isRefunded,
@@ -636,6 +749,7 @@ class ActivityRefundItem extends Equatable {
   final String? rideId;
   final String? rideRef;
   final String? providerRef;
+  final String? paymentMethod;
   final int? amount;
   final String? reason;
   final DateTime? createdAt;
@@ -652,6 +766,7 @@ class ActivityRefundItem extends Equatable {
     this.rideId,
     this.rideRef,
     this.providerRef,
+    this.paymentMethod,
     this.amount,
     this.reason,
     this.createdAt,
@@ -664,12 +779,29 @@ class ActivityRefundItem extends Equatable {
     ActivityRideItem? associatedRide,
   }) {
     final id = json['id']?.toString() ?? '';
-    final rideId = json['rideId']?.toString();
-    final rideRef = json['rideRef']?.toString() ?? '';
+    final nestedRide = json['ride'] is Map ? json['ride'] as Map : null;
+    final rawRideId = (json['rideId'] ??
+            json['ride_id'] ??
+            nestedRide?['id'] ??
+            associatedRide?.id)
+        ?.toString()
+        .trim();
+    final rideId = (rawRideId != null && rawRideId.isNotEmpty) ? rawRideId : null;
+    final rideRef = (json['rideRef'] ?? nestedRide?['ref'] ?? '').toString();
     final amount = (json['amount'] as num?)?.toInt() ?? 0;
     final rawStatus = (json['status'] ?? 'SUCCESS').toString().toUpperCase();
     final isPending = rawStatus == 'PENDING' || rawStatus == 'PROCESSING';
     final providerRef = json['providerRef']?.toString();
+    final rawPaymentMethod = (json['paymentMethod'] ??
+            json['method'] ??
+            json['provider'] ??
+            associatedRide?.paymentMethod)
+        ?.toString()
+        .trim();
+    final paymentMethod =
+        (rawPaymentMethod != null && rawPaymentMethod.isNotEmpty)
+            ? rawPaymentMethod.toUpperCase()
+            : null;
     final reason = json['reason']?.toString() ?? '';
 
     DateTime? created;
@@ -761,6 +893,7 @@ class ActivityRefundItem extends Equatable {
       rideId: rideId,
       rideRef: rideRef,
       providerRef: providerRef,
+      paymentMethod: paymentMethod,
       reason: reason,
       createdAt: created,
       paidAt: paid,
@@ -779,6 +912,7 @@ class ActivityRefundItem extends Equatable {
         rideId,
         rideRef,
         providerRef,
+        paymentMethod,
         amount,
         reason,
         createdAt,

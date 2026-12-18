@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/navigation/slide_page_route.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/activity/data/models/activity_item_model.dart';
@@ -19,10 +20,12 @@ import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/home/presentation/pages/place_search_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_help_page.dart';
 import 'package:seddo/services/map_style_service.dart';
+import 'package:seddo/services/places_service.dart';
 import 'package:seddo/services/receipt_pdf_service.dart';
 import 'package:seddo/services/route_service.dart';
 import 'package:seddo/features/home/presentation/widgets/map_marker_helper.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Écran affichant le reçu détaillé et l'itinéraire de la course :
 /// - Top: Interactive & zoomable Google Map showing the traced route between departure & arrival
@@ -113,6 +116,33 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
   String _category = 'ECO';
   String? _startCode;
   Map<String, dynamic>? _backendRideData;
+  bool _isDownloadingPdf = false;
+  bool _resolvedMissingPickupAddress = false;
+
+  Future<void> _resolveRealPickupAddressIfMissing(double lat, double lng) async {
+    if (_resolvedMissingPickupAddress) return;
+    _resolvedMissingPickupAddress = true;
+    try {
+      final resolved = await PlacesService().reverseGeocode(lat, lng);
+      final title = resolved.mainText.trim();
+      final full = resolved.fullAddress.trim();
+      if (!mounted) return;
+      if (title.isNotEmpty &&
+          title.toLowerCase() != 'position actuelle' &&
+          title.toLowerCase() != 'dakar') {
+        setState(() {
+          _departure = PlaceSearchResult(
+            id: _departure?.id ?? 'pickup_resolved',
+            mainText: title,
+            secondaryText: resolved.secondaryText,
+            fullAddress: full.isNotEmpty ? full : title,
+            latitude: lat,
+            longitude: lng,
+          );
+        });
+      }
+    } catch (_) {}
+  }
 
   static const LatLng _defaultDepartureCoords = LatLng(14.7167, -17.4677); // Sacré-Cœur 3
   static const LatLng _defaultDestinationCoords = LatLng(14.7431, -17.5186); // Almadies
@@ -156,20 +186,31 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
       }
     }
     // Application instantanée des données en cache pour fluidité maximale sans délai
+    final hasCachedFullDetails = widget.rideId != null &&
+        widget.rideId!.isNotEmpty &&
+        RideService.hasFullCachedRideDetails(widget.rideId!);
     if (widget.rideId != null && widget.rideId!.isNotEmpty) {
       final cached = RideService.getCachedRideDetails(widget.rideId!);
       if (cached != null) {
         _applyBackendRideDetails(cached, isSync: true);
       }
     }
-    if (_polylinePoints.isEmpty && _departure != null && _destination != null) {
+    if (_polylinePoints.isEmpty &&
+        !hasCachedFullDetails &&
+        (widget.rideId == null || widget.rideId!.isEmpty) &&
+        _departure != null &&
+        _destination != null) {
       _polylinePoints = [
         LatLng(_departure!.latitude, _departure!.longitude),
         LatLng(_destination!.latitude, _destination!.longitude),
       ];
     }
     _loadCustomMarkers();
-    _loadRoute();
+    if (!hasCachedFullDetails) {
+      _loadRoute();
+    } else if (_polylinePoints.length <= 2) {
+      _loadFallbackRoute();
+    }
   }
 
   Future<void> _loadCustomMarkers() async {
@@ -237,23 +278,40 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
     final dropoffMap = data['dropoff'] is Map ? data['dropoff'] as Map : null;
 
     final pickupLat = (pickupMap?['lat'] as num?)?.toDouble() ??
+        (data['pickupLat'] as num?)?.toDouble() ??
         widget.departure?.latitude ??
         _defaultDepartureCoords.latitude;
     final pickupLng = (pickupMap?['lng'] as num?)?.toDouble() ??
+        (data['pickupLng'] as num?)?.toDouble() ??
         widget.departure?.longitude ??
         _defaultDepartureCoords.longitude;
-    final pickupAddr = (pickupMap?['address'] ??
-            widget.departure?.fullAddress ??
-            'Dakar, Sénégal')
-        .toString();
+    final rawBackendPickupAddr =
+        (pickupMap?['address'] ?? data['pickupAddress'])?.toString().trim() ?? '';
+    final pickupAddr = rawBackendPickupAddr.isNotEmpty
+        ? rawBackendPickupAddr
+        : (widget.departure?.fullAddress.trim().isNotEmpty == true
+            ? widget.departure!.fullAddress.trim()
+            : 'Dakar, Sénégal');
+
+    // Si le backend n'a pas stocké d'adresse de départ (ex: livraison avec pickup.address == null),
+    // on résout silencieusement la vraie adresse à partir des coordonnées GPS réelles.
+    final hasBackendPickupCoords =
+        (pickupMap?['lat'] is num && pickupMap?['lng'] is num) ||
+            (data['pickupLat'] is num && data['pickupLng'] is num);
+    if (rawBackendPickupAddr.isEmpty && hasBackendPickupCoords) {
+      unawaited(_resolveRealPickupAddressIfMissing(pickupLat, pickupLng));
+    }
 
     final dropoffLat = (dropoffMap?['lat'] as num?)?.toDouble() ??
+        (data['dropoffLat'] as num?)?.toDouble() ??
         widget.destination?.latitude ??
         _defaultDestinationCoords.latitude;
     final dropoffLng = (dropoffMap?['lng'] as num?)?.toDouble() ??
+        (data['dropoffLng'] as num?)?.toDouble() ??
         widget.destination?.longitude ??
         _defaultDestinationCoords.longitude;
     final dropoffAddr = (dropoffMap?['address'] ??
+            data['dropoffAddress'] ??
             widget.destination?.fullAddress ??
             'Almadies')
         .toString();
@@ -309,6 +367,7 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
           fallbackCarColor: widget.driver?.carColor,
           fallbackName: widget.driver?.name,
           fallbackPhotoUrl: widget.driver?.photoUrl,
+          fallbackRating: 0.0,
         );
         if (parsed.name.isNotEmpty && parsed.name != 'Chauffeur Seddo') {
           _driver = parsed;
@@ -556,116 +615,201 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
     }
   }
 
+  String _resolvePaymentLabel() {
+    switch (_resolvePaymentCode()) {
+      case 'WAVE':
+        return 'Wave';
+      case 'ORANGE_MONEY':
+        return 'Orange Money';
+      case 'CASH':
+      default:
+        return 'Espèces';
+    }
+  }
+
+  String _resolveRideTypeLabel() {
+    final backendCategoryName =
+        _backendRideData?['categoryName']?.toString().trim() ?? '';
+    if (backendCategoryName.isNotEmpty) return backendCategoryName;
+    if (widget.rideOption?.title.trim().isNotEmpty == true) {
+      return widget.rideOption!.title.trim();
+    }
+    final cat = _category.toUpperCase();
+    if (cat == 'CONFORT') return 'Seddo Confort';
+    if (cat == 'EXPRESS_CAR') return 'Express Voiture';
+    if (cat == 'EXPRESS') return 'Express Moto';
+    return 'Seddo Éco';
+  }
+
   Future<void> _downloadOrSharePdf() async {
-    final departureName = _departure?.mainText ?? widget.departure?.mainText ?? '';
-    final arrivalName = _destination?.mainText ?? widget.destination?.mainText ?? '';
-    final price = _priceText ?? widget.priceText ?? widget.rideOption?.formattedPrice ?? '3 500 F';
-    final hasDriver = _driver != null &&
-        _driver!.name.isNotEmpty &&
-        _driver!.name != 'Chauffeur Seddo' &&
-        _statusText != 'Sans chauffeur';
-    final driverName = hasDriver ? _driver!.name : '-';
-    final carColor = hasDriver ? _driver!.carColor.trim() : '';
-    final rawCarModel = hasDriver ? _driver!.carModel.trim() : '-';
-    final carModel = carColor.isNotEmpty &&
-            !rawCarModel.toLowerCase().contains(carColor.toLowerCase())
-        ? '$rawCarModel $carColor'
-        : rawCarModel;
-    final plate = hasDriver ? _driver!.licensePlate.trim().replaceAll('-', ' ') : '-';
-    final ratingVal = hasDriver && _driver!.rating > 0 ? _driver!.rating : 4.9;
-    final rating = hasDriver
-        ? ((ratingVal * 10 == (ratingVal * 10).roundToDouble())
-            ? ratingVal.toStringAsFixed(1)
-            : ratingVal.toStringAsFixed(2))
-        : '-';
-    final rideType = widget.rideOption?.title ?? 'Seddo Eco';
+    if (_isDownloadingPdf) return;
+    setState(() => _isDownloadingPdf = true);
 
-    final effectiveRideId = widget.rideId;
-    ReceiptSaveResult? saveResult;
+    try {
+      final departureName =
+          _departure?.mainText ?? widget.departure?.mainText ?? '';
+      final arrivalName =
+          _destination?.mainText ?? widget.destination?.mainText ?? '';
+      final price = _priceText ??
+          widget.priceText ??
+          widget.rideOption?.formattedPrice ??
+          '3 500 F';
+      final hasDriver = _driver != null &&
+          _driver!.name.isNotEmpty &&
+          _driver!.name != 'Chauffeur Seddo' &&
+          _statusText != 'Sans chauffeur' &&
+          _statusText != 'Sans coursier';
+      final driverName = hasDriver ? _driver!.name : '-';
+      final carColor = hasDriver ? _driver!.carColor.trim() : '';
+      final rawCarModel = hasDriver ? _driver!.carModel.trim() : '-';
+      final carModel = carColor.isNotEmpty &&
+              !rawCarModel.toLowerCase().contains(carColor.toLowerCase())
+          ? '$rawCarModel $carColor'
+          : rawCarModel;
+      final plate =
+          hasDriver ? _driver!.licensePlate.trim().replaceAll('-', ' ') : '-';
+      final ratingVal = hasDriver ? _driver!.rating.clamp(0.0, 5.0) : 0.0;
+      final rating = hasDriver
+          ? ((ratingVal * 10 == (ratingVal * 10).roundToDouble())
+              ? ratingVal.toStringAsFixed(1)
+              : ratingVal.toStringAsFixed(2))
+          : '-';
+      final rideType = _resolveRideTypeLabel();
+      final effectiveRef = _orangeRef.trim().isNotEmpty
+          ? _orangeRef.trim()
+          : (widget.orangeRef.trim().isNotEmpty
+              ? widget.orangeRef.trim()
+              : (widget.rideId ?? 'SEDDO'));
 
-    if (effectiveRideId != null && effectiveRideId.isNotEmpty) {
-      final pdfBytes = await _rideService.downloadReceiptPdf(effectiveRideId);
-      if (pdfBytes != null && pdfBytes.isNotEmpty) {
-        saveResult = await ReceiptPdfService.saveBytesToDevice(
-          bytes: pdfBytes,
-          fileName: 'Recu_Seddo_$effectiveRideId.pdf',
+      final effectiveRideId = (widget.rideId?.trim().isNotEmpty == true)
+          ? widget.rideId!.trim()
+          : (_backendRideData?['id']?.toString().trim() ?? '');
+      ReceiptSaveResult? saveResult;
+
+      if (effectiveRideId.isNotEmpty) {
+        final pdfBytes = await _rideService.downloadReceiptPdf(effectiveRideId);
+        if (pdfBytes != null && pdfBytes.isNotEmpty) {
+          saveResult = await ReceiptPdfService.saveBytesToDevice(
+            bytes: pdfBytes,
+            fileName: 'Recu_Seddo_$effectiveRideId.pdf',
+          );
+        } else {
+          final linkData = await _rideService.getReceiptLink(effectiveRideId);
+          if (linkData != null) {
+            final token = linkData['token']?.toString();
+            if (token != null && token.isNotEmpty) {
+              final tokenBytes =
+                  await _rideService.downloadReceiptByToken(token);
+              if (tokenBytes != null && tokenBytes.isNotEmpty) {
+                saveResult = await ReceiptPdfService.saveBytesToDevice(
+                  bytes: tokenBytes,
+                  fileName: 'Recu_Seddo_$token.pdf',
+                );
+              }
+            }
+
+            final url = linkData['url']?.toString();
+            if ((saveResult == null || !saveResult.success) &&
+                url != null &&
+                url.isNotEmpty) {
+              final uri = Uri.tryParse(url);
+              if (uri != null && await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            }
+          }
+        }
+      }
+
+      if (saveResult == null || !saveResult.success) {
+        saveResult = await ReceiptPdfService.saveReceiptToDevice(
+          departureName: departureName,
+          arrivalName: arrivalName,
+          departureTime: _departureTime,
+          arrivalTime: _arrivalTime,
+          distanceText: _distanceText,
+          durationText: _durationText,
+          dateText: _dateText,
+          priceText: price,
+          rideType: rideType,
+          driverName: driverName,
+          driverCar: carModel,
+          driverPlate: plate,
+          driverRating: rating,
+          paymentPhone: _paymentPhone,
+          orangeRef: effectiveRef,
+          paymentMethodLabel: _resolvePaymentLabel(),
         );
       }
-    }
 
-    if (saveResult == null || !saveResult.success) {
-      saveResult = await ReceiptPdfService.saveReceiptToDevice(
-        departureName: departureName,
-        arrivalName: arrivalName,
-        departureTime: _departureTime,
-        arrivalTime: _arrivalTime,
-        distanceText: _distanceText,
-        durationText: _durationText,
-        dateText: _dateText,
-        priceText: price,
-        rideType: rideType,
-        driverName: driverName,
-        driverCar: carModel,
-        driverPlate: plate,
-        driverRating: rating,
-        paymentPhone: _paymentPhone,
-        orangeRef: _orangeRef,
-      );
-    }
+      if (!mounted) return;
 
-    if (!mounted) return;
-
-    if (saveResult.success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Reçu PDF téléchargé avec succès dans vos Documents (${saveResult.fileName})',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w600,
-              color: AppColors.white,
+      if (saveResult.success) {
+        final savedPath = saveResult.primaryPath;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Reçu PDF téléchargé avec succès dans vos Documents (${saveResult.fileName})',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: AppColors.white,
+              ),
             ),
+            backgroundColor: AppColors.slateDark,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+            ),
+            action: savedPath.isNotEmpty
+                ? SnackBarAction(
+                    label: 'Partager',
+                    textColor: AppColors.orangeAccent,
+                    onPressed: () {
+                      try {
+                        SharePlus.instance.share(
+                          ShareParams(
+                            files: [XFile(savedPath)],
+                            subject: 'Reçu Seddo - $effectiveRef',
+                          ),
+                        );
+                      } catch (_) {}
+                    },
+                  )
+                : null,
           ),
-          backgroundColor: AppColors.slateDark,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
-          ),
-          action: SnackBarAction(
-            label: 'Partager',
-            textColor: AppColors.orangeAccent,
-            onPressed: () {
-              try {
-                if (saveResult?.primaryPath.isNotEmpty == true) {
-                  SharePlus.instance.share(
-                    ShareParams(
-                      files: [XFile(saveResult!.primaryPath)],
-                      subject: 'Reçu Seddo - ${widget.orangeRef}',
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              saveResult.errorMessage != null && saveResult.errorMessage!.trim().isNotEmpty
+                  ? ApiErrorLocalizer.localizeMessage(
+                      saveResult.errorMessage!,
+                      fallbackFr: 'Erreur lors du téléchargement du reçu.',
+                      fallbackEn: 'Error downloading receipt.',
+                    )
+                  : ApiErrorLocalizer.localize(
+                      fallbackFr: 'Erreur lors du téléchargement du reçu.',
+                      fallbackEn: 'Error downloading receipt.',
                     ),
-                  );
-                }
-              } catch (_) {}
-            },
-          ),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Erreur lors du téléchargement : ${saveResult.errorMessage ?? 'Erreur de stockage'}',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w600,
-              color: AppColors.white,
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: AppColors.white,
+              ),
+            ),
+            backgroundColor: AppColors.alert,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
             ),
           ),
-          backgroundColor: AppColors.alert,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
-          ),
-        ),
-      );
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloadingPdf = false);
+      }
     }
   }
 
@@ -870,27 +1014,39 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
     );
   }
 
-  String _getPaymentAsset() {
+  String _resolvePaymentCode() {
     final method = (_paymentMethod.isNotEmpty
             ? _paymentMethod
             : (widget.paymentMethod ?? ''))
         .toUpperCase();
     if (method.contains('WAVE')) {
-      return AppConstants.assetWaveLogo;
+      return 'WAVE';
     } else if (method.contains('ORANGE') ||
         method.contains('OM') ||
         _orangeRef.startsWith('CI') ||
         widget.orangeRef.startsWith('CI')) {
-      return AppConstants.assetOrangeMoneyLogo;
+      return 'ORANGE_MONEY';
     } else if (method.contains('CASH') ||
         method.contains('ESPECE') ||
         method.contains('ESPÈCE')) {
-      return AppConstants.assetCashLogo;
+      return 'CASH';
     }
     if (_orangeRef.isNotEmpty) {
-      return AppConstants.assetOrangeMoneyLogo;
+      return 'ORANGE_MONEY';
     }
-    return AppConstants.assetCashLogo;
+    return 'CASH';
+  }
+
+  String _getPaymentAsset() {
+    switch (_resolvePaymentCode()) {
+      case 'WAVE':
+        return AppConstants.assetWaveBrandLogo;
+      case 'ORANGE_MONEY':
+        return AppConstants.assetOrangeBrandLogo;
+      case 'CASH':
+      default:
+        return AppConstants.assetCashLogo;
+    }
   }
 
   Widget _buildHeaderRow() {
@@ -952,11 +1108,7 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
   Widget _buildAmountSection() {
     final amountText =
         _priceText ?? widget.priceText ?? widget.rideOption?.formattedPrice ?? '3 500 F';
-    final optionTitle = _category == 'CONFORT' ||
-            widget.rideOption?.type == RideType.confort ||
-            widget.rideOption?.title.toLowerCase().contains('confort') == true
-        ? 'Seddo Confort'
-        : (widget.rideOption?.title ?? 'Seddo Éco');
+    final optionTitle = _resolveRideTypeLabel();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -989,7 +1141,8 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
     final hasDriver = _driver != null &&
         _driver!.name.isNotEmpty &&
         _driver!.name != 'Chauffeur Seddo' &&
-        _statusText != 'Sans chauffeur';
+        _statusText != 'Sans chauffeur' &&
+        _statusText != 'Sans coursier';
     final driverName = hasDriver ? _driver!.name : '';
     final rawCarModel = hasDriver ? _driver!.carModel.trim() : '';
     final rawCarColor = hasDriver ? _driver!.carColor.trim() : '';
@@ -998,7 +1151,7 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
         ? '$rawCarModel $rawCarColor'
         : rawCarModel;
     final plate = hasDriver ? _driver!.licensePlate.trim().replaceAll('-', ' ') : '';
-    final ratingVal = hasDriver && _driver!.rating > 0 ? _driver!.rating : 4.9;
+    final ratingVal = hasDriver ? _driver!.rating.clamp(0.0, 5.0) : 0.0;
     final ratingDisplay = (ratingVal * 10 == (ratingVal * 10).roundToDouble())
         ? ratingVal.toStringAsFixed(1)
         : ratingVal.toStringAsFixed(2);
@@ -1239,8 +1392,10 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
                       ),
                       const SizedBox(height: AppConstants.spacingXs),
                       Text(
-                        _statusText == 'Sans chauffeur'
-                            ? 'Aucun chauffeur disponible lors de la commande'
+                        _statusText == 'Sans coursier'
+                            ? 'Aucun coursier disponible lors de la commande'
+                            : _statusText == 'Sans chauffeur'
+                                ? 'Aucun chauffeur disponible lors de la commande'
                             : 'Course clôturée sans attribution de chauffeur',
                         style: GoogleFonts.inter(
                           fontSize: AppConstants.fontSm,
@@ -1320,14 +1475,37 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
                   color: AppColors.textSecondary,
                 ),
               ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppConstants.radiusXs),
-                child: Image.asset(
-                  _getPaymentAsset(),
-                  width: AppConstants.iconSizeLg + 4,
-                  height: AppConstants.iconSizeLg + 4,
-                  fit: BoxFit.cover,
-                ),
+              Builder(
+                builder: (context) {
+                  final code = _resolvePaymentCode();
+                  final isCash = code == 'CASH';
+                  return Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: AppColors.grayBgSubtle,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppColors.grayBorderDivider,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: Padding(
+                        padding: isCash
+                            ? const EdgeInsets.all(3.0)
+                            : EdgeInsets.zero,
+                        child: Image.asset(
+                          _getPaymentAsset(),
+                          width: 32,
+                          height: 32,
+                          fit: isCash ? BoxFit.contain : BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -1431,16 +1609,26 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
                   ),
                 ),
               ),
-              onPressed: _downloadOrSharePdf,
+              onPressed: _isDownloadingPdf ? null : _downloadOrSharePdf,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.file_download_outlined,
-                    size: AppConstants.iconSizeMd,
-                    color: AppColors.slateDark,
-                  ),
+                  if (_isDownloadingPdf)
+                    const SizedBox(
+                      width: AppConstants.iconSizeMd,
+                      height: AppConstants.iconSizeMd,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.slateDark,
+                      ),
+                    )
+                  else
+                    const Icon(
+                      Icons.file_download_outlined,
+                      size: AppConstants.iconSizeMd,
+                      color: AppColors.slateDark,
+                    ),
                   const SizedBox(width: AppConstants.spacingSm),
                   Flexible(
                     child: Text(

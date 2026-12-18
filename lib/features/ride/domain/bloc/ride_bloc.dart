@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/ride/data/models/chat_message_model.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/ride/data/models/ride_model.dart';
@@ -55,7 +56,11 @@ class RideBloc extends Bloc<RideEvent, RideState> {
       _subscribeToRideUpdates(fullRide.id);
     } catch (e) {
       emit(RideErrorState(
-        errorMessage: 'Impossible de demander la course : $e',
+        errorMessage: ApiErrorLocalizer.localizeError(
+          e,
+          fallbackFr: 'Impossible de demander la course. Veuillez réessayer.',
+          fallbackEn: 'Unable to request the ride. Please try again.',
+        ),
       ));
     }
   }

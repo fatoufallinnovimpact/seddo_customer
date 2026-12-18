@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
@@ -94,6 +95,10 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
   final bool autoValidate;
   final Future<Map<String, dynamic>?> Function(String apiPaymentMethod)?
       onCreateOrder;
+  final Future<Map<String, dynamic>?> Function(String orderId)?
+      onCheckOrderStatus;
+  final Future<void> Function(String orderId, String reason)? onCancelOrder;
+  final void Function(Map<String, dynamic> completedData)? onOrderCompleted;
   final Map<String, dynamic>? Function()? lastErrorGetter;
 
   const OrangeMoneyPaymentSheet({
@@ -104,6 +109,9 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
     this.paymentMethod = PaymentMethodType.orangeMoney,
     this.autoValidate = false,
     this.onCreateOrder,
+    this.onCheckOrderStatus,
+    this.onCancelOrder,
+    this.onOrderCompleted,
     this.lastErrorGetter,
   });
 
@@ -116,6 +124,9 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
     bool autoValidate = false,
     Future<Map<String, dynamic>?> Function(String apiPaymentMethod)?
         onCreateOrder,
+    Future<Map<String, dynamic>?> Function(String orderId)? onCheckOrderStatus,
+    Future<void> Function(String orderId, String reason)? onCancelOrder,
+    void Function(Map<String, dynamic> completedData)? onOrderCompleted,
     Map<String, dynamic>? Function()? lastErrorGetter,
   }) {
     final effectivePhone = phoneDisplay ??
@@ -134,6 +145,9 @@ class OrangeMoneyPaymentSheet extends StatefulWidget {
         paymentMethod: paymentMethod,
         autoValidate: autoValidate,
         onCreateOrder: onCreateOrder,
+        onCheckOrderStatus: onCheckOrderStatus,
+        onCancelOrder: onCancelOrder,
+        onOrderCompleted: onOrderCompleted,
         lastErrorGetter: lastErrorGetter,
       ),
     );
@@ -323,24 +337,37 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
       Map<String, dynamic>? details;
       final rideId = _activeRideId;
 
-      if (rideId != null && rideId.isNotEmpty) {
-        details = await _rideService.getRideDetails(rideId);
-      }
-
-      // Si getRideDetails n'a pas encore reflété le statut ou si rideId était absent,
-      // vérifier via GET /v1/rides/current (qui renvoie la course active envoyée aux chauffeurs)
-      if ((details == null || !_isRidePaidOrActive(details)) &&
-          mounted &&
-          _isWaitingForSearching &&
-          !_isCompleted) {
-        final currentRes = await _rideService.getCurrentRide();
-        if (currentRes != null && currentRes['ride'] is Map<String, dynamic>) {
-          details = currentRes;
-          final currentRide = currentRes['ride'] as Map<String, dynamic>;
-          final currentId = currentRide['id']?.toString();
+      if (widget.onCheckOrderStatus != null) {
+        details = await widget.onCheckOrderStatus!(rideId ?? '');
+        if (details != null) {
+          final orderObj = details['ride'] is Map<String, dynamic>
+              ? details['ride'] as Map<String, dynamic>
+              : details;
+          final currentId = orderObj['id']?.toString();
           if (currentId != null && currentId.isNotEmpty) {
             _activeRideId = currentId;
-            RideService.lastCreatedRideId = currentId;
+          }
+        }
+      } else {
+        if (rideId != null && rideId.isNotEmpty) {
+          details = await _rideService.getRideDetails(rideId);
+        }
+
+        // Si getRideDetails n'a pas encore reflété le statut ou si rideId était absent,
+        // vérifier via GET /v1/rides/current (qui renvoie la course active envoyée aux chauffeurs)
+        if ((details == null || !_isRidePaidOrActive(details)) &&
+            mounted &&
+            _isWaitingForSearching &&
+            !_isCompleted) {
+          final currentRes = await _rideService.getCurrentRide();
+          if (currentRes != null && currentRes['ride'] is Map<String, dynamic>) {
+            details = currentRes;
+            final currentRide = currentRes['ride'] as Map<String, dynamic>;
+            final currentId = currentRide['id']?.toString();
+            if (currentId != null && currentId.isNotEmpty) {
+              _activeRideId = currentId;
+              RideService.lastCreatedRideId = currentId;
+            }
           }
         }
       }
@@ -407,10 +434,14 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
     }
 
     final rideId = (rideObj['id'] ?? normalized['id'] ?? _activeRideId)?.toString();
-    if (rideId != null && rideId.isNotEmpty) {
-      RideService.lastCreatedRideId = rideId;
+    if (widget.onCreateOrder != null) {
+      widget.onOrderCompleted?.call(normalized);
+    } else {
+      if (rideId != null && rideId.isNotEmpty) {
+        RideService.lastCreatedRideId = rideId;
+      }
+      RideService.lastCreatedRideData = normalized;
     }
-    RideService.lastCreatedRideData = normalized;
 
     if (mounted) {
       Navigator.of(context).pop(OrangeMoneyPaymentResult.success);
@@ -422,15 +453,26 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
     if (_activeRideId != null) {
       final rideIdToCancel = _activeRideId!;
       _activeRideId = null;
-      RideService.lastCreatedRideId = null;
-      RideService.lastCreatedRideData = null;
-      try {
-        await _rideService.cancelRide(
-          rideId: rideIdToCancel,
-          reason: 'Annulation paiement par le client',
-        );
-      } catch (e) {
-        debugPrint('[PaymentModal] Erreur annulation course $rideIdToCancel: $e');
+      if (widget.onCancelOrder != null) {
+        try {
+          await widget.onCancelOrder!(
+            rideIdToCancel,
+            'Annulation paiement par le client',
+          );
+        } catch (e) {
+          debugPrint('[PaymentModal] Erreur annulation commande $rideIdToCancel: $e');
+        }
+      } else {
+        RideService.lastCreatedRideId = null;
+        RideService.lastCreatedRideData = null;
+        try {
+          await _rideService.cancelRide(
+            rideId: rideIdToCancel,
+            reason: 'Annulation paiement par le client',
+          );
+        } catch (e) {
+          debugPrint('[PaymentModal] Erreur annulation course $rideIdToCancel: $e');
+        }
       }
     }
     if (mounted) {
@@ -664,7 +706,7 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
               payment?['rideId'])
           ?.toString() ??
           '';
-      if (rideId.isNotEmpty) {
+      if (rideId.isNotEmpty && widget.onCreateOrder == null) {
         RideService.lastCreatedRideId = rideId;
       }
       final status = (rideObj['status'] as String? ?? rideData['status'] as String? ?? '').toUpperCase().trim();
@@ -737,15 +779,17 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
         setState(() {
           _isSubmitting = false;
           if (isOffline) {
-            _errorMessage =
-                'Aucune connexion Internet. Veuillez vérifier votre réseau et réessayer.';
+            _errorMessage = ApiErrorLocalizer.localize(
+              code: 'NO_CONNECTION',
+            );
           } else {
-            _errorMessage = message ??
-                (code == 'PAYMENT_DECLINED' ||
-                        reason == 'INSUFFICIENT_FUNDS' ||
-                        (message != null && message.toLowerCase().contains('solde'))
-                    ? 'Solde insuffisant pour effectuer ce paiement.'
-                    : 'Impossible de créer la course. Veuillez vérifier votre connexion et réessayer.');
+            _errorMessage = ApiErrorLocalizer.localizeMap(
+              error,
+              fallbackFr:
+                  'Impossible de créer la commande. Veuillez vérifier votre connexion et réessayer.',
+              fallbackEn:
+                  'Unable to create the order. Please check your connection and try again.',
+            );
           }
         });
         if (isOffline && !isTest) {

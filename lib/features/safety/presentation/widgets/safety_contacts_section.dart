@@ -10,7 +10,12 @@ import 'package:seddo/features/safety/presentation/widgets/dashed_rrect_painter.
 import 'package:seddo/features/safety/presentation/widgets/safety_add_contact_dialog.dart';
 
 class SafetyContactsSection extends StatelessWidget {
-  const SafetyContactsSection({super.key});
+  final bool showHeader;
+
+  const SafetyContactsSection({
+    super.key,
+    this.showHeader = true,
+  });
 
   (Color bg, Color text) _getAvatarColors(int index) {
     switch (index % 3) {
@@ -31,55 +36,47 @@ class SafetyContactsSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'safety.section_contacts'.tr(),
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: AppConstants.fontSm,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textSecondary,
-                    letterSpacing: AppConstants.searchLetterSpacing,
+            if (showHeader) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'safety.section_contacts'.tr(),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: AppConstants.fontSm,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textSecondary,
+                      letterSpacing: AppConstants.searchLetterSpacing,
+                    ),
                   ),
-                ),
-                Row(
-                  children: [
-                    if (state.isUpdatingContacts) ...[
-                      const SizedBox(
-                        width: AppConstants.iconSizeSm,
-                        height: AppConstants.iconSizeSm,
-                        child: CircularProgressIndicator(
-                          strokeWidth: AppConstants.strokeWidthBorder,
-                          color: AppColors.primary,
+                  Row(
+                    children: [
+                      if (state.isUpdatingContacts) ...[
+                        const SizedBox(
+                          width: AppConstants.iconSizeSm,
+                          height: AppConstants.iconSizeSm,
+                          child: CircularProgressIndicator(
+                            strokeWidth: AppConstants.strokeWidthBorder,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.spacingSm),
+                      ],
+                      Text(
+                        '${state.contacts.length}/${AppConstants.maxEmergencyContacts}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: AppConstants.fontSm,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary,
                         ),
                       ),
-                      const SizedBox(width: AppConstants.spacingSm),
                     ],
-                    Text(
-                      '${state.contacts.length}/${AppConstants.maxEmergencyContacts}',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: AppConstants.fontSm,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: AppConstants.spacingUnitLg),
-            if (state.status == SafetyStatus.loading && state.contacts.isEmpty)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppConstants.spacingLg),
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                    strokeWidth: AppConstants.strokeWidthBorder,
                   ),
-                ),
-              )
-            else if (state.contacts.isEmpty)
+                ],
+              ),
+              const SizedBox(height: AppConstants.spacingUnitLg),
+            ],
+            if (state.contacts.isEmpty && state.status == SafetyStatus.success)
               Container(
                 margin: const EdgeInsets.only(bottom: AppConstants.spacingUnit),
                 padding: const EdgeInsets.all(AppConstants.spacingMd),
@@ -161,73 +158,292 @@ class SafetyContactsSection extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingMd,
-        vertical: AppConstants.spacingUnitXl,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: AppConstants.avatarInitialsSize,
-            height: AppConstants.avatarInitialsSize,
-            decoration: BoxDecoration(
-              color: colors.$1,
-              shape: BoxShape.circle,
+      child: Material(
+        color: AppColors.transparent,
+        borderRadius: BorderRadius.circular(AppConstants.radiusCardContainer),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppConstants.radiusCardContainer),
+          onTap: isUpdating
+              ? null
+              : () => _showContactActionSheet(
+                    context,
+                    contact: contact,
+                    relationDisplay: relationDisplay,
+                    avatarColors: colors,
+                  ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.spacingMd,
+              vertical: AppConstants.spacingUnitXl,
             ),
-            child: Center(
-              child: Text(
-                contact.initials,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: AppConstants.fontBase,
-                  fontWeight: FontWeight.w800,
-                  color: colors.$2,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppConstants.spacingUnitXl),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  contact.name,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: AppConstants.fontBase,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Container(
+                  width: AppConstants.avatarInitialsSize,
+                  height: AppConstants.avatarInitialsSize,
+                  decoration: BoxDecoration(
+                    color: colors.$1,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      contact.initials,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: AppConstants.fontBase,
+                        fontWeight: FontWeight.w800,
+                        color: colors.$2,
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: AppConstants.spacingXxs),
-                Text(
-                  relationDisplay.isNotEmpty
-                      ? '$relationDisplay · ${contact.phone}'
-                      : contact.phone,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: AppConstants.fontSm,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
+                const SizedBox(width: AppConstants.spacingUnitXl),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        contact.name,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: AppConstants.fontBase,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.spacingXxs),
+                      Text(
+                        relationDisplay.isNotEmpty
+                            ? '$relationDisplay · ${contact.phone}'
+                            : contact.phone,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: AppConstants.fontSm,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      if (contact.email != null &&
+                          contact.email!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          contact.email!.trim(),
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: AppConstants.fontXs,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
                   ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: AppConstants.iconSizeMd,
+                  color: AppColors.textSecondary,
                 ),
               ],
             ),
           ),
-          IconButton(
-            icon: const Icon(
-              Icons.delete_outline,
-              size: AppConstants.iconSizeMd,
-              color: AppColors.textSecondary,
-            ),
-            onPressed: isUpdating
-                ? null
-                : () {
-                    context
-                        .read<SafetyBloc>()
-                        .add(SafetyContactRemoved(contact.id));
-                  },
-          ),
-        ],
+        ),
       ),
+    );
+  }
+
+  void _showContactActionSheet(
+    BuildContext context, {
+    required SafetyContactModel contact,
+    required String relationDisplay,
+    required (Color, Color) avatarColors,
+  }) {
+    final safetyBloc = context.read<SafetyBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.transparent,
+      builder: (sheetCtx) {
+        final bottomPadding = MediaQuery.of(sheetCtx).padding.bottom;
+        return Container(
+          decoration: const BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppConstants.radiusTwentyFour),
+            ),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            AppConstants.spacingLg,
+            AppConstants.spacingUnitLg,
+            AppConstants.spacingLg,
+            bottomPadding > 0 ? bottomPadding + 16 : 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: AppConstants.handleWidth,
+                height: AppConstants.handleHeight,
+                decoration: BoxDecoration(
+                  color: AppColors.grayBorderDivider,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusXs),
+                ),
+              ),
+              const SizedBox(height: AppConstants.spacingMd),
+              Row(
+                children: [
+                  Container(
+                    width: AppConstants.avatarInitialsSize,
+                    height: AppConstants.avatarInitialsSize,
+                    decoration: BoxDecoration(
+                      color: avatarColors.$1,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      contact.initials,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: AppConstants.fontBase,
+                        fontWeight: FontWeight.w800,
+                        color: avatarColors.$2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spacingUnitXl),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          contact.name,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: AppConstants.fontLg,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          relationDisplay.isNotEmpty
+                              ? '$relationDisplay · ${contact.phone}'
+                              : contact.phone,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: AppConstants.fontSm,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        if (contact.email != null &&
+                            contact.email!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            contact.email!.trim(),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: AppConstants.fontSm,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppConstants.spacingTwenty),
+              SizedBox(
+                width: double.infinity,
+                height: AppConstants.buttonHeight,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(sheetCtx).pop();
+                    SafetyAddContactDialog.show(
+                      context,
+                      initialContact: contact,
+                      onSave: (updatedContact) {
+                        safetyBloc.add(
+                          SafetyContactUpdated(
+                            originalId: contact.id,
+                            updatedContact: updatedContact,
+                          ),
+                        );
+                      },
+                    );
+                  },
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    size: AppConstants.iconSizeMd,
+                  ),
+                  label: Text(
+                    'safety.edit_contact'.tr(),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: AppConstants.fontBase,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.buttonBlack,
+                    foregroundColor: AppColors.white,
+                    elevation: AppConstants.elevationNone,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppConstants.spacingSm),
+              SizedBox(
+                width: double.infinity,
+                height: AppConstants.buttonHeight,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(sheetCtx).pop();
+                    safetyBloc.add(SafetyContactRemoved(contact.id));
+                  },
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: AppConstants.iconSizeMd,
+                  ),
+                  label: Text(
+                    'safety.delete_contact'.tr(),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: AppConstants.fontBase,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.errorLightBg,
+                    foregroundColor: AppColors.error,
+                    elevation: AppConstants.elevationNone,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppConstants.spacingSm),
+              SizedBox(
+                width: double.infinity,
+                height: AppConstants.buttonHeight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetCtx).pop(),
+                  style: TextButton.styleFrom(
+                    backgroundColor: AppColors.slateLightBg,
+                    foregroundColor: AppColors.textPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                    ),
+                  ),
+                  child: Text(
+                    'safety.cancel'.tr(),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: AppConstants.fontBase,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

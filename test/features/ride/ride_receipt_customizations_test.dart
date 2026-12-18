@@ -176,10 +176,11 @@ void main() {
       expect(find.text('Réf. Orange'), findsNothing);
       expect(find.text('SD-1263'), findsOneWidget);
 
-      // 5. Payment method displays official Wave image
+      // 5. Payment method displays official Wave brand image (same as PaymentMethodModal)
       final waveImages = find.byWidgetPredicate((widget) {
         if (widget is Image && widget.image is AssetImage) {
-          return (widget.image as AssetImage).assetName == AppConstants.assetWaveLogo;
+          return (widget.image as AssetImage).assetName ==
+              AppConstants.assetWaveBrandLogo;
         }
         return false;
       });
@@ -234,10 +235,11 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Official Orange Money asset is displayed
+      // Official Orange Money brand asset (same as PaymentMethodModal) is displayed
       final omImages = find.byWidgetPredicate((widget) {
         if (widget is Image && widget.image is AssetImage) {
-          return (widget.image as AssetImage).assetName == AppConstants.assetOrangeMoneyLogo;
+          return (widget.image as AssetImage).assetName ==
+              AppConstants.assetOrangeBrandLogo;
         }
         return false;
       });

@@ -111,6 +111,7 @@ class ActivityService {
             ? jsonDecode(response.data as String) as Map<String, dynamic>
             : Map<String, dynamic>.from(response.data as Map);
 
+        RideService.cacheRideDetails(id, data, isFullDetail: true);
         final item = ActivityRideItem.fromBackendDetail(data);
         debugPrint(
             '[ActivityService] ✅ Détail course $id récupéré (points: ${item.polylinePoints.length}, traffic: ${item.trafficSegments.length})');
@@ -676,6 +677,19 @@ class ActivityService {
           }).toList();
 
           debugPrint('[ActivityService] ✅ ${items.length} remboursements reçus avec référence Orange');
+
+          // Préchargement silencieux en arrière-plan des détails de chaque remboursement
+          // pour que le clic sur un remboursement ouvre instantanément les vraies données sans flash.
+          final rideService = RideService(dio: _dio);
+          final idsToPrefetch = items
+              .map((r) => r.rideId ?? '')
+              .where((id) => id.isNotEmpty)
+              .toSet()
+              .take(10);
+          for (final id in idsToPrefetch) {
+            rideService.prefetchRideDetails(id).ignore();
+          }
+
           return items;
         }
       }

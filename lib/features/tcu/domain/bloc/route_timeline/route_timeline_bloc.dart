@@ -6,6 +6,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 
 import '../../../data/models/transit/ItineraireLegModel.dart';
 import '../../../data/models/transit/PlaceModel.dart';
@@ -143,7 +144,7 @@ class RouteTimelineBloc extends Bloc<RouteTimelineEvent, RouteTimelineState> {
       emit(
         state.copyWith(
           status: RouteTimelineStatus.failure,
-          errorMessage: e.toString(),
+          errorMessage: ApiErrorLocalizer.localizeError(e),
         ),
       );
     }

@@ -8,11 +8,13 @@ import 'package:seddo/core/navigation/slide_page_route.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/activity/data/models/activity_item_model.dart';
+import 'package:seddo/features/activity/data/services/activity_service.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
 import 'package:seddo/features/activity/domain/bloc/activity_bloc.dart';
 import 'package:seddo/features/activity/domain/bloc/activity_event.dart';
 import 'package:seddo/features/activity/domain/bloc/activity_state.dart';
 import 'package:seddo/features/activity/presentation/utils/ride_status_style_helper.dart';
+import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_receipt_page.dart';
 import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
 import 'package:seddo/features/home/presentation/widgets/map_marker_helper.dart';
@@ -76,6 +78,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
   final ScrollController _scrollController = ScrollController();
   BitmapDescriptor? _originMarkerIcon;
   BitmapDescriptor? _destMarkerIcon;
+  bool _isOpeningReceipt = false;
 
   @override
   void initState() {
@@ -121,80 +124,120 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
     }
   }
 
-  void _openReceipt(ActivityRideItem ride) {
-    Navigator.of(context).push(
-      SlideRightToLeftRoute(
-        page: RideReceiptPage(
-          rideId: ride.id,
-          departure: ride.departure,
-          destination: ride.destination,
-          driver: ride.driver,
-          rideOption: ride.toRideOptionModel(),
-          priceText: ride.priceText,
-          statusText: ride.status,
-          isRefunded: ride.isRefunded,
-          departureTime: ride.departureTime,
-          arrivalTime: ride.arrivalTime,
-          durationText: ride.durationText,
-          distanceText: ride.distanceText,
-          dateText: ride.dateText,
-          orangeRef: ride.orangeRef,
-          polylinePoints: ride.polylinePoints,
-          trafficSegments: ride.trafficSegments,
-          startCode: ride.startCode,
-          paymentMethod: ride.paymentMethod,
-          paymentPhone: ride.paymentPhone ?? '',
+  Future<void> _openReceipt(ActivityRideItem ride) async {
+    if (_isOpeningReceipt) return;
+    _isOpeningReceipt = true;
+    try {
+      if (ride.id.isNotEmpty &&
+          !ActivityService.enableMockDataForTesting &&
+          !RideService.hasFullCachedRideDetails(ride.id)) {
+        try {
+          await RideService()
+              .prefetchRideDetails(ride.id)
+              .timeout(const Duration(milliseconds: 1800));
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        SlideRightToLeftRoute(
+          page: RideReceiptPage(
+            rideId: ride.id,
+            departure: ride.departure,
+            destination: ride.destination,
+            driver: ride.driver,
+            rideOption: ride.toRideOptionModel(),
+            priceText: ride.priceText,
+            statusText: ride.status,
+            isRefunded: ride.isRefunded,
+            departureTime: ride.departureTime,
+            arrivalTime: ride.arrivalTime,
+            durationText: ride.durationText,
+            distanceText: ride.distanceText,
+            dateText: ride.dateText,
+            orangeRef: ride.orangeRef,
+            polylinePoints: ride.polylinePoints,
+            trafficSegments: ride.trafficSegments,
+            startCode: ride.startCode,
+            paymentMethod: ride.paymentMethod,
+            paymentPhone: ride.paymentPhone ?? '',
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _isOpeningReceipt = false;
+    }
   }
 
-  void _openReceiptForRefund(ActivityRefundItem refund) {
-    final ride = refund.associatedRide;
-    Navigator.of(context).push(
-      SlideRightToLeftRoute(
-        page: RideReceiptPage(
-          rideId: refund.rideId,
-          departure: ride?.departure ??
-              PlaceSearchResult(
-                id: 'dep_refund',
-                mainText: 'Point E',
-                secondaryText: 'Dakar, Sénégal',
-                fullAddress: 'Point E, Dakar',
-                latitude: 14.6937,
-                longitude: -17.4647,
-              ),
-          destination: ride?.destination ??
-              PlaceSearchResult(
-                id: 'dest_${refund.id}',
-                mainText: refund.title,
-                secondaryText: 'Dakar, Sénégal',
-                fullAddress: refund.title,
-                latitude: 14.6720,
-                longitude: -17.4360,
-              ),
-          driver: ride?.driver,
-          rideOption: ride?.toRideOptionModel(),
-          priceText: refund.amountText.replaceAll('+', ''),
-          dateText: ride?.dateText ?? refund.subtitle.split('·').first.trim(),
-          departureTime: ride?.departureTime ?? '',
-          arrivalTime: ride?.arrivalTime ?? '',
-          durationText: ride?.durationText ?? '',
-          distanceText: ride?.distanceText ?? '',
-          statusText: refund.status,
-          orangeRef: refund.providerRef ?? ride?.orangeRef ?? '',
-          polylinePoints: (ride?.polylinePoints != null && ride!.polylinePoints.length > 2)
-              ? ride.polylinePoints
-              : null,
-          trafficSegments: ride?.trafficSegments,
-          startCode: ride?.startCode,
-          paymentMethod: ride?.paymentMethod ??
-              (refund.providerRef?.startsWith('CI') == true ? 'ORANGE_MONEY' : ''),
-          paymentPhone: ride?.paymentPhone ?? '',
-          isRefunded: true,
+  Future<void> _openReceiptForRefund(ActivityRefundItem refund) async {
+    if (_isOpeningReceipt) return;
+    _isOpeningReceipt = true;
+    try {
+      final ride = refund.associatedRide;
+      final targetRideId = (refund.rideId?.trim().isNotEmpty == true)
+          ? refund.rideId!.trim()
+          : (ride?.id.trim() ?? '');
+      if (targetRideId.isNotEmpty &&
+          !ActivityService.enableMockDataForTesting &&
+          !RideService.hasFullCachedRideDetails(targetRideId)) {
+        try {
+          await RideService()
+              .prefetchRideDetails(targetRideId)
+              .timeout(const Duration(milliseconds: 1800));
+        } catch (_) {}
+      }
+
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        SlideRightToLeftRoute(
+          page: RideReceiptPage(
+            rideId: targetRideId.isNotEmpty ? targetRideId : refund.rideId,
+            departure: ride?.departure ??
+                PlaceSearchResult(
+                  id: 'dep_refund',
+                  mainText: 'Point E',
+                  secondaryText: 'Dakar, Sénégal',
+                  fullAddress: 'Point E, Dakar',
+                  latitude: 14.6937,
+                  longitude: -17.4647,
+                ),
+            destination: ride?.destination ??
+                PlaceSearchResult(
+                  id: 'dest_${refund.id}',
+                  mainText: refund.title,
+                  secondaryText: 'Dakar, Sénégal',
+                  fullAddress: refund.title,
+                  latitude: 14.6720,
+                  longitude: -17.4360,
+                ),
+            driver: ride?.driver,
+            rideOption: ride?.toRideOptionModel(),
+            priceText: refund.amountText.replaceAll('+', ''),
+            dateText: ride?.dateText ?? refund.subtitle.split('·').first.trim(),
+            departureTime: ride?.departureTime ?? '',
+            arrivalTime: ride?.arrivalTime ?? '',
+            durationText: ride?.durationText ?? '',
+            distanceText: ride?.distanceText ?? '',
+            statusText: refund.status,
+            orangeRef: refund.providerRef ?? ride?.orangeRef ?? '',
+            polylinePoints:
+                (ride?.polylinePoints != null && ride!.polylinePoints.length > 2)
+                    ? ride.polylinePoints
+                    : null,
+            trafficSegments: ride?.trafficSegments,
+            startCode: ride?.startCode,
+            paymentMethod: refund.paymentMethod ??
+                ride?.paymentMethod ??
+                (refund.providerRef?.startsWith('CI') == true
+                    ? 'ORANGE_MONEY'
+                    : ''),
+            paymentPhone: ride?.paymentPhone ?? '',
+            isRefunded: true,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _isOpeningReceipt = false;
+    }
   }
 
   @override
@@ -722,6 +765,63 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                         ),
                       ),
                     ),
+
+                    // Delivery badge on top right when recent ride is a delivery
+                    if (ride.isDelivery)
+                      Positioned(
+                        right: AppConstants.spacingUnitLg,
+                        top: AppConstants.spacingUnit,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.spacingUnit,
+                            vertical: AppConstants.spacingS,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius:
+                                BorderRadius.circular(AppConstants.radiusFull),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: AppColors.shadowSoftBlack,
+                                blurRadius: AppConstants.spacingXs,
+                                offset: Offset(0, AppConstants.spacingXxs),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (ride.isDeliveryCar)
+                                Image.asset(
+                                  AppConstants.assetDeliveryCarLikaImage,
+                                  width: 18,
+                                  height: 18,
+                                  fit: BoxFit.contain,
+                                  color: AppColors.slateDark,
+                                )
+                              else
+                                SvgPicture.asset(
+                                  AppConstants.assetActivityDeliveryMotoIcon,
+                                  width: 16,
+                                  height: 16,
+                                  colorFilter: const ColorFilter.mode(
+                                    AppColors.slateDark,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
+                              const SizedBox(width: 5),
+                              Text(
+                                ride.deliveryBadgeLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: AppConstants.fontXs,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.slateDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -833,13 +933,34 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                                     shape: BoxShape.circle,
                                   ),
                                   alignment: Alignment.center,
-                                  child: Icon(
-                                    ride.status == 'Sans chauffeur'
-                                        ? Icons.person_off_outlined
-                                        : Icons.directions_car_rounded,
-                                    size: AppConstants.iconSizeSm,
-                                    color: AppColors.textSecondary,
-                                  ),
+                                  child: ride.isDelivery
+                                      ? (ride.isDeliveryCar
+                                          ? Image.asset(
+                                              AppConstants
+                                                  .assetDeliveryCarLikaImage,
+                                              width: 17,
+                                              height: 17,
+                                              fit: BoxFit.contain,
+                                              color: AppColors.slateDark,
+                                            )
+                                          : SvgPicture.asset(
+                                              AppConstants
+                                                  .assetActivityDeliveryMotoIcon,
+                                              width: 15,
+                                              height: 15,
+                                              colorFilter:
+                                                  const ColorFilter.mode(
+                                                AppColors.slateDark,
+                                                BlendMode.srcIn,
+                                              ),
+                                            ))
+                                      : Icon(
+                                          ride.status == 'Sans chauffeur'
+                                              ? Icons.person_off_outlined
+                                              : Icons.directions_car_rounded,
+                                          size: AppConstants.iconSizeSm,
+                                          color: AppColors.textSecondary,
+                                        ),
                                 ),
                                 const SizedBox(width: AppConstants.spacingS),
                               ],
@@ -959,25 +1080,55 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
   }
 
   Widget _buildPastRideTile(ActivityRideItem ride) {
-    IconData iconData;
-    Color iconColor;
+    Widget iconChild;
     Color iconBg;
 
     switch (ride.iconType) {
+      case ActivityRideIconType.deliveryMoto:
+        iconBg = AppColors.grayBgLight;
+        iconChild = SvgPicture.asset(
+          AppConstants.assetActivityDeliveryMotoIcon,
+          width: 24,
+          height: 24,
+          colorFilter: const ColorFilter.mode(
+            AppColors.slateDark,
+            BlendMode.srcIn,
+          ),
+        );
+        break;
+      case ActivityRideIconType.deliveryCar:
+        iconBg = AppColors.grayBgLight;
+        iconChild = Image.asset(
+          AppConstants.assetDeliveryCarLikaImage,
+          width: 28,
+          height: 28,
+          fit: BoxFit.contain,
+          color: AppColors.slateDark,
+        );
+        break;
       case ActivityRideIconType.airport:
-        iconData = Icons.flight_rounded;
-        iconColor = AppColors.savedPlaceAirportIcon;
         iconBg = AppColors.savedPlaceAirportBg;
+        iconChild = const Icon(
+          Icons.flight_rounded,
+          size: AppConstants.iconSizeLg,
+          color: AppColors.savedPlaceAirportIcon,
+        );
         break;
       case ActivityRideIconType.briefcase:
-        iconData = Icons.business_center_rounded;
-        iconColor = AppColors.slateDark;
         iconBg = AppColors.grayBgLight;
+        iconChild = const Icon(
+          Icons.business_center_rounded,
+          size: AppConstants.iconSizeLg,
+          color: AppColors.slateDark,
+        );
         break;
       case ActivityRideIconType.car:
-        iconData = Icons.directions_car_filled_rounded;
-        iconColor = AppColors.slateDark;
         iconBg = AppColors.grayBgLight;
+        iconChild = const Icon(
+          Icons.directions_car_filled_rounded,
+          size: AppConstants.iconSizeLg,
+          color: AppColors.slateDark,
+        );
         break;
     }
 
@@ -1001,15 +1152,11 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(
-                  iconData,
-                  size: AppConstants.iconSizeLg,
-                  color: iconColor,
-                ),
+                child: iconChild,
               ),
               const SizedBox(width: AppConstants.spacingUnitLg),
 
-              // Title and date/driver line
+              // Title, optional delivery badge, and date/driver line
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1024,6 +1171,30 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (ride.isDelivery) ...[
+                      const SizedBox(height: 3),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.grayBgLight,
+                          borderRadius:
+                              BorderRadius.circular(AppConstants.radiusFull),
+                        ),
+                        child: Text(
+                          ride.deliveryBadgeLabel,
+                          style: GoogleFonts.inter(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.slateDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppConstants.spacingXxs),
                     Text(
                       ride.subtitle,

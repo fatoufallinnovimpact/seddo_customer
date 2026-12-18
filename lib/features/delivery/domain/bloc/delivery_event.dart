@@ -15,18 +15,26 @@ abstract class DeliveryEvent extends Equatable {
 class DeliveryQuoteRequested extends DeliveryEvent {
   final LatLng pickup;
   final LatLng dropoff;
+  final String? pickupAddress;
   final String? dropoffAddress;
   final String? pickupNote;
 
   const DeliveryQuoteRequested({
     required this.pickup,
     required this.dropoff,
+    this.pickupAddress,
     this.dropoffAddress,
     this.pickupNote,
   });
 
   @override
-  List<Object?> get props => [pickup, dropoff, dropoffAddress, pickupNote];
+  List<Object?> get props => [
+        pickup,
+        dropoff,
+        pickupAddress,
+        dropoffAddress,
+        pickupNote,
+      ];
 }
 
 /// Changement de catégorie ('moto' = EXPRESS | 'cargo' = EXPRESS_CAR)
@@ -131,18 +139,34 @@ class DeliveryCancelRequested extends DeliveryEvent {
   List<Object?> get props => [deliveryId, reason];
 }
 
+/// Demande les livreurs disponibles autour d'un point via GET /v1/drivers/nearby/deliveries
+class DeliveryNearbyDriversRequested extends DeliveryEvent {
+  final double lat;
+  final double lng;
+
+  const DeliveryNearbyDriversRequested({
+    required this.lat,
+    required this.lng,
+  });
+
+  @override
+  List<Object?> get props => [lat, lng];
+}
+
 /// Mise à jour temps réel du statut / coursier reçue exclusivement via WebSocket
 class DeliveryRealtimeStatusReceived extends DeliveryEvent {
   final String status;
   final DriverModel? driver;
+  final String? cancelReason;
 
   const DeliveryRealtimeStatusReceived({
     required this.status,
     this.driver,
+    this.cancelReason,
   });
 
   @override
-  List<Object?> get props => [status, driver];
+  List<Object?> get props => [status, driver, cancelReason];
 }
 
 /// Mise à jour temps réel de la polyline / trafic reçue via WebSocket
@@ -157,4 +181,20 @@ class DeliveryRealtimeRouteReceived extends DeliveryEvent {
 
   @override
   List<Object?> get props => [points, traffic];
+}
+
+/// Soumission de la notation (1..5 étoiles) du coursier via POST /v1/rides/{id}/rating
+class DeliveryDriverRatingSubmitted extends DeliveryEvent {
+  final String deliveryId;
+  final int rating;
+  final String? comment;
+
+  const DeliveryDriverRatingSubmitted({
+    required this.deliveryId,
+    required this.rating,
+    this.comment,
+  });
+
+  @override
+  List<Object?> get props => [deliveryId, rating, comment];
 }

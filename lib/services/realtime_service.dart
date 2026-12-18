@@ -65,11 +65,15 @@ class RealtimeRideStatusEvent {
 
     final map = Map<String, dynamic>.from(effective);
     final dataMap = map['data'] is Map ? map['data'] as Map<String, dynamic> : null;
+    final deliveryMap =
+        map['delivery'] is Map ? Map<String, dynamic>.from(map['delivery'] as Map) : null;
+    final deliveryIsEnvelope = deliveryMap != null &&
+        map['status'] == null &&
+        map['id'] == null &&
+        (deliveryMap.containsKey('status') || deliveryMap.containsKey('id'));
     final rideObj = map['ride'] is Map<String, dynamic>
         ? map['ride'] as Map<String, dynamic>
-        : (map['delivery'] is Map<String, dynamic>
-            ? map['delivery'] as Map<String, dynamic>
-            : (dataMap ?? map));
+        : (deliveryIsEnvelope ? deliveryMap : (dataMap ?? map));
 
     var rideId = (rideObj['rideId'] ??
             rideObj['deliveryId'] ??
@@ -120,8 +124,19 @@ class RealtimeRideStatusEvent {
     var status = (rideObj['status'] ??
             map['status'] ??
             dataMap?['status'] ??
+            rideObj['newStatus'] ??
+            map['newStatus'] ??
+            dataMap?['newStatus'] ??
+            rideObj['nextStatus'] ??
+            map['nextStatus'] ??
+            rideObj['deliveryStatus'] ??
+            map['deliveryStatus'] ??
             rideObj['rideStatus'] ??
             map['rideStatus'] ??
+            rideObj['to'] ??
+            map['to'] ??
+            rideObj['state'] ??
+            map['state'] ??
             '')
         .toString()
         .toUpperCase()
@@ -129,7 +144,12 @@ class RealtimeRideStatusEvent {
 
     if (status.isEmpty) {
       final evStr = (map['event'] ?? map['type'] ?? '').toString().toLowerCase();
-      if (evStr.contains('accept') || evStr.contains('assign') || evStr.contains('confirm')) {
+      if (evStr.contains('reassign') ||
+          evStr.contains('requeue') ||
+          evStr.contains('unassign') ||
+          evStr.contains('search')) {
+        status = 'SEARCHING';
+      } else if (evStr.contains('accept') || evStr.contains('assign') || evStr.contains('confirm')) {
         status = 'ACCEPTED';
       } else if (evStr.contains('arrive') || evStr.contains('pickup') || evStr.contains('reach')) {
         status = 'DRIVER_ARRIVED';
@@ -143,7 +163,9 @@ class RealtimeRideStatusEvent {
           evStr.contains('expired') ||
           evStr.contains('timeout')) {
         status = 'NO_DRIVER';
-      } else if (evStr.contains('cancel')) {
+      } else if (evStr.contains('cancel') ||
+          evStr.contains('abort') ||
+          evStr.contains('no_show')) {
         status = 'CANCELLED';
       } else if (evStr.contains('reject') || evStr.contains('declin')) {
         status = 'REJECTED';
@@ -1155,14 +1177,33 @@ class RealtimeService {
 
     // Écouteur universel catch-all onAny
     s.onAny((event, data) {
-      debugPrint('[RealtimeService] ⚡ Reçu onAny: $event');
-      _handleAnyEvent(event.toString(), data);
+      final evName = event.toString();
+      final lowerEv = evName.toLowerCase();
+      if (lowerEv.contains('location') ||
+          lowerEv.contains('position') ||
+          lowerEv.contains('nearby')) {
+        debugPrint('[RealtimeService] ⚡ Reçu onAny: $evName');
+      } else {
+        debugPrint('[RealtimeService] ⚡ Reçu onAny: $evName data=$data');
+      }
+      _handleAnyEvent(evName, data);
     });
 
     // 1. Statut de la course (ride.status / ride:status, accepted, arrived, etc.)
     s.on('ride.status', (data) => _handleRideStatus(data));
     s.on('ride:status', (data) => _handleRideStatus(data));
     s.on('ride_status', (data) => _handleRideStatus(data));
+    s.on('ride.status_changed', (data) => _dispatchRideStatusFromEvent('ride.status_changed', data));
+    s.on('ride:status_changed', (data) => _dispatchRideStatusFromEvent('ride:status_changed', data));
+    s.on('delivery.status_changed', (data) => _dispatchRideStatusFromEvent('delivery.status_changed', data));
+    s.on('delivery:status_changed', (data) => _dispatchRideStatusFromEvent('delivery:status_changed', data));
+    s.on('ride.driver_cancelled', (data) => _dispatchRideStatusFromEvent('ride.driver_cancelled', data));
+    s.on('delivery.driver_cancelled', (data) => _dispatchRideStatusFromEvent('delivery.driver_cancelled', data));
+    s.on('ride.reassigned', (data) => _dispatchRideStatusFromEvent('ride.reassigned', data));
+    s.on('ride.requeued', (data) => _dispatchRideStatusFromEvent('ride.requeued', data));
+    s.on('driver.unassigned', (data) => _dispatchRideStatusFromEvent('driver.unassigned', data));
+    s.on('delivery.reassigned', (data) => _dispatchRideStatusFromEvent('delivery.reassigned', data));
+    s.on('delivery.requeued', (data) => _dispatchRideStatusFromEvent('delivery.requeued', data));
     s.on('status', (data) => _handleRideStatus(data));
     s.on('ride:accepted', (data) => _dispatchRideStatusFromEvent('ride:accepted', data));
     s.on('ride.accepted', (data) => _dispatchRideStatusFromEvent('ride.accepted', data));
@@ -1371,6 +1412,10 @@ class RealtimeService {
     if (lower.contains('status') ||
         lower.contains('accept') ||
         lower.contains('assign') ||
+        lower.contains('reassign') ||
+        lower.contains('requeue') ||
+        lower.contains('unassign') ||
+        lower.contains('search') ||
         lower.contains('arriv') ||
         lower.contains('start') ||
         lower.contains('progress') ||
@@ -1378,6 +1423,10 @@ class RealtimeService {
         lower.contains('complet') ||
         lower.contains('finish') ||
         lower.contains('cancel') ||
+        lower.contains('reject') ||
+        lower.contains('declin') ||
+        lower.contains('abort') ||
+        lower.contains('no_show') ||
         lower.contains('no_driver') ||
         lower.contains('no_courier') ||
         lower.contains('expired') ||
@@ -1450,8 +1499,17 @@ class RealtimeService {
     final lower = event.toLowerCase();
 
     // Déduire le statut du nom de l'événement si non fourni
-    if (map['status'] == null || map['status'].toString().isEmpty) {
-      if (lower.contains('accept') || lower.contains('assign') || lower.contains('confirm')) {
+    final hasExplicitStatus = (map['status'] != null && map['status'].toString().isNotEmpty) ||
+        (map['newStatus'] != null && map['newStatus'].toString().isNotEmpty) ||
+        (map['to'] != null && map['to'].toString().isNotEmpty) ||
+        (map['ride'] is Map && (map['ride'] as Map)['status'] != null);
+    if (!hasExplicitStatus) {
+      if (lower.contains('reassign') ||
+          lower.contains('requeue') ||
+          lower.contains('unassign') ||
+          lower.contains('search')) {
+        map['status'] = 'SEARCHING';
+      } else if (lower.contains('accept') || lower.contains('assign') || lower.contains('confirm')) {
         map['status'] = 'ACCEPTED';
       } else if (lower.contains('arriv') || lower.contains('pickup') || lower.contains('reach')) {
         map['status'] = 'DRIVER_ARRIVED';
@@ -1464,7 +1522,11 @@ class RealtimeService {
           lower.contains('expired') ||
           lower.contains('timeout')) {
         map['status'] = 'NO_DRIVER';
-      } else if (lower.contains('cancel') || lower.contains('reject') || lower.contains('declin') || lower.contains('abort')) {
+      } else if (lower.contains('cancel') ||
+          lower.contains('reject') ||
+          lower.contains('declin') ||
+          lower.contains('abort') ||
+          lower.contains('no_show')) {
         map['status'] = 'CANCELLED';
       }
     }

@@ -257,6 +257,47 @@ abstract class AppConstants {
       'assets/icons/delivery_moto_profile.svg';
   static const String assetDeliveryCarProfileIcon =
       'assets/icons/delivery_car_profile.svg';
+  static const String assetActivityDeliveryMotoIcon =
+      'assets/icons/activity_delivery_moto.svg';
+  static const String assetActivityDeliveryCarIcon =
+      'assets/icons/activity_delivery_car.svg';
+  static const String assetDeliveryTrackerRadarIcon =
+      'assets/icons/delivery_tracker_radar.svg';
+  static const String assetDeliveryTrackerTimerIcon =
+      'assets/icons/delivery_tracker_timer.svg';
+  static const String assetDeliveryTrackerCheckIcon =
+      'assets/icons/delivery_tracker_check.svg';
+  static const String assetDeliveryTrackerMotoIcon =
+      'assets/icons/delivery_tracker_moto.svg';
+  static const String assetDeliveryTrackerCarIcon =
+      'assets/icons/delivery_tracker_car.svg';
+  static const String assetDeliveryTrackerParcelIcon =
+      'assets/icons/delivery_tracker_parcel.svg';
+  static const String assetDeliveryTrackerMotoMovingIcon =
+      'assets/icons/delivery_tracker_moto_moving.svg';
+  static const String assetDeliveryTrackerCarMovingIcon =
+      'assets/icons/delivery_tracker_car_moving.svg';
+  static const String assetDeliveryTrackerDeliveredIcon =
+      'assets/icons/delivery_tracker_delivered.svg';
+  static const String assetDeliveryTrackerDetailsIcon =
+      'assets/icons/delivery_tracker_details.svg';
+  static const String assetDeliveryTrackerShareIcon =
+      'assets/icons/delivery_tracker_share.svg';
+  static const String assetDeliveryDriverStarFilledIcon =
+      'assets/icons/delivery_driver_star_filled.svg';
+  static const String assetDeliveryDriverStarEmptyIcon =
+      'assets/icons/delivery_driver_star_empty.svg';
+  static const String assetDeliveryDriverCallIcon =
+      'assets/icons/delivery_driver_call.svg';
+  static const String assetDeliveryDriverChatIcon =
+      'assets/icons/delivery_driver_chat.svg';
+  static const String assetDeliveryDriverShareIcon =
+      'assets/icons/delivery_driver_share.svg';
+  static const String assetDeliveryCourierMotoMarker =
+      'assets/images/livreur.png';
+  static const String assetDeliveryCourierCarMarker =
+      'assets/images/licar.png';
+  static const String assetDeliveryCarLikaImage = 'assets/images/lika.png';
   static const String assetDriverProfilePlaceholder =
       'assets/images/driver_profile.png';
   static const String assetFlagSn = 'assets/images/sn.jpg';

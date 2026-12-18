@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:seddo/core/network/api_client.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/auth/data/models/auth_tokens_model.dart';
 import 'package:seddo/features/auth/data/models/otp_request_response_model.dart';
 import 'package:seddo/features/auth/data/models/user_model.dart';
@@ -321,24 +322,11 @@ class AuthApiService {
   }
 
   Exception _handleDioError(DioException e) {
-    String message = 'Une erreur est survenue lors de la communication avec le serveur.';
-    if (e.response?.data != null) {
-      try {
-        final data = _parseResponseData(e.response!.data);
-        if (data.containsKey('message')) {
-          final msg = data['message'];
-          if (msg is String) message = msg;
-          if (msg is List && msg.isNotEmpty) message = msg.first.toString();
-        } else if (data.containsKey('error')) {
-          message = data['error'].toString();
-        }
-      } catch (_) {}
-    } else if (e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.receiveTimeout) {
-      message = 'Délai d\'attente dépassé. Veuillez vérifier votre connexion internet.';
-    } else if (e.type == DioExceptionType.connectionError) {
-      message = 'Impossible de contacter le serveur. Veuillez vérifier votre connexion internet.';
-    }
+    final message = ApiErrorLocalizer.localizeError(
+      e,
+      fallbackFr: 'Une erreur est survenue lors de la communication avec le serveur.',
+      fallbackEn: 'A server communication error occurred. Please try again.',
+    );
     return Exception(message);
   }
 }

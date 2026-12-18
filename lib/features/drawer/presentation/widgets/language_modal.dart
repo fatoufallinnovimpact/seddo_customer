@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 
@@ -52,6 +53,7 @@ class _LanguageModalContentState extends State<_LanguageModalContent> {
 
   Future<void> _select(String code) async {
     setState(() => _selected = code);
+    ApiErrorLocalizer.setLanguage(code);
     final targetLocale = Locale(code);
     if (widget.parentContext.mounted) {
       try {

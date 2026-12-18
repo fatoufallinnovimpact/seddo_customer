@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/saved_places/data/repositories/saved_places_repository.dart';
 import 'package:seddo/features/saved_places/domain/bloc/saved_places_event.dart';
 import 'package:seddo/features/saved_places/domain/bloc/saved_places_state.dart';
@@ -25,7 +26,7 @@ class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
       final places = await _repository.getSavedPlaces();
       emit(SavedPlacesLoadedState(places));
     } catch (e) {
-      emit(SavedPlacesErrorState(e.toString()));
+      emit(SavedPlacesErrorState(ApiErrorLocalizer.localizeError(e)));
     }
   }
 
@@ -37,7 +38,7 @@ class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
       final updated = await _repository.addSavedPlace(event.place);
       emit(SavedPlacesLoadedState(updated));
     } catch (e) {
-      emit(SavedPlacesErrorState(e.toString()));
+      emit(SavedPlacesErrorState(ApiErrorLocalizer.localizeError(e)));
     }
   }
 
@@ -49,7 +50,7 @@ class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
       final updated = await _repository.updateSavedPlace(event.place);
       emit(SavedPlacesLoadedState(updated));
     } catch (e) {
-      emit(SavedPlacesErrorState(e.toString()));
+      emit(SavedPlacesErrorState(ApiErrorLocalizer.localizeError(e)));
     }
   }
 
@@ -61,7 +62,7 @@ class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
       final updated = await _repository.deleteSavedPlace(event.id);
       emit(SavedPlacesLoadedState(updated));
     } catch (e) {
-      emit(SavedPlacesErrorState(e.toString()));
+      emit(SavedPlacesErrorState(ApiErrorLocalizer.localizeError(e)));
     }
   }
 }

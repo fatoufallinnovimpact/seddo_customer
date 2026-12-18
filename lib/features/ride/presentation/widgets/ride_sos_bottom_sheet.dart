@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
@@ -154,7 +155,11 @@ class _RideSosBottomSheetState extends State<RideSosBottomSheet> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              e.toString().replaceAll('Exception: ', ''),
+              ApiErrorLocalizer.localizeError(
+                e,
+                fallbackFr: 'Impossible d\'envoyer l\'alerte SOS. Veuillez réessayer.',
+                fallbackEn: 'Unable to send the SOS alert. Please try again.',
+              ),
               style: GoogleFonts.inter(
                 color: AppColors.white,
                 fontWeight: FontWeight.w600,

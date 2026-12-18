@@ -45,7 +45,7 @@ void main() {
 
       // 4. Questions fréquentes
       expect(find.text('QUESTIONS FRÉQUENTES'), findsOneWidget);
-      expect(find.text('Comment payer avec Orange Money ?'), findsOneWidget);
+      expect(find.text('Comment payer avec Orange Money ou Wave ?'), findsOneWidget);
       expect(find.text('Mon remboursement n\'est pas arrivé'), findsOneWidget);
       expect(find.text('Comment annuler une course ?'), findsOneWidget);
 
@@ -67,7 +67,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final questionFinder = find.text('Comment payer avec Orange Money ?');
+      final questionFinder = find.text('Comment payer avec Orange Money ou Wave ?');
       expect(questionFinder, findsOneWidget);
 
       // Tap to expand
@@ -75,7 +75,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('Sélectionnez "Orange Money" comme moyen de paiement'),
+        find.textContaining('Sélectionnez "Orange Money" ou "Wave" comme moyen de paiement'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Avec Wave'),
         findsOneWidget,
       );
 
@@ -84,7 +88,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('Sélectionnez "Orange Money" comme moyen de paiement'),
+        find.textContaining('Sélectionnez "Orange Money" ou "Wave" comme moyen de paiement'),
         findsNothing,
       );
     });
