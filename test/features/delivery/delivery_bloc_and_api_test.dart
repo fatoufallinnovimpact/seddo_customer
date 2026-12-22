@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_model.dart';
@@ -883,6 +884,70 @@ void main() {
       expect(adapter.lastRatingBody!['stars'], equals(5));
       expect(adapter.lastRatingBody!.containsKey('rating'), isFalse);
       expect(adapter.lastRatingBody!['comment'], equals('Livreur ponctuel'));
+    });
+
+    test('EXPRESS_CAR delivery uses carmarker.svg asset, parses driver vehicleType CAR, and updates live WebSocket route', () async {
+      expect(
+        AppConstants.assetDeliveryCourierCarMarker,
+        equals('assets/icons/carmarker.svg'),
+      );
+
+      final carDriver = DriverModel.fromRideJson({
+        'id': 'ride-car-delivery-1',
+        'category': 'EXPRESS_CAR',
+        'driver': {
+          'id': 'drv-car-1',
+          'firstName': 'Cheikh',
+          'lastName': 'Ndiaye',
+          'phone': '+221771234567',
+          'rating': 4.8,
+          'vehicle': {
+            'type': 'CAR',
+            'make': 'Hyundai',
+            'model': 'Accent',
+            'color': 'Blanc',
+            'plate': 'DK-5521-CA',
+          },
+          'position': {'lat': 14.7262, 'lng': -17.4905, 'heading': 142.0},
+        },
+      });
+      expect(carDriver.vehicleType, equals('CAR'));
+      expect(carDriver.heading, equals(142.0));
+
+      final carOrder = DeliveryOrderModel.fromJson({
+        ..._sampleOrderJson,
+        'id': 'ride-car-delivery-1',
+        'category': 'EXPRESS_CAR',
+        'categoryName': 'Express Voiture',
+        'status': 'ACCEPTED',
+        'driver': {
+          'id': 'drv-car-1',
+          'firstName': 'Cheikh',
+          'lastName': 'Ndiaye',
+          'phone': '+221771234567',
+          'vehicle': {'type': 'CAR', 'model': 'Hyundai Accent'},
+        },
+      });
+      expect(carOrder.category, equals('EXPRESS_CAR'));
+      expect(carOrder.driver?.vehicleType, equals('CAR'));
+
+      bloc.add(DeliveryActiveOrderSeeded(carOrder));
+      final routeFuture = bloc.stream.firstWhere(
+        (s) => s.createdOrder?.hasLiveRoute == true,
+      );
+      bloc.add(
+        const DeliveryRealtimeRouteReceived(
+          points: [
+            LatLng(14.7262, -17.4905),
+            LatLng(14.7350, -17.5000),
+            LatLng(14.7449, -17.5107),
+          ],
+          traffic: [TrafficSegmentModel(from: 0, to: 2, speed: TrafficSpeed.normal)],
+        ),
+      );
+      final liveState = await routeFuture;
+      expect(liveState.createdOrder!.hasLiveRoute, isTrue);
+      expect(liveState.createdOrder!.plannedPolylinePoints.length, equals(3));
     });
   });
 }

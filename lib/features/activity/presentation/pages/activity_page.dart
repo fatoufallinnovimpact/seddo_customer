@@ -766,59 +766,46 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                       ),
                     ),
 
-                    // Delivery badge on top right when recent ride is a delivery
+                    // Delivery vehicle icon badge on top right when recent ride is a delivery
                     if (ride.isDelivery)
                       Positioned(
                         right: AppConstants.spacingUnitLg,
                         top: AppConstants.spacingUnit,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppConstants.spacingUnit,
-                            vertical: AppConstants.spacingS,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.white,
-                            borderRadius:
-                                BorderRadius.circular(AppConstants.radiusFull),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: AppColors.shadowSoftBlack,
-                                blurRadius: AppConstants.spacingXs,
-                                offset: Offset(0, AppConstants.spacingXxs),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (ride.isDeliveryCar)
-                                Image.asset(
-                                  AppConstants.assetDeliveryCarLikaImage,
-                                  width: 18,
-                                  height: 18,
-                                  fit: BoxFit.contain,
-                                  color: AppColors.slateDark,
-                                )
-                              else
-                                SvgPicture.asset(
-                                  AppConstants.assetActivityDeliveryMotoIcon,
-                                  width: 16,
-                                  height: 16,
-                                  colorFilter: const ColorFilter.mode(
-                                    AppColors.slateDark,
-                                    BlendMode.srcIn,
+                        child: Tooltip(
+                          message: ride.deliveryBadgeLabel,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: const BoxDecoration(
+                              color: AppColors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.shadowSoftBlack,
+                                  blurRadius: AppConstants.spacingXs,
+                                  offset: Offset(0, AppConstants.spacingXxs),
+                                ),
+                              ],
+                            ),
+                            alignment: Alignment.center,
+                            child: ride.isDeliveryCar
+                                ? Image.asset(
+                                    AppConstants.assetDeliveryCarLikaImage,
+                                    width: 26,
+                                    height: 26,
+                                    fit: BoxFit.contain,
+                                    color: AppColors.slateDark,
+                                  )
+                                : SvgPicture.asset(
+                                    AppConstants.assetActivityDeliveryMotoIcon,
+                                    width: 23,
+                                    height: 23,
+                                    fit: BoxFit.contain,
+                                    colorFilter: const ColorFilter.mode(
+                                      AppColors.slateDark,
+                                      BlendMode.srcIn,
+                                    ),
                                   ),
-                                ),
-                              const SizedBox(width: 5),
-                              Text(
-                                ride.deliveryBadgeLabel,
-                                style: GoogleFonts.inter(
-                                  fontSize: AppConstants.fontXs,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.slateDark,
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ),
@@ -934,26 +921,13 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                                   ),
                                   alignment: Alignment.center,
                                   child: ride.isDelivery
-                                      ? (ride.isDeliveryCar
-                                          ? Image.asset(
-                                              AppConstants
-                                                  .assetDeliveryCarLikaImage,
-                                              width: 17,
-                                              height: 17,
-                                              fit: BoxFit.contain,
-                                              color: AppColors.slateDark,
-                                            )
-                                          : SvgPicture.asset(
-                                              AppConstants
-                                                  .assetActivityDeliveryMotoIcon,
-                                              width: 15,
-                                              height: 15,
-                                              colorFilter:
-                                                  const ColorFilter.mode(
-                                                AppColors.slateDark,
-                                                BlendMode.srcIn,
-                                              ),
-                                            ))
+                                      ? SvgPicture.asset(
+                                          AppConstants
+                                              .assetActivityDeliveryBoxIcon,
+                                          width: 18,
+                                          height: 18,
+                                          fit: BoxFit.contain,
+                                        )
                                       : Icon(
                                           ride.status == 'Sans chauffeur'
                                               ? Icons.person_off_outlined
@@ -1085,25 +1059,13 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
 
     switch (ride.iconType) {
       case ActivityRideIconType.deliveryMoto:
-        iconBg = AppColors.grayBgLight;
-        iconChild = SvgPicture.asset(
-          AppConstants.assetActivityDeliveryMotoIcon,
-          width: 24,
-          height: 24,
-          colorFilter: const ColorFilter.mode(
-            AppColors.slateDark,
-            BlendMode.srcIn,
-          ),
-        );
-        break;
       case ActivityRideIconType.deliveryCar:
         iconBg = AppColors.grayBgLight;
-        iconChild = Image.asset(
-          AppConstants.assetDeliveryCarLikaImage,
+        iconChild = SvgPicture.asset(
+          AppConstants.assetActivityDeliveryBoxIcon,
           width: 28,
           height: 28,
           fit: BoxFit.contain,
-          color: AppColors.slateDark,
         );
         break;
       case ActivityRideIconType.airport:
@@ -1536,7 +1498,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                 Positioned.fill(
                   child: CustomPaint(
                     painter: const _LeftCornerCrescentPainter(
-                      color: AppColors.slateDark,
+                      color: AppColors.slateBorderLight,
                       thickness: 5.5,
                       radius: 20.0,
                     ),
@@ -1551,7 +1513,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                   ),
                   child: Row(
                     children: [
-                      // Conteneur circulaire de remboursement
+                      // Conteneur circulaire de remboursement (box.svg pour livraison moto/voiture)
                       Container(
                         width: 44,
                         height: 44,
@@ -1560,11 +1522,18 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.currency_exchange_rounded,
-                          size: 20,
-                          color: AppColors.slateDark,
-                        ),
+                        child: refund.isDeliveryRefund
+                            ? SvgPicture.asset(
+                                AppConstants.assetActivityDeliveryBoxIcon,
+                                width: 28,
+                                height: 28,
+                                fit: BoxFit.contain,
+                              )
+                            : const Icon(
+                                Icons.currency_exchange_rounded,
+                                size: 20,
+                                color: AppColors.slateDark,
+                              ),
                       ),
                       const SizedBox(width: 14),
 

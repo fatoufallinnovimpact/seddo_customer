@@ -16,7 +16,7 @@ import 'package:seddo/features/auth/presentation/widgets/senegal_phone_formatter
 /// Écran de saisie du numéro de téléphone :
 /// - Circular back button on the left, orange SEDDO logo on the right
 /// - Title: "Votre numéro"
-/// - Subtitle: "Un numéro Orange Money est nécessaire pour payer vos courses."
+/// - Subtitle: "Un numéro de téléphone est nécessaire pour vos courses."
 /// - Senegal phone field (+221 with fixed Senegal flag)
 /// - Strictly caps input at 9 digits and automatically dismisses keyboard at limit
 /// - Tapping anywhere outside dismisses keyboard
@@ -38,14 +38,16 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
     _phoneController = TextEditingController();
     _phoneFocusNode = FocusNode();
 
-    // Request focus smoothly after route slide transition completes
+    // Request focus smoothly slightly after route slide transition completes
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final routeAnimation = ModalRoute.of(context)?.animation;
       if (routeAnimation != null && !routeAnimation.isCompleted) {
         void statusListener(AnimationStatus status) {
           if (status == AnimationStatus.completed) {
             routeAnimation.removeStatusListener(statusListener);
-            if (mounted) _phoneFocusNode.requestFocus();
+            Future<void>.delayed(const Duration(milliseconds: 60), () {
+              if (mounted) _phoneFocusNode.requestFocus();
+            });
           }
         }
 
@@ -107,22 +109,19 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
         child: Scaffold(
           backgroundColor: AppColors.white,
           body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingLg,
-                    vertical: AppConstants.spacingMd,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - (AppConstants.spacingMd * 2),
+            child: CustomScrollView(
+              physics: const ClampingScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppConstants.spacingLg,
+                      vertical: AppConstants.spacingMd,
                     ),
-                    child: IntrinsicHeight(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                           // 1. Top Bar: Circular Back Button on left + Orange SEDDO Logo on right
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -153,10 +152,10 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
                           Text(
                             'auth.orange_money_notice'.tr(),
                             style: GoogleFonts.inter(
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: FontWeight.w400,
                               color: AppColors.textSecondary,
-                              height: 1.35,
+                              height: 1.4,
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -308,12 +307,11 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
                       ),
                     ),
                   ),
-                );
-              },
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

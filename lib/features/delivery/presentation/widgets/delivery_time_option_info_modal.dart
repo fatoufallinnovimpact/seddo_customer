@@ -2,23 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:seddo/core/utils/app_colors.dart';
+import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
+import 'package:seddo/features/delivery/presentation/widgets/delivery_scheduled_search_banner.dart';
 
 /// Modal d'information sur les créneaux horaires de livraison :
 /// "30 minutes de plus" et "Dans 2 heures".
 class DeliveryTimeOptionInfoModal extends StatelessWidget {
   final String title;
   final String timeOptionId; // '30min' ou '2hours'
+  final DeliveryDelayOptionModel? delayOption;
 
   const DeliveryTimeOptionInfoModal({
     super.key,
     required this.title,
     required this.timeOptionId,
+    this.delayOption,
   });
 
   static Future<void> show(
     BuildContext context, {
     required String title,
     required String timeOptionId,
+    DeliveryDelayOptionModel? delayOption,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -28,6 +33,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
       builder: (ctx) => DeliveryTimeOptionInfoModal(
         title: title,
         timeOptionId: timeOptionId,
+        delayOption: delayOption,
       ),
     );
   }
@@ -37,7 +43,7 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final now = DateTime.now();
 
-    // Calcul des horaires selon le créneau choisi
+    // Calcul des horaires selon le devis backend (ou fallback selon le créneau choisi)
     DateTime pickupTime;
     DateTime deliveryTime;
 
@@ -50,8 +56,10 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
       deliveryTime = pickupTime.add(const Duration(minutes: 23));
     }
 
-    final pickupFormatted = DateFormat('HH:mm').format(pickupTime);
-    final deliveryFormatted = DateFormat('HH:mm').format(deliveryTime);
+    final pickupFormatted =
+        delayOption?.formattedPickupBy ?? DateFormat('HH:mm').format(pickupTime);
+    final deliveryFormatted = delayOption?.formattedDeliverBy ??
+        DateFormat('HH:mm').format(deliveryTime);
 
     return Container(
       decoration: const BoxDecoration(
@@ -98,7 +106,14 @@ class DeliveryTimeOptionInfoModal extends StatelessWidget {
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+
+          // Encart explicatif sur le démarrage différé de la recherche de livreur
+          DeliveryScheduledSearchBanner(
+            timeOptionId: timeOptionId,
+            delayOption: delayOption,
+          ),
+          const SizedBox(height: 20),
 
           // Ligne 1 : Prise en charge chez l'expéditeur
           Row(

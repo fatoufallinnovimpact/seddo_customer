@@ -368,6 +368,19 @@ class PlacesService {
     }
   }
 
+  /// Préfixe avec "Rue " un code de rue dakarois nu (ex: "LIB 307, 1344" -> "Rue LIB 307, 1344")
+  /// afin de correspondre exactement au libellé affiché sur la carte Google Maps.
+  static String ensureRuePrefixForDakarCode(String address) {
+    final trimmed = address.trim();
+    if (RegExp(
+      r'^(?:LIB|GY|PE|FN|HLM|MZ|DK|SC|YF|DD|OKM|NG|AL|PA|CA|GD)[ -]?\d+[A-Z]?(?:\s*,\s*\d{1,5})?$',
+      caseSensitive: false,
+    ).hasMatch(trimmed)) {
+      return 'Rue $trimmed';
+    }
+    return trimmed;
+  }
+
   /// Formate la rue et le numéro selon le standard Yango à Dakar :
   /// - Codes de rue Dakarois ou adresses : "Rue LIB-24, 289"
   /// - Numérotation traditionnelle française : "77 Rue 4"
@@ -385,6 +398,15 @@ class PlacesService {
       number ??= prefixMatch.group(1);
       cleanRoute = cleanRoute.substring(prefixMatch.group(1)!.length).trim();
       if (cleanRoute.startsWith(',')) cleanRoute = cleanRoute.substring(1).trim();
+    }
+
+    // Si c'est un code de rue dakarois nu sans préfixe (ex: "LIB 307", "GY-20", "PE 34") :
+    // préfixer avec "Rue " pour correspondre exactement au libellé affiché sur la carte ("Rue LIB 307, 1344").
+    if (RegExp(
+      r'^(?:LIB|GY|PE|FN|HLM|MZ|DK|SC|YF|DD|OKM|NG|AL|PA|CA|GD)[ -]?\d+[A-Z]?$',
+      caseSensitive: false,
+    ).hasMatch(cleanRoute)) {
+      cleanRoute = 'Rue $cleanRoute';
     }
 
     if (number != null && number.isNotEmpty) {
@@ -429,6 +451,15 @@ class PlacesService {
         .toLowerCase()
         .replaceFirst(RegExp(r'^(?:rue|rte|route|av\.?|avenue|bd|boulevard)\s+'), '')
         .replaceAll(RegExp(r'[\s\-_]+'), '');
+  }
+
+  static double _approxDistanceMeters(
+    double lat1,
+    double lng1,
+    double lat2,
+    double lng2,
+  ) {
+    return Geolocator.distanceBetween(lat1, lng1, lat2, lng2);
   }
 
   /// Vérifie si le nom de rue est cohérent avec le quartier détecté à Dakar
@@ -506,6 +537,8 @@ class PlacesService {
         String? bestStreetNumber;
         String? bestPremise;
         bool bestRouteIsExpressway = false;
+        int bestRouteSpecificity = -1;
+        double? bestRouteDistM;
         String? bestNeighborhood;
         String? bestSublocality;
         String? bestAdminArea2;
@@ -514,7 +547,37 @@ class PlacesService {
         String? bestCountry;
         String? bestEstablishment;
 
-        // Scanner les résultats Google : la première rue rencontrée est la plus proche
+        double? distanceToResultM(dynamic item) {
+          if (item is! Map) return null;
+          final geom = item['geometry'];
+          if (geom is! Map) return null;
+          final loc = geom['location'];
+          if (loc is! Map) return null;
+          final rLat = (loc['lat'] as num?)?.toDouble();
+          final rLng = (loc['lng'] as num?)?.toDouble();
+          if (rLat == null || rLng == null) return null;
+          return _approxDistanceMeters(lat, lng, rLat, rLng);
+        }
+
+        int specificityRank(dynamic item, List<dynamic> itemTypes) {
+          final locType = (item is Map && item['geometry'] is Map)
+              ? ((item['geometry'] as Map)['location_type']?.toString().toUpperCase() ?? '')
+              : '';
+          if (locType == 'ROOFTOP' ||
+              itemTypes.contains('street_address') ||
+              itemTypes.contains('premise')) {
+            return 3;
+          }
+          if (locType == 'RANGE_INTERPOLATED') return 2;
+          if (itemTypes.contains('route') ||
+              itemTypes.contains('intersection') ||
+              locType == 'GEOMETRIC_CENTER') {
+            return 1;
+          }
+          return 0;
+        }
+
+        // Scanner les résultats Google : privilégier la rue locale la plus proche et la plus précise (ROOFTOP/street_address)
         for (final item in results) {
           final components = (item['address_components'] as List?) ?? [];
           final types = (item['types'] as List?) ?? [];
@@ -594,25 +657,43 @@ class PlacesService {
           if (itemRoute != null && !isUnnamedRoad && isConsistentRoute) {
             final itemIsExpress = isExpressway(itemRoute);
             final itemIsLocal = isLocalStreet(itemRoute);
+            final itemSpec = specificityRank(item, types);
+            final itemDist = distanceToResultM(item);
 
-            // 1. Première route trouvée
+            bool shouldReplaceBest = false;
             if (bestRoute == null) {
+              shouldReplaceBest = true;
+            } else if (bestRouteIsExpressway && (itemIsLocal || !itemIsExpress)) {
+              // Remplacer immédiatement une voie rapide (VDN) par une rue locale
+              shouldReplaceBest = true;
+            } else if (!bestRouteIsExpressway && !itemIsExpress) {
+              // Entre deux rues locales : privilégier la plus proche de la position exacte sur la carte
+              // (ex: Rue LIB-307 à 5m devant Rue LIB-246 à 35m) ou un résultat ROOFTOP/street_address proche.
+              if (itemDist != null && bestRouteDistM != null) {
+                if (itemDist + 8.0 < bestRouteDistM && itemDist <= 45.0) {
+                  shouldReplaceBest = true;
+                } else if (itemSpec > bestRouteSpecificity &&
+                    itemDist <= bestRouteDistM + 6.0 &&
+                    itemDist <= 35.0) {
+                  shouldReplaceBest = true;
+                }
+              } else if (itemSpec > bestRouteSpecificity &&
+                  (itemDist == null || itemDist <= 35.0)) {
+                shouldReplaceBest = true;
+              }
+            }
+
+            if (shouldReplaceBest) {
               bestRoute = itemRoute;
               bestStreetNumber = itemStreetNumber;
               bestPremise = itemPremise;
               bestRouteIsExpressway = itemIsExpress;
+              bestRouteSpecificity = itemSpec;
+              bestRouteDistM = itemDist;
             }
-            // 2. Si la route actuelle est une voie rapide (ex: Voie de dégagement Nord / VDN)
-            // et que Google Maps renvoie aussi la vraie rue intérieure du quartier (ex: "Rue LIB 42", "Rue LIB-24") :
-            // Remplacer immédiatement par la rue locale !
-            else if (bestRouteIsExpressway && (itemIsLocal || !itemIsExpress)) {
-              bestRoute = itemRoute;
-              bestStreetNumber = itemStreetNumber;
-              bestPremise = itemPremise;
-              bestRouteIsExpressway = itemIsExpress;
-            }
-            // 3. Compléter le numéro si c'est la même rue (ex: "Rue LIB-307" == "LIB 307")
-            else if (_normalizeRouteKey(itemRoute) == _normalizeRouteKey(bestRoute) &&
+            // Compléter le numéro si c'est la même rue (ex: "Rue LIB-307" == "LIB 307")
+            else if (bestRoute != null &&
+                _normalizeRouteKey(itemRoute) == _normalizeRouteKey(bestRoute) &&
                 bestStreetNumber == null &&
                 itemStreetNumber != null) {
               bestStreetNumber = itemStreetNumber;
@@ -783,8 +864,10 @@ class PlacesService {
         // (ex: "Rue LIB-24, 289", "Rue LIB 42, 561", "Avenue Cheikh Anta Diop", "77 Rue 4")
         // La rue avec son numéro éventuel est TOUJOURS le grand titre (mainText) !
         if (bestRoute != null && !isUnnamed && bestRoute.isNotEmpty) {
-          final cleanMain = _cleanAddress(
-            formatStreetWithNumber(bestRoute, bestStreetNumber ?? bestPremise),
+          final cleanMain = ensureRuePrefixForDakarCode(
+            _cleanAddress(
+              formatStreetWithNumber(bestRoute, bestStreetNumber ?? bestPremise),
+            ),
           );
           final cleanSec = buildSecondary(excludeMain: cleanMain);
           final full = '$cleanMain, $cleanSec';

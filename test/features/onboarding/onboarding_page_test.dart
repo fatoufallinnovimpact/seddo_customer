@@ -19,8 +19,8 @@ class MockTestAssetLoader extends AssetLoader {
         'wolof': 'Wolof'
       },
       'onboarding': {
-        'hero_title': 'Votre chauffeur,\npayé en Orange Money.',
-        'hero_subtitle': 'Prix fixe avant de partir.\nZéro cash.',
+        'hero_title': 'Ta course, ton prix.',
+        'hero_subtitle': 'Prix fixe avant de partir. Payez comme vous voulez.',
         'start': 'Commencer',
         'legal_notice':
             'En continuant, vous acceptez les conditions\nd\'utilisation et la politique de confidentialité.'
@@ -38,7 +38,7 @@ class MockTestAssetLoader extends AssetLoader {
       'auth': {
         'your_number': 'Votre numéro',
         'orange_money_notice':
-            'Un numéro Orange Money est nécessaire pour payer vos courses.',
+            'Un numéro de téléphone est nécessaire pour vos courses.',
         'phone_hint': '77 123 45 12',
         'continue': 'Continuer',
         'code_received': 'Code reçu par SMS',

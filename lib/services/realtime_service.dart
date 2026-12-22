@@ -1338,13 +1338,26 @@ class RealtimeService {
     s.on('ride:tracking', (data) => _handleDriverLocation(data));
     s.on('trip.location', (data) => _handleDriverLocation(data));
     s.on('trip:location', (data) => _handleDriverLocation(data));
+    s.on('delivery.location', (data) => _handleDriverLocation(data));
+    s.on('delivery:location', (data) => _handleDriverLocation(data));
+    s.on('delivery_location', (data) => _handleDriverLocation(data));
+    s.on('delivery.position', (data) => _handleDriverLocation(data));
+    s.on('delivery:position', (data) => _handleDriverLocation(data));
+    s.on('courier.location', (data) => _handleDriverLocation(data));
+    s.on('courier:location', (data) => _handleDriverLocation(data));
+    s.on('courier_location', (data) => _handleDriverLocation(data));
+    s.on('courier.position', (data) => _handleDriverLocation(data));
+    s.on('courier:position', (data) => _handleDriverLocation(data));
 
-    // 3. Temps d'arrivée estimé (ride.eta / ride:eta)
+    // 3. Temps d'arrivée estimé (ride.eta / ride:eta / delivery.eta)
     s.on('ride.eta', (data) => _handleRideEta(data));
     s.on('ride:eta', (data) => _handleRideEta(data));
+    s.on('delivery.eta', (data) => _handleRideEta(data));
+    s.on('delivery:eta', (data) => _handleRideEta(data));
+    s.on('courier.eta', (data) => _handleRideEta(data));
     s.on('eta', (data) => _handleRideEta(data));
 
-    // 4. Mise à jour de course globale (ride.update, ride:update, ride_update, ride.updated, ride:updated, ride_updated, ride)
+    // 4. Mise à jour de course globale (ride.update, delivery.update, etc.)
     s.on('ride.update', (data) => _handleRideUpdate(data));
     s.on('ride:update', (data) => _handleRideUpdate(data));
     s.on('ride_update', (data) => _handleRideUpdate(data));
@@ -1352,8 +1365,12 @@ class RealtimeService {
     s.on('ride:updated', (data) => _handleRideUpdate(data));
     s.on('ride_updated', (data) => _handleRideUpdate(data));
     s.on('ride', (data) => _handleRideUpdate(data));
+    s.on('delivery.update', (data) => _handleRideUpdate(data));
+    s.on('delivery:update', (data) => _handleRideUpdate(data));
+    s.on('delivery.updated', (data) => _handleRideUpdate(data));
+    s.on('delivery:updated', (data) => _handleRideUpdate(data));
 
-    // 5. Nouvel itinéraire / Rerouting direct (ride.route.updated, ride:route:updated, etc.)
+    // 5. Nouvel itinéraire / Rerouting direct (ride.route.updated, delivery.route, etc.)
     s.on('ride.route.updated', (data) => _handleRideRoute(data));
     s.on('ride:route:updated', (data) => _handleRideRoute(data));
     s.on('ride.route_updated', (data) => _handleRideRoute(data));
@@ -1361,6 +1378,11 @@ class RealtimeService {
     s.on('ride:route', (data) => _handleRideRoute(data));
     s.on('ride.reroute', (data) => _handleRideRoute(data));
     s.on('ride:reroute', (data) => _handleRideRoute(data));
+    s.on('delivery.route.updated', (data) => _handleRideRoute(data));
+    s.on('delivery:route:updated', (data) => _handleRideRoute(data));
+    s.on('delivery.route', (data) => _handleRideRoute(data));
+    s.on('delivery:route', (data) => _handleRideRoute(data));
+    s.on('delivery.reroute', (data) => _handleRideRoute(data));
     s.on('route.updated', (data) => _handleRideRoute(data));
     s.on('route:updated', (data) => _handleRideRoute(data));
     s.on('route_updated', (data) => _handleRideRoute(data));

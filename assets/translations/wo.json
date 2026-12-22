@@ -26,8 +26,8 @@
     "edit": "Soppi"
   },
   "onboarding": {
-    "hero_title": "Sa chauffeur,\nfey ko ci Orange Money.",
-    "hero_subtitle": "Njëg bu tëju bala nga dem.\nAmul cash.",
+    "hero_title": "Sa yoon, sa njëg.",
+    "hero_subtitle": "Njëg bu tëju bala nga dem. Feyal ni la neexe.",
     "start": "Tambali",
     "legal_notice": "Booy wéy, d'accord nga ak sart yu mbay yi\nak kaaraangey dëkkukaay yi."
   },
@@ -41,7 +41,7 @@
   },
   "auth": {
     "your_number": "Sa numéro",
-    "orange_money_notice": "Numéro Orange Money lañuy laaj ngir fay sa yoon yi.",
+    "orange_money_notice": "Numéro téléphone lañuy laaj ngir sa yoon yi.",
     "phone_hint": "77 123 45 12",
     "continue": "Wéy",
     "code_received": "Kood bu ñu la yónnee ci SMS",

@@ -4,12 +4,14 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/map_config.dart';
+import 'package:seddo/features/home/data/services/user_location_storage.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/data/repositories/delivery_repository.dart';
@@ -154,6 +156,8 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
   // Suivi de l'animation et du déplacement de la carte
   LatLng? _currentCameraCenter;
   bool _isMapMoving = false;
+  bool _userDraggedPickupMap = false;
+  bool _isProgrammaticCameraMove = false;
   Timer? _geocodeDebounceTimer;
   int _pickupGeocodeSeq = 0;
 
@@ -164,6 +168,11 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
   // Mode de la caméra pour le bouton au-dessus du modal (identique aux courses Seddo)
   DeliveryCameraMode _cameraMode = DeliveryCameraMode.tripOverview;
 
+  bool _isDefaultDakarCenter(LatLng loc) {
+    return (loc.latitude - MapConfig.dakarCenterLat).abs() < 0.0002 &&
+        (loc.longitude - MapConfig.dakarCenterLng).abs() < 0.0002;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -171,11 +180,29 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
     AppParamsService().initParams();
     _placesService = widget.placesService ?? PlacesService();
 
-    _pickupLocation = widget.initialOriginLocation ??
-        const LatLng(MapConfig.dakarCenterLat, MapConfig.dakarCenterLng);
-    _pickupAddress = widget.initialOrigin?.isNotEmpty == true
-        ? widget.initialOrigin!
-        : 'Position actuelle';
+    final cachedUserLoc = UserLocationStorage.cached;
+    final passedLoc = widget.initialOriginLocation;
+    if (passedLoc != null && !_isDefaultDakarCenter(passedLoc)) {
+      _pickupLocation = passedLoc;
+    } else if (cachedUserLoc != null) {
+      _pickupLocation = cachedUserLoc.location;
+    } else {
+      _pickupLocation = passedLoc ??
+          const LatLng(MapConfig.dakarCenterLat, MapConfig.dakarCenterLng);
+    }
+
+    final passedOrigin = widget.initialOrigin?.trim() ?? '';
+    if (passedOrigin.isNotEmpty &&
+        UserLocationStorage.isStreetLevelAddress(passedOrigin)) {
+      _pickupAddress = passedOrigin;
+    } else if (cachedUserLoc != null &&
+        cachedUserLoc.addressShort.trim().isNotEmpty) {
+      _pickupAddress = cachedUserLoc.addressShort.trim();
+    } else if (passedOrigin.isNotEmpty) {
+      _pickupAddress = passedOrigin;
+    } else {
+      _pickupAddress = 'Position actuelle';
+    }
 
     _ownsDeliveryBloc = widget.deliveryBloc == null;
     _deliveryBloc = widget.deliveryBloc ??
@@ -272,7 +299,93 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
         _deliveryBloc.add(const DeliveryCurrentRequested());
         _requestNearbyDeliveryDrivers(force: true);
       }
+      final hasValidPassedOrigin = widget.initialOriginLocation != null &&
+          !_isDefaultDakarCenter(widget.initialOriginLocation!) &&
+          UserLocationStorage.isStreetLevelAddress(_pickupAddress);
+      // Si l'accueil a déjà transmis la vraie position GPS et la vraie rue résolue,
+      // on la conserve strictement à l'identique (évite qu'un nouveau fix GPS intérieur
+      // à 15-30m ne bascule le point de prise en charge vers une rue voisine).
+      if (!isTestEnv && !hasValidPassedOrigin) {
+        unawaited(_syncInitialRealGpsLocation());
+      }
     }
+  }
+
+  /// Synchronise la carte et le marqueur "Prise en charge" sur la vraie position GPS
+  /// actuelle de l'utilisateur dès l'ouverture (avant la saisie d'une adresse de livraison).
+  Future<void> _syncInitialRealGpsLocation() async {
+    try {
+      final currentPos = await _placesService.getCurrentCoordinates();
+      if (!mounted ||
+          currentPos == null ||
+          _userDraggedPickupMap ||
+          _destinationLocation != null ||
+          _isOrderTracking) {
+        return;
+      }
+
+      final movedMeters = Geolocator.distanceBetween(
+        _pickupLocation.latitude,
+        _pickupLocation.longitude,
+        currentPos.latitude,
+        currentPos.longitude,
+      );
+      final needsAddressRefresh =
+          !UserLocationStorage.isStreetLevelAddress(_pickupAddress) ||
+              movedMeters > 12.0;
+
+      setState(() {
+        _pickupLocation = currentPos;
+      });
+      _moveCameraProgrammatically(currentPos, zoom: 16.5);
+      _updateMapMarkers();
+      _requestNearbyDeliveryDrivers(force: movedMeters > 25.0);
+
+      if (needsAddressRefresh) {
+        final seq = ++_pickupGeocodeSeq;
+        final result = await _placesService.reverseGeocode(
+          currentPos.latitude,
+          currentPos.longitude,
+        );
+        if (mounted &&
+            seq == _pickupGeocodeSeq &&
+            !_userDraggedPickupMap &&
+            _destinationLocation == null) {
+          final resolved = result.mainText.isNotEmpty
+              ? result.mainText
+              : result.fullAddress;
+          if (resolved.isNotEmpty) {
+            setState(() {
+              _pickupAddress = resolved;
+            });
+            UserLocationStorage.saveLocation(
+              addressShort: resolved,
+              addressDetails: result.secondaryText.isNotEmpty
+                  ? result.secondaryText
+                  : 'Dakar, Sénégal',
+              location: currentPos,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _moveCameraProgrammatically(LatLng target, {double zoom = 16.5}) {
+    final controller = _mapController;
+    if (controller == null) return;
+    _isProgrammaticCameraMove = true;
+    controller
+        .animateCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(target: target, zoom: zoom),
+          ),
+        )
+        .whenComplete(() {
+          Future.delayed(const Duration(milliseconds: 350), () {
+            if (mounted) _isProgrammaticCameraMove = false;
+          });
+        });
   }
 
   void _onDeliveryBlocState(DeliveryState state) {
@@ -551,6 +664,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
           ? incoming.photoUrl
           : existing.photoUrl,
       rating: useExistingName ? existing.rating : incoming.rating,
+      vehicleType: (incoming.vehicleType != null &&
+              incoming.vehicleType!.trim().isNotEmpty)
+          ? incoming.vehicleType
+          : existing.vehicleType,
     );
   }
 
@@ -1077,9 +1194,38 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
     _deliveryBloc.add(DeliveryDetailsRequested(order.id));
   }
 
+  /// Détermine si la livraison en cours est assurée en voiture (`assets/icons/carmarker.svg`)
+  /// ou en moto (`assets/images/livreur.png`) à partir du véhicule du coursier, de la catégorie
+  /// de la commande (`EXPRESS_CAR` / `Express Voiture`) ou de l'option sélectionnée.
+  bool get _isCurrentDeliveryCar {
+    final driverVehicleType =
+        (_liveDriver?.vehicleType ?? _createdOrder?.driver?.vehicleType ?? '')
+            .toUpperCase()
+            .trim();
+    if (driverVehicleType == 'CAR' || driverVehicleType.contains('VOITURE')) {
+      return true;
+    }
+    if (driverVehicleType == 'MOTO' ||
+        driverVehicleType == 'BIKE' ||
+        driverVehicleType == 'SCOOTER') {
+      return false;
+    }
+    final orderCategory = (_createdOrder?.category ?? '').toUpperCase().trim();
+    final orderCategoryName =
+        (_createdOrder?.categoryName ?? '').toLowerCase().trim();
+    if (orderCategory.contains('CAR') ||
+        orderCategoryName.contains('voiture') ||
+        orderCategoryName.contains('car')) {
+      return true;
+    }
+    if (orderCategory.isNotEmpty) {
+      return false;
+    }
+    return _selectedDeliveryType == 'cargo';
+  }
+
   Future<void> _loadCourierMarkerIconIfNeeded() async {
-    final isCarOrder = (_createdOrder?.category ?? '').toUpperCase().contains('CAR') ||
-        _selectedDeliveryType == 'cargo';
+    final isCarOrder = _isCurrentDeliveryCar;
     final cached = isCarOrder ? _deliveryCarMarkerIcon : _deliveryMotoMarkerIcon;
     if (cached != null) {
       if (_courierMarkerIcon != cached && mounted) {
@@ -1383,6 +1529,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
         if (flagIcon != null) _destinationFlagIcon = flagIcon;
         if (motoIcon != null) _deliveryMotoMarkerIcon = motoIcon;
         if (carIcon != null) _deliveryCarMarkerIcon = carIcon;
+        final preferred = _isCurrentDeliveryCar
+            ? (_deliveryCarMarkerIcon ?? carIcon)
+            : (_deliveryMotoMarkerIcon ?? motoIcon);
+        if (preferred != null) _courierMarkerIcon = preferred;
       });
       _updateMapMarkers();
     }
@@ -1451,13 +1601,17 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
 
       final effectiveCourierPos = _getEffectiveCourierMarkerPosition();
       if (effectiveCourierPos != null) {
+        final preferredCourierIcon = _isCurrentDeliveryCar
+            ? _deliveryCarMarkerIcon
+            : _deliveryMotoMarkerIcon;
+        final effectiveCourierIcon = preferredCourierIcon ??
+            _courierMarkerIcon ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure);
         newMarkers.add(
           Marker(
             markerId: const MarkerId('delivery_courier_marker'),
             position: effectiveCourierPos,
-            icon: _courierMarkerIcon ??
-                BitmapDescriptor.defaultMarkerWithHue(
-                    BitmapDescriptor.hueAzure),
+            icon: effectiveCourierIcon,
             rotation: _getCourierMarkerRotation(effectiveCourierPos),
             anchor: const Offset(0.5, 0.5),
             flat: true,
@@ -1601,28 +1755,17 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
   }
 
   Future<void> _recenterOnUser() async {
+    _userDraggedPickupMap = false;
     try {
       final currentPos = await _placesService.getCurrentCoordinates();
       if (currentPos != null && mounted) {
         await _updatePickupLocation(currentPos);
-        _mapController?.animateCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(target: currentPos, zoom: 16.5),
-          ),
-        );
+        _moveCameraProgrammatically(currentPos, zoom: 16.5);
       } else {
-        _mapController?.animateCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(target: _pickupLocation, zoom: 16.5),
-          ),
-        );
+        _moveCameraProgrammatically(_pickupLocation, zoom: 16.5);
       }
     } catch (_) {
-      _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(target: _pickupLocation, zoom: 16.5),
-        ),
-      );
+      _moveCameraProgrammatically(_pickupLocation, zoom: 16.5);
     }
   }
 
@@ -1763,6 +1906,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
     );
 
     if (result != null && mounted) {
+      _userDraggedPickupMap = true;
       setState(() {
         _pickupLocation = LatLng(result.latitude, result.longitude);
         _pickupAddress = result.mainText.isNotEmpty
@@ -1770,6 +1914,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
             : result.fullAddress;
         _activeQuote = null;
       });
+      if (_destinationLocation == null) {
+        _moveCameraProgrammatically(_pickupLocation, zoom: 16.5);
+        _requestNearbyDeliveryDrivers(force: true);
+      }
       _updateMapMarkers(refitCamera: true);
       _requestDeliveryQuote();
     }
@@ -1959,6 +2107,16 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
     final safeTop = math.max(mediaQuery.padding.top, mediaQuery.viewPadding.top);
     final topBarPadding = safeTop > 0 ? safeTop + 8 : 16.0;
 
+    // Calcul de la zone visible au-dessus du modal :
+    // Appliquer ce padding bas sur GoogleMap pour que son centre optique (target = _pickupLocation)
+    // tombe EXACTEMENT sous la pointe du marqueur "Prise en charge" (zéro décalage de rue).
+    final double mapHeight = screenHeight - AppConstants.mapLogoClipOffset;
+    final double visibleMapHeight =
+        (screenHeight * (1.0 - _currentSheetSize)).clamp(120.0, screenHeight);
+    final double mapBottomPadding = (_destinationLocation == null)
+        ? (mapHeight - visibleMapHeight).clamp(0.0, mapHeight * 0.85)
+        : 0.0;
+
     return BlocProvider<DeliveryBloc>.value(
       value: _deliveryBloc,
       child: Scaffold(
@@ -1974,19 +2132,29 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
             child: GoogleMap(
               initialCameraPosition: CameraPosition(
                 target: _pickupLocation,
-                zoom: 16.2,
+                zoom: 16.5,
               ),
-              padding: EdgeInsets.zero,
+              padding: EdgeInsets.only(bottom: mapBottomPadding),
               onMapCreated: (controller) {
                 _mapController = controller;
                 MapStyleService.applyStyle(controller);
                 if (_destinationLocation != null) {
                   _fitMapToBounds();
+                } else {
+                  // Recaler immédiatement la caméra avec le padding actif sur la vraie position GPS
+                  Future.microtask(() {
+                    if (mounted && _destinationLocation == null) {
+                      _moveCameraProgrammatically(_pickupLocation, zoom: 16.5);
+                    }
+                  });
                 }
               },
               onCameraMoveStarted: () {
-                if (!_isMapMoving) {
-                  setState(() => _isMapMoving = true);
+                if (!_isProgrammaticCameraMove && _destinationLocation == null) {
+                  _userDraggedPickupMap = true;
+                  if (!_isMapMoving) {
+                    setState(() => _isMapMoving = true);
+                  }
                 }
               },
               onCameraMove: (position) {
@@ -1996,7 +2164,12 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
                 if (_isMapMoving) {
                   setState(() => _isMapMoving = false);
                 }
-                if (_currentCameraCenter != null &&
+                if (_isProgrammaticCameraMove) {
+                  _isProgrammaticCameraMove = false;
+                  return;
+                }
+                if (_userDraggedPickupMap &&
+                    _currentCameraCenter != null &&
                     _destinationLocation == null) {
                   _updatePickupLocation(_currentCameraCenter!);
                 }
@@ -2011,19 +2184,20 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
             ),
           ),
 
-          // 2. Marqueur interactif animé au centre de la zone visible de la carte (en haut, bien espacé du modal)
+          // 2. Marqueur interactif animé au centre EXACT de la zone visible de la carte (calé sur la vraie position GPS)
           if (_destinationLocation == null && floatingButtonOpacity > 0.05)
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              height: screenHeight * (1.0 - _currentSheetSize),
+              height: visibleMapHeight,
               child: Opacity(
                 opacity: floatingButtonOpacity,
                 child: Center(
                   child: IgnorePointer(
                     child: SeddoMapPickerPin(
                       isMoving: _isMapMoving,
+                      yAnchorOffset: 45.0,
                       customPinIcon: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

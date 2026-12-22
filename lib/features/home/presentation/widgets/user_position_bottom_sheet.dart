@@ -105,6 +105,11 @@ class _UserPositionBottomSheetState extends State<UserPositionBottomSheet> {
   }
 
   Future<void> _resolvePreciseAddressIfNeeded() async {
+    // Si l'adresse transmise par l'accueil est déjà une vraie rue résolue pour ce point,
+    // éviter un re-géocodage redondant qui pourrait provoquer un changement de rue intempestif.
+    if (UserLocationStorage.isStreetLevelAddress(_displayMainAddress)) {
+      return;
+    }
     try {
       final service = widget.placesService ?? PlacesService();
       final res = await service.reverseGeocode(

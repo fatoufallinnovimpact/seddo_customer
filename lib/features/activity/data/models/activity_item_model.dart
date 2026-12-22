@@ -754,6 +754,10 @@ class ActivityRefundItem extends Equatable {
   final String? reason;
   final DateTime? createdAt;
   final DateTime? paidAt;
+  final bool isDelivery;
+
+  /// Indique si ce remboursement concerne une livraison (moto ou voiture).
+  bool get isDeliveryRefund => isDelivery || (associatedRide?.isDelivery ?? false);
 
   const ActivityRefundItem({
     required this.id,
@@ -771,6 +775,7 @@ class ActivityRefundItem extends Equatable {
     this.reason,
     this.createdAt,
     this.paidAt,
+    this.isDelivery = false,
   });
 
   /// Factory constructor parsing response from GET /v1/users/me/refunds
@@ -803,6 +808,25 @@ class ActivityRefundItem extends Equatable {
             ? rawPaymentMethod.toUpperCase()
             : null;
     final reason = json['reason']?.toString() ?? '';
+    final rawService = (json['service'] ??
+            nestedRide?['service'] ??
+            associatedRide?.service ??
+            '')
+        .toString()
+        .toUpperCase()
+        .trim();
+    final rawCategory = (json['category'] ??
+            nestedRide?['category'] ??
+            associatedRide?.category ??
+            '')
+        .toString()
+        .toUpperCase()
+        .trim();
+    final isDelivery = (associatedRide?.isDelivery ?? false) ||
+        rawService == 'DELIVERY' ||
+        rawCategory.startsWith('EXPRESS') ||
+        json['delivery'] is Map ||
+        nestedRide?['delivery'] is Map;
 
     DateTime? created;
     if (json['createdAt'] != null) {
@@ -897,6 +921,7 @@ class ActivityRefundItem extends Equatable {
       reason: reason,
       createdAt: created,
       paidAt: paid,
+      isDelivery: isDelivery,
     );
   }
 
@@ -917,6 +942,7 @@ class ActivityRefundItem extends Equatable {
         reason,
         createdAt,
         paidAt,
+        isDelivery,
       ];
 }
 

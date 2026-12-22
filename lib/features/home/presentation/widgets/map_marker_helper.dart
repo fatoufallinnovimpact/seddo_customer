@@ -85,11 +85,76 @@ abstract class MapMarkerHelper {
     return BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
   }
 
-  /// Marqueur top-down voiture livreur (`assets/images/licar.png`) pour la carte Livraison Express Voiture.
+  /// Marqueur top-down voiture livreur (`assets/icons/carmarker.svg`) pour la carte Livraison Express Voiture.
+  /// Orienté plein Nord (0°), rendu vectoriel haute définition au ratio natif 120×160 (3:4)
+  /// avec une ombre douce au sol pour un rendu fidèle au design sur Android & iOS.
   static Future<BitmapDescriptor> getDeliveryCourierCarMarker() async {
     if (_deliveryCourierCarIcon != null) return _deliveryCourierCarIcon!;
+    try {
+      final dpr = ui.PlatformDispatcher.instance.views.isNotEmpty
+          ? ui.PlatformDispatcher.instance.views.first.devicePixelRatio
+              .clamp(2.0, 4.0)
+          : 3.0;
+      const double logicalWidth = 45.0;
+      const double logicalHeight = 60.0;
+      final int pixelWidth = (logicalWidth * dpr).round();
+      final int pixelHeight = (logicalHeight * dpr).round();
+
+      final pictureInfo = await vg.loadPicture(
+        const SvgAssetLoader(AppConstants.assetDeliveryCourierCarMarker),
+        null,
+      );
+      final svgW = pictureInfo.size.width > 0 ? pictureInfo.size.width : 120.0;
+      final svgH = pictureInfo.size.height > 0 ? pictureInfo.size.height : 160.0;
+
+      final pictureRecorder = ui.PictureRecorder();
+      final canvas = Canvas(pictureRecorder);
+      canvas.scale(dpr, dpr);
+
+      // Ombre portée douce sous la carrosserie (équivalent du <feDropShadow> SVG)
+      final shadowPaint = Paint()
+        ..color = AppColors.shadowCarCanvas
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            logicalWidth * (30.0 / 120.0),
+            logicalHeight * (12.0 / 160.0),
+            logicalWidth * (60.0 / 120.0),
+            logicalHeight * (132.0 / 160.0),
+          ),
+          const Radius.circular(11),
+        ),
+        shadowPaint,
+      );
+
+      // Rendu vectoriel net de assets/icons/carmarker.svg
+      canvas.save();
+      canvas.scale(logicalWidth / svgW, logicalHeight / svgH);
+      canvas.drawPicture(pictureInfo.picture);
+      canvas.restore();
+      pictureInfo.picture.dispose();
+
+      final picture = pictureRecorder.endRecording();
+      final image = await picture.toImage(pixelWidth, pixelHeight);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      picture.dispose();
+
+      if (byteData != null) {
+        _deliveryCourierCarIcon = BitmapDescriptor.bytes(
+          byteData.buffer.asUint8List(),
+          imagePixelRatio: dpr,
+          width: logicalWidth,
+          height: logicalHeight,
+        );
+        return _deliveryCourierCarIcon!;
+      }
+    } catch (_) {}
+
+    // Repli gracieux sur l'asset PNG si le rendu SVG échoue (ex: test headless)
     final loaded = await _loadResizedAssetMarker(
-      AppConstants.assetDeliveryCourierCarMarker,
+      AppConstants.assetDeliveryCourierCarMarkerLegacy,
       logicalSize: 66,
     );
     if (loaded != null) {

@@ -21,7 +21,7 @@ class MockAuthTestAssetLoader extends AssetLoader {
       'auth': {
         'your_number': 'Votre numéro',
         'orange_money_notice':
-            'Un numéro Orange Money est nécessaire pour payer vos courses.',
+            'Un numéro de téléphone est nécessaire pour vos courses.',
         'phone_hint': '77 123 45 12',
         'continue': 'Continuer',
         'code_received': 'Code reçu par SMS',
@@ -90,7 +90,7 @@ void main() {
 
     expect(find.text('Votre numéro'), findsOneWidget);
     expect(
-      find.text('Un numéro Orange Money est nécessaire pour payer vos courses.'),
+      find.text('Un numéro de téléphone est nécessaire pour vos courses.'),
       findsOneWidget,
     );
     expect(find.text('+221'), findsOneWidget);

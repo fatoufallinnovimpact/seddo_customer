@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_booking_page.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_itinerary_page.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_order_details_page.dart';
@@ -15,6 +16,7 @@ import 'package:seddo/features/delivery/presentation/widgets/delivery_info_modal
 import 'package:seddo/features/delivery/presentation/widgets/delivery_order_form_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_call_courier_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_order_summary_modal.dart';
+import 'package:seddo/features/delivery/presentation/widgets/delivery_scheduled_search_banner.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_time_option_info_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_tracking_sheet.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_update_order_modal.dart';
@@ -1311,6 +1313,149 @@ void main() {
       expect(find.text('Appeler\nle coursier'), findsOneWidget);
       expect(find.text('Appeler dans l\'application'), findsOneWidget);
       expect(find.text('Appeler par téléphone'), findsOneWidget);
+    });
+
+    testWidgets(
+        'DeliveryOrderFormModal displays DeliveryScheduledSearchBanner for 30min and 2hours and hides it for asap',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+
+      final quote = DeliveryQuoteModel(
+        distanceM: 4200,
+        durationS: 720,
+        polyline: '',
+        polylinePoints: const [],
+        options: [
+          DeliveryOptionModel(
+            quoteId: 'q-1',
+            category: 'EXPRESS',
+            name: 'Express Moto',
+            courier: 'ANY',
+            fromPrice: 700,
+            delays: [
+              DeliveryDelayOptionModel(
+                delay: 'ASAP',
+                label: 'Dès que possible',
+                price: 900,
+                pickupBy: DateTime(2026, 12, 22, 15, 0),
+                deliverBy: DateTime(2026, 12, 22, 15, 15),
+              ),
+              DeliveryDelayOptionModel(
+                delay: 'PLUS_30',
+                label: '30 minutes de plus',
+                price: 800,
+                pickupBy: DateTime(2026, 12, 22, 15, 30),
+                deliverBy: DateTime(2026, 12, 22, 15, 45),
+              ),
+              DeliveryDelayOptionModel(
+                delay: 'IN_2H',
+                label: 'Dans 2 heures',
+                price: 700,
+                pickupBy: DateTime(2026, 12, 22, 17, 0),
+                deliverBy: DateTime(2026, 12, 22, 17, 15),
+                searchStartsAt: DateTime(2026, 12, 22, 16, 25),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildTestableWidget(
+          Scaffold(
+            body: DeliveryOrderFormModal(
+              pickupAddress: 'Rue LIB 307, 1344',
+              destinationAddress: 'Almadies',
+              deliveryType: 'moto',
+              estimatedPrice: 700,
+              initialQuote: quote,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Par défaut ("Dès que possible"), aucun encart de recherche programmée
+      expect(find.byType(DeliveryScheduledSearchBanner), findsNothing);
+      expect(find.text('Recherche programmée'), findsNothing);
+
+      // Sélection de "30 minutes de plus" via la zone prix (sans ouvrir la pop-up)
+      await tester.ensureVisible(find.text('à partir de 800 F'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('à partir de 800 F'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DeliveryScheduledSearchBanner), findsOneWidget);
+      expect(find.text('Recherche programmée'), findsOneWidget);
+      expect(find.text('+30 min'), findsOneWidget);
+      expect(
+        find.text('La recherche de livreur démarrera dans environ 30 min.'),
+        findsOneWidget,
+      );
+
+      // Sélection de "Dans 2 heures" via la zone prix (avec searchStartsAt du backend)
+      await tester.ensureVisible(find.text('à partir de 700 F'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('à partir de 700 F'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DeliveryScheduledSearchBanner), findsOneWidget);
+      expect(find.text('Dès 16:25'), findsOneWidget);
+      expect(
+        find.text('La recherche de livreur démarrera vers 16:25.'),
+        findsOneWidget,
+      );
+
+      // Retour sur "Dès que possible" -> l'encart disparaît
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dès que possible'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeliveryScheduledSearchBanner), findsNothing);
+    });
+
+    testWidgets(
+        'DeliveryOrderDetailsPage shows DeliveryScheduledSearchBanner only for scheduled delays',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+
+      await tester.pumpWidget(
+        buildTestableWidget(
+          const DeliveryOrderDetailsPage(
+            pickupAddress: 'Rue LIB 307, 1344',
+            destinationAddress: 'Almadies',
+            pickupLocation: LatLng(14.7262, -17.4905),
+            destinationLocation: LatLng(14.7449, -17.5107),
+            selectedTimeOption: '2hours',
+            courierChoice: 'any',
+            estimatedPrice: 700,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DeliveryScheduledSearchBanner), findsOneWidget);
+      expect(find.text('Recherche programmée'), findsOneWidget);
+      expect(find.text('Dans 2 h'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildTestableWidget(
+          const DeliveryOrderDetailsPage(
+            pickupAddress: 'Rue LIB 307, 1344',
+            destinationAddress: 'Almadies',
+            pickupLocation: LatLng(14.7262, -17.4905),
+            destinationLocation: LatLng(14.7449, -17.5107),
+            selectedTimeOption: 'asap',
+            courierChoice: 'any',
+            estimatedPrice: 900,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DeliveryScheduledSearchBanner), findsNothing);
     });
   });
 }

@@ -83,15 +83,21 @@ class _OnboardingView extends StatelessWidget {
                       ),
                       const SizedBox(height: 18),
 
-                      // Headline
-                      Text(
-                        'onboarding.hero_title'.tr(),
-                        style: GoogleFonts.inter(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          height: 1.18,
-                          letterSpacing: -0.5,
+                      // Headline (toujours sur une seule ligne)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'onboarding.hero_title'.tr(),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.inter(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                            height: 1.18,
+                            letterSpacing: -0.5,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -100,10 +106,10 @@ class _OnboardingView extends StatelessWidget {
                       Text(
                         'onboarding.hero_subtitle'.tr(),
                         style: GoogleFonts.inter(
-                          fontSize: 16,
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w500,
                           color: AppColors.darkGreyText,
-                          height: 1.35,
+                          height: 1.4,
                         ),
                       ),
                     ],
@@ -138,10 +144,11 @@ class _OnboardingView extends StatelessWidget {
                       final double carHeight = carWidth * (506.0 / 1020.0);
 
                       return Center(
-                        child: SizedBox(
-                          width: artworkWidth,
-                          height: artworkHeight,
-                          child: Stack(
+                        child: RepaintBoundary(
+                          child: SizedBox(
+                            width: artworkWidth,
+                            height: artworkHeight,
+                            child: Stack(
                             clipBehavior: Clip.none,
                             fit: StackFit.expand,
                             children: [
@@ -165,7 +172,32 @@ class _OnboardingView extends StatelessWidget {
                                 ),
                               ),
 
-                              // 3. Smooth bottom gradient fade to seamlessly melt into background color (0xFFFDF8F0)
+                              // 3. Smooth top gradient fade to seamlessly melt into background color (0xFFFDF8F0)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                top: -1,
+                                height: artworkHeight * 0.24,
+                                child: IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          AppColors.onboardingCreamBg,
+                                          AppColors.onboardingCreamBg.withValues(alpha: 0.85),
+                                          AppColors.onboardingCreamBg.withValues(alpha: 0.4),
+                                          AppColors.onboardingCreamBg.withValues(alpha: 0.0),
+                                        ],
+                                        stops: const [0.0, 0.2, 0.6, 1.0],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              // 4. Smooth bottom gradient fade to seamlessly melt into background color (0xFFFDF8F0)
                               Positioned(
                                 left: 0,
                                 right: 0,
@@ -192,7 +224,8 @@ class _OnboardingView extends StatelessWidget {
                             ],
                           ),
                         ),
-                      );
+                      ),
+                    );
                     },
                   ),
                 ),

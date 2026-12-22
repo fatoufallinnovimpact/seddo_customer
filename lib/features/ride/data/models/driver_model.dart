@@ -23,6 +23,8 @@ class DriverModel {
   final int? approachDurationS;
   final int? approachDistanceM;
   final List<TrafficSegmentModel> approachTraffic;
+  /// Type de véhicule renvoyé par le backend pour les livraisons (`MOTO`, `CAR`, etc.).
+  final String? vehicleType;
 
   /// Convenience getter for current location
   LatLng get location => currentLocation;
@@ -49,6 +51,7 @@ class DriverModel {
     this.approachDurationS,
     this.approachDistanceM,
     this.approachTraffic = const [],
+    this.vehicleType,
   });
 
   DriverModel copyWith({
@@ -70,6 +73,7 @@ class DriverModel {
     int? approachDurationS,
     int? approachDistanceM,
     List<TrafficSegmentModel>? approachTraffic,
+    String? vehicleType,
   }) {
     return DriverModel(
       id: id ?? this.id,
@@ -90,6 +94,7 @@ class DriverModel {
       approachDurationS: approachDurationS ?? this.approachDurationS,
       approachDistanceM: approachDistanceM ?? this.approachDistanceM,
       approachTraffic: approachTraffic ?? this.approachTraffic,
+      vehicleType: vehicleType ?? this.vehicleType,
     );
   }
 
@@ -112,6 +117,7 @@ class DriverModel {
       if (approachPolyline != null) 'approachPolyline': approachPolyline,
       if (approachDurationS != null) 'approachDurationS': approachDurationS,
       if (approachDistanceM != null) 'approachDistanceM': approachDistanceM,
+      if (vehicleType != null) 'vehicleType': vehicleType,
     };
   }
 
@@ -157,6 +163,12 @@ class DriverModel {
       approachPolyline: json['approachPolyline'] as String?,
       approachDurationS: (json['approachDurationS'] as num?)?.toInt(),
       approachDistanceM: (json['approachDistanceM'] as num?)?.toInt(),
+      vehicleType: (json['vehicleType'] ??
+              json['vehicle_type'] ??
+              vehicleMap?['type'] ??
+              vehicleMap?['vehicleType'])
+          ?.toString()
+          .trim(),
     );
   }
 
@@ -586,6 +598,15 @@ class DriverModel {
       approachDurationS: approachDurS,
       approachDistanceM: approachDistM,
       approachTraffic: appTraffic,
+      vehicleType: firstNonEmpty([
+        vehicleRaw['type'],
+        vehicleRaw['vehicleType'],
+        vehicleRaw['vehicle_type'],
+        driverRaw['vehicleType'],
+        driverRaw['vehicle_type'],
+        json['vehicleType'],
+        json['vehicle_type'],
+      ])?.toUpperCase(),
     );
   }
 

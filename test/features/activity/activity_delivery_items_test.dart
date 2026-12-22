@@ -185,15 +185,196 @@ void main() {
           .map((w) => (w.bytesLoader as SvgAssetLoader).assetName)
           .toList();
 
-      expect(svgAssets, contains(AppConstants.assetActivityDeliveryMotoIcon));
+      expect(
+        svgAssets.where((a) => a == AppConstants.assetActivityDeliveryBoxIcon).length,
+        equals(2),
+      );
+    });
 
-      final imageAssets = tester
+    testWidgets(
+        'ActivityPage Remboursements tab displays box.svg for delivery refunds (moto & car) and keeps standard icon for VTC',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final motoDelivery = ActivityRideItem.fromBackendSummary({
+        'id': 'del-moto-ref-1',
+        'ref': 'SD-1801',
+        'status': 'CANCELLED',
+        'service': 'DELIVERY',
+        'category': 'EXPRESS',
+        'categoryName': 'Express Moto',
+        'price': 900,
+        'pickupAddress': 'Point E',
+        'dropoffAddress': 'Almadies',
+      });
+
+      final deliveryRefund = ActivityRefundItem.fromBackend(
+        {
+          'id': 'ref-del-1',
+          'rideId': 'del-moto-ref-1',
+          'rideRef': 'SD-1801',
+          'amount': 900,
+          'status': 'SUCCESS',
+          'reason': 'NO_DRIVER',
+        },
+        associatedRide: motoDelivery,
+      );
+
+      final carDeliveryRefund = ActivityRefundItem.fromBackend({
+        'id': 'ref-del-2',
+        'rideId': 'del-car-ref-2',
+        'rideRef': 'SD-1802',
+        'service': 'DELIVERY',
+        'category': 'EXPRESS_CAR',
+        'amount': 2700,
+        'status': 'SUCCESS',
+        'reason': 'CANCELLED_BY_CLIENT',
+      });
+
+      final vtcRefund = ActivityRefundItem.fromBackend({
+        'id': 'ref-vtc-1',
+        'rideId': 'ride-vtc-1',
+        'rideRef': 'SD-1803',
+        'service': 'RIDE',
+        'category': 'ECO',
+        'amount': 1500,
+        'status': 'SUCCESS',
+        'reason': 'NO_DRIVER',
+      });
+
+      expect(deliveryRefund.isDeliveryRefund, isTrue);
+      expect(carDeliveryRefund.isDeliveryRefund, isTrue);
+      expect(vtcRefund.isDeliveryRefund, isFalse);
+
+      final bloc = ActivityBloc();
+      addTearDown(bloc.close);
+      bloc.emit(
+        ActivityLoadedState(
+          currentTab: ActivityTab.remboursements,
+          summary: const ActivitySummary(
+            paidRidesCount: 0,
+            totalSpentFormatted: '0 F',
+            totalRefundedFormatted: '5 100 F',
+            refundPaymentAccount: '+221 77 000 00 00',
+          ),
+          recentRide: null,
+          pastRides: const [],
+          refunds: [deliveryRefund, carDeliveryRefund, vtcRefund],
+        ),
+      );
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: ActivityPage(activityBloc: bloc),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final svgAssets = tester
+          .widgetList<SvgPicture>(find.byType(SvgPicture))
+          .map((w) => (w.bytesLoader as SvgAssetLoader).assetName)
+          .toList();
+
+      expect(
+        svgAssets.where((a) => a == AppConstants.assetActivityDeliveryBoxIcon).length,
+        equals(2),
+      );
+      expect(find.byIcon(Icons.currency_exchange_rounded), findsOneWidget);
+    });
+
+    testWidgets(
+        'Recent delivery map card shows Express Moto or Express Voiture icon badge on top right without text label',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final recentMoto = ActivityRideItem.fromBackendSummary({
+        'id': 'del-recent-moto',
+        'ref': 'SD-1901',
+        'status': 'COMPLETED',
+        'service': 'DELIVERY',
+        'category': 'EXPRESS',
+        'categoryName': 'Express Moto',
+        'price': 900,
+        'pickupAddress': 'Point E',
+        'dropoffAddress': 'Almadies',
+      });
+
+      final recentCar = ActivityRideItem.fromBackendSummary({
+        'id': 'del-recent-car',
+        'ref': 'SD-1902',
+        'status': 'COMPLETED',
+        'service': 'DELIVERY',
+        'category': 'EXPRESS_CAR',
+        'categoryName': 'Express Voiture',
+        'price': 2700,
+        'pickupAddress': 'Plateau',
+        'dropoffAddress': 'Sacré-Coeur',
+      });
+
+      final bloc = ActivityBloc();
+      addTearDown(bloc.close);
+
+      // 1. Recent Express Moto delivery
+      bloc.emit(
+        ActivityLoadedState(
+          currentTab: ActivityTab.courses,
+          summary: const ActivitySummary(
+            paidRidesCount: 1,
+            totalSpentFormatted: '900 F',
+            totalRefundedFormatted: '0',
+            refundPaymentAccount: '+221 77 000 00 00',
+          ),
+          recentRide: recentMoto,
+          pastRides: const [],
+          refunds: const [],
+        ),
+      );
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: ActivityPage(activityBloc: bloc),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final motoSvgAssets = tester
+          .widgetList<SvgPicture>(find.byType(SvgPicture))
+          .map((w) => (w.bytesLoader as SvgAssetLoader).assetName)
+          .toList();
+      expect(motoSvgAssets, contains(AppConstants.assetActivityDeliveryMotoIcon));
+      expect(find.text('Livraison moto'), findsNothing);
+
+      // 2. Switch recent ride to Express Voiture delivery
+      bloc.emit(
+        ActivityLoadedState(
+          currentTab: ActivityTab.courses,
+          summary: const ActivitySummary(
+            paidRidesCount: 1,
+            totalSpentFormatted: '2 700 F',
+            totalRefundedFormatted: '0',
+            refundPaymentAccount: '+221 77 000 00 00',
+          ),
+          recentRide: recentCar,
+          pastRides: const [],
+          refunds: const [],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final carImageAssets = tester
           .widgetList<Image>(find.byType(Image))
           .map((w) => w.image)
           .whereType<AssetImage>()
           .map((img) => img.assetName)
           .toList();
-      expect(imageAssets, contains(AppConstants.assetDeliveryCarLikaImage));
+      expect(carImageAssets, contains(AppConstants.assetDeliveryCarLikaImage));
+      expect(find.text('Livraison voiture'), findsNothing);
     });
   });
 }

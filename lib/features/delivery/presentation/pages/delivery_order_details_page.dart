@@ -20,6 +20,7 @@ import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_contact_picker_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_destination_search_modal.dart';
+import 'package:seddo/features/delivery/presentation/widgets/delivery_scheduled_search_banner.dart';
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
@@ -942,6 +943,17 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 0. Encart d'information si créneau différé (30 min ou 2 heures)
+                if (DeliveryScheduledSearchBanner.isScheduledDelay(
+                  widget.selectedTimeOption,
+                )) ...[
+                  DeliveryScheduledSearchBanner(
+                    timeOptionId: widget.selectedTimeOption,
+                    delayOption: _activeDelay,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
                 // 1. Titre "Quelle option est la plus pratique ?"
                 Text(
                   'Quelle option est la plus pratique ?',

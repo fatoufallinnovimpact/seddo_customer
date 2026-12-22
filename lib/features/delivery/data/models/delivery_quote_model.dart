@@ -12,6 +12,7 @@ class DeliveryDelayOptionModel extends Equatable {
   final int price;
   final DateTime? pickupBy;
   final DateTime? deliverBy;
+  final DateTime? searchStartsAt;
 
   const DeliveryDelayOptionModel({
     required this.delay,
@@ -19,6 +20,7 @@ class DeliveryDelayOptionModel extends Equatable {
     required this.price,
     this.pickupBy,
     this.deliverBy,
+    this.searchStartsAt,
   });
 
   factory DeliveryDelayOptionModel.fromJson(Map<String, dynamic> json) {
@@ -28,6 +30,7 @@ class DeliveryDelayOptionModel extends Equatable {
       price: (json['price'] as num?)?.round() ?? 0,
       pickupBy: _parseIsoDate(json['pickupBy']),
       deliverBy: _parseIsoDate(json['deliverBy']),
+      searchStartsAt: _parseIsoDate(json['searchStartsAt']),
     );
   }
 
@@ -36,6 +39,10 @@ class DeliveryDelayOptionModel extends Equatable {
 
   String? get formattedDeliverBy =>
       deliverBy != null ? DateFormat('HH:mm').format(deliverBy!.toLocal()) : null;
+
+  String? get formattedSearchStartsAt => searchStartsAt != null
+      ? DateFormat('HH:mm').format(searchStartsAt!.toLocal())
+      : null;
 
   static DateTime? _parseIsoDate(dynamic raw) {
     if (raw is String && raw.isNotEmpty) {
@@ -73,7 +80,14 @@ class DeliveryDelayOptionModel extends Equatable {
   }
 
   @override
-  List<Object?> get props => [delay, label, price, pickupBy, deliverBy];
+  List<Object?> get props => [
+        delay,
+        label,
+        price,
+        pickupBy,
+        deliverBy,
+        searchStartsAt,
+      ];
 }
 
 /// Suppléments optionnels d'une catégorie de livraison (`doorToDoorFee`, `insulatedBagFee`).

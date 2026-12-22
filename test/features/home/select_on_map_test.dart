@@ -230,6 +230,53 @@ void main() {
       expect(fallback.secondaryText, contains('Dakar'));
     });
 
+    test(
+        'reverseGeocode prefers closest exact street (LIB 307 at 4m ROOFTOP) over adjacent parallel street (Rue LIB-246 at 38m GEOMETRIC_CENTER)',
+        () async {
+      PlacesService.clearReverseGeocodeCache();
+      final dio = Dio()
+        ..httpClientAdapter = MockGeocodeAdapter({
+          'results': [
+            {
+              'formatted_address': 'Rue LIB-246, Dakar, Sénégal',
+              'types': ['route'],
+              'geometry': {
+                'location': {'lat': 14.72444, 'lng': -17.45610},
+                'location_type': 'GEOMETRIC_CENTER',
+              },
+              'address_components': [
+                {'long_name': 'Rue LIB-246', 'types': ['route']},
+                {'long_name': 'Sicap Liberté', 'types': ['neighborhood']},
+                {'long_name': 'Grand Dakar', 'types': ['sublocality', 'sublocality_level_1']},
+                {'long_name': 'Dakar', 'types': ['administrative_area_level_2']},
+                {'long_name': 'Sénégal', 'types': ['country']},
+              ],
+            },
+            {
+              'formatted_address': '1340 LIB 307, Dakar, Sénégal',
+              'types': ['street_address'],
+              'geometry': {
+                'location': {'lat': 14.72411, 'lng': -17.45611},
+                'location_type': 'ROOFTOP',
+              },
+              'address_components': [
+                {'long_name': '1340', 'types': ['street_number']},
+                {'long_name': 'LIB 307', 'types': ['route']},
+                {'long_name': 'Sicap Liberté', 'types': ['neighborhood']},
+                {'long_name': 'Grand Dakar', 'types': ['sublocality', 'sublocality_level_1']},
+                {'long_name': 'Dakar', 'types': ['administrative_area_level_2']},
+                {'long_name': 'Sénégal', 'types': ['country']},
+              ],
+            },
+          ],
+        });
+      final service = PlacesService(null, dio);
+
+      final result = await service.reverseGeocode(14.72410, -17.45610);
+      expect(result.mainText, equals('Rue LIB 307, 1340'));
+      expect(result.secondaryText, equals('Sicap Liberté, Grand Dakar, Département de Dakar'));
+    });
+
     test('UserLocationStorage.isStreetLevelAddress identifies real streets vs communes', () {
       // Vraies rues
       expect(UserLocationStorage.isStreetLevelAddress('77 Rue 4'), isTrue);
@@ -274,7 +321,7 @@ void main() {
       final service = PlacesService(null, sicapDio);
       final result = await service.reverseGeocode(14.7241, -17.4602);
 
-      expect(result.mainText, 'LIB 307, 1340');
+      expect(result.mainText, 'Rue LIB 307, 1340');
       expect(
         result.secondaryText,
         'Sicap Liberté, Grand Dakar, Département de Dakar',
@@ -302,7 +349,7 @@ void main() {
         });
       final dupResult =
           await PlacesService(null, dupDio).reverseGeocode(14.7242, -17.4603);
-      expect(dupResult.mainText, 'LIB 307, 1340');
+      expect(dupResult.mainText, 'Rue LIB 307, 1340');
       expect(dupResult.secondaryText, 'Sicap Liberté, Département de Dakar');
     });
   });

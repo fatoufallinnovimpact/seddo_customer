@@ -507,49 +507,59 @@ void main() {
     expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
   });
 
-  testWidgets('Swiping from left to right triggers pop', (tester) async {
-    bool didPop = false;
+  testWidgets('Swiping from left to right triggers pop on iOS only (disabled on Android)',
+      (tester) async {
+    Future<bool> testSwipeOnPlatform(TargetPlatform platform) async {
+      bool didPop = false;
 
-    await tester.pumpWidget(
-      EasyLocalization(
-        supportedLocales: const [Locale('fr'), Locale('wo')],
-        path: 'assets/translations',
-        assetLoader: const MockDrawerTestAssetLoader(),
-        fallbackLocale: const Locale('fr'),
-        startLocale: const Locale('fr'),
-        saveLocale: false,
-        useOnlyLangCode: true,
-        child: Builder(
-          builder: (context) {
-            return MaterialApp(
-              locale: context.locale,
-              supportedLocales: context.supportedLocales,
-              localizationsDelegates: [
-                const WolofMaterialLocalizationsDelegate(),
-                const WolofCupertinoLocalizationsDelegate(),
-                ...context.localizationDelegates,
-              ],
-              home: Navigator(
-                onDidRemovePage: (page) => didPop = true,
-                pages: const [
-                  MaterialPage(child: Scaffold(body: Text('Home'))),
-                  MaterialPage(child: SeddoDrawerWidget()),
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('fr'), Locale('wo')],
+          path: 'assets/translations',
+          assetLoader: const MockDrawerTestAssetLoader(),
+          fallbackLocale: const Locale('fr'),
+          startLocale: const Locale('fr'),
+          saveLocale: false,
+          useOnlyLangCode: true,
+          child: Builder(
+            builder: (context) {
+              return MaterialApp(
+                theme: ThemeData(platform: platform),
+                locale: context.locale,
+                supportedLocales: context.supportedLocales,
+                localizationsDelegates: [
+                  const WolofMaterialLocalizationsDelegate(),
+                  const WolofCupertinoLocalizationsDelegate(),
+                  ...context.localizationDelegates,
                 ],
-              ),
-            );
-          },
+                home: Navigator(
+                  onDidRemovePage: (page) => didPop = true,
+                  pages: const [
+                    MaterialPage(child: Scaffold(body: Text('Home'))),
+                    MaterialPage(child: SeddoDrawerWidget()),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Mon compte'), findsOneWidget);
+      expect(find.text('Mon compte'), findsOneWidget);
 
-    // Effectuer un glissement horizontal de gauche à droite
-    await tester.drag(find.text('Mon compte'), const Offset(200.0, 0.0));
-    await tester.pumpAndSettle();
+      // Effectuer un glissement horizontal de gauche à droite
+      await tester.drag(find.text('Mon compte'), const Offset(200.0, 0.0));
+      await tester.pumpAndSettle();
 
-    expect(didPop, isTrue);
+      return didPop;
+    }
+
+    // Sur Android : le glissement gauche -> droite ne doit PAS fermer la page Mon compte
+    expect(await testSwipeOnPlatform(TargetPlatform.android), isFalse);
+
+    // Sur iOS : le glissement gauche -> droite ferme la page Mon compte
+    expect(await testSwipeOnPlatform(TargetPlatform.iOS), isTrue);
   });
 
   testWidgets(

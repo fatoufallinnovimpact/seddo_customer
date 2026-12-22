@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160" width="120" height="160">
+  <defs>
+    
+    <filter id="carShadow" x="-25%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000000" flood-opacity="0.22" />
+    </filter>
+    
+    <filter id="boxShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000000" flood-opacity="0.25" />
+    </filter>
+    
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E2E5E9" />
+      <stop offset="50%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#D8DCE2" />
+    </linearGradient>
+    
+    <linearGradient id="orangeBox" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7426" />
+      <stop offset="100%" stop-color="#FB5B00" />
+    </linearGradient>
+  </defs>
+
+  <g filter="url(#carShadow)">
+    
+    <rect x="20" y="54" width="11" height="6" rx="3" fill="#2A2A2A" />
+    <rect x="89" y="54" width="11" height="6" rx="3" fill="#2A2A2A" />
+
+    
+    <path d="M 32,26 
+             C 32,12 45,8 60,8 
+             C 75,8 88,12 88,26 
+             L 90,118 
+             C 90,132 82,140 60,140 
+             C 38,140 30,132 30,118 Z" fill="url(#bodyGrad)" stroke="#C5CAD1" stroke-width="1.5" />
+
+    
+    <path d="M 36,19 C 40,14 46,12 50,13 C 46,17 41,20 36,22 Z" fill="#FFFFFF" opacity="0.9" />
+    <path d="M 84,19 C 80,14 74,12 70,13 C 74,17 79,20 84,22 Z" fill="#FFFFFF" opacity="0.9" />
+
+    
+    <path d="M 44,24 L 41,44" stroke="#D1D5DB" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M 76,24 L 79,44" stroke="#D1D5DB" stroke-width="1.5" stroke-linecap="round" />
+
+    
+    <path d="M 37,48 
+             C 48,42 72,42 83,48 
+             L 79,68 
+             C 68,63 52,63 41,68 Z" fill="#141414" />
+    
+    <path d="M 41,51 C 49,47 58,46 65,47 L 57,63 C 51,63 45,64 42,65 Z" fill="#FFFFFF" opacity="0.1" />
+
+    
+    <path d="M 35,68 L 39,72 L 39,108 L 35,112 Z" fill="#1E1E1E" />
+    <path d="M 85,68 L 81,72 L 81,108 L 85,112 Z" fill="#1E1E1E" />
+
+    
+    <rect x="40" y="68" width="40" height="44" rx="6" fill="#F3F4F6" />
+
+    
+    <path d="M 42,114 C 52,118 68,118 78,114 L 82,128 C 70,132 50,132 38,128 Z" fill="#141414" />
+  </g>
+
+  
+  <g filter="url(#boxShadow)">
+    <rect x="28" y="82" width="64" height="58" rx="9" fill="url(#orangeBox)" stroke="#D94D00" stroke-width="1.5" />
+
+    
+    <path d="M 40,95 C 52,88 68,88 80,95" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" />
+
+    
+    
+    <path d="M 48,103 L 54,103 L 54,119 L 60,119 L 51,132 L 42,119 L 48,119 Z" fill="#FFFFFF" />
+    
+    <path d="M 66,103 L 72,103 L 72,119 L 78,119 L 69,132 L 60,119 L 66,119 Z" fill="#FFFFFF" />
+  </g>
+</svg>

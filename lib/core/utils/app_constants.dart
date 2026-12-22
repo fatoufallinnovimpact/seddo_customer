@@ -261,6 +261,8 @@ abstract class AppConstants {
       'assets/icons/activity_delivery_moto.svg';
   static const String assetActivityDeliveryCarIcon =
       'assets/icons/activity_delivery_car.svg';
+  static const String assetActivityDeliveryBoxIcon =
+      'assets/icons/box.svg';
   static const String assetDeliveryTrackerRadarIcon =
       'assets/icons/delivery_tracker_radar.svg';
   static const String assetDeliveryTrackerTimerIcon =
@@ -296,6 +298,8 @@ abstract class AppConstants {
   static const String assetDeliveryCourierMotoMarker =
       'assets/images/livreur.png';
   static const String assetDeliveryCourierCarMarker =
+      'assets/icons/carmarker.svg';
+  static const String assetDeliveryCourierCarMarkerLegacy =
       'assets/images/licar.png';
   static const String assetDeliveryCarLikaImage = 'assets/images/lika.png';
   static const String assetDriverProfilePlaceholder =

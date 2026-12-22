@@ -15,6 +15,7 @@ import 'package:seddo/features/delivery/presentation/pages/delivery_itinerary_pa
 import 'package:seddo/features/delivery/presentation/pages/delivery_order_details_page.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_destination_search_modal.dart';
+import 'package:seddo/features/delivery/presentation/widgets/delivery_scheduled_search_banner.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_time_option_info_modal.dart';
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
@@ -1177,6 +1178,22 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
             price: 'à partir de ${_slotPriceFor('2hours')} F',
             hasInfo: true,
           ),
+
+          // 4. Information claire si créneau différé (30 min ou 2 heures)
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: DeliveryScheduledSearchBanner.isScheduledDelay(
+              _selectedTimeOption,
+            )
+                ? DeliveryScheduledSearchBanner(
+                    key: ValueKey('scheduled_banner_$_selectedTimeOption'),
+                    timeOptionId: _selectedTimeOption,
+                    delayOption: _delayModelFor(_selectedTimeOption),
+                    margin: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                  )
+                : const SizedBox(width: double.infinity, height: 0),
+          ),
         ],
       ),
     );
@@ -1490,6 +1507,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
       context,
       title: title,
       timeOptionId: id,
+      delayOption: _delayModelFor(id),
     );
   }
 

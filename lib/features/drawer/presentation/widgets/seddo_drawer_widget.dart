@@ -106,6 +106,8 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
   Widget build(BuildContext context) {
     final _ = context.locale;
     final screenWidth = MediaQuery.of(context).size.width;
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS ||
+        Theme.of(context).platform == TargetPlatform.iOS;
 
     return BlocProvider<DrawerAccountBloc>.value(
       value: _accountBloc,
@@ -119,24 +121,29 @@ class _SeddoDrawerWidgetState extends State<SeddoDrawerWidget> {
         child: SafeArea(
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: (_) => _dragDistance = 0,
-            onHorizontalDragUpdate: (details) {
-              if (details.primaryDelta != null) {
-                _dragDistance += details.primaryDelta!;
-              }
-            },
-            onHorizontalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0;
-              // Balayage de gauche vers la droite pour fermer/retourner à l'accueil
-              if (velocity > 250 || _dragDistance > 80) {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                } else {
-                  _closeMenuIfNeeded(context);
-                }
-              }
-              _dragDistance = 0;
-            },
+            // Balayage gauche -> droite activé uniquement sur iOS
+            onHorizontalDragStart: isIOS ? (_) => _dragDistance = 0 : null,
+            onHorizontalDragUpdate: isIOS
+                ? (details) {
+                    if (details.primaryDelta != null) {
+                      _dragDistance += details.primaryDelta!;
+                    }
+                  }
+                : null,
+            onHorizontalDragEnd: isIOS
+                ? (details) {
+                    final velocity = details.primaryVelocity ?? 0;
+                    // Balayage de gauche vers la droite pour fermer/retourner à l'accueil (iOS uniquement)
+                    if (velocity > 250 || _dragDistance > 80) {
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        _closeMenuIfNeeded(context);
+                      }
+                    }
+                    _dragDistance = 0;
+                  }
+                : null,
             child: BlocBuilder<DrawerAccountBloc, DrawerAccountState>(
               builder: (context, state) {
                 final user = state.user ?? _authRepo.currentUser;

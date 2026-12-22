@@ -201,12 +201,13 @@ class UserLocationStorage {
           !RegExp(r'^-?\d+\.\d+').hasMatch(short) &&
           lat != null &&
           lng != null) {
+        final normalizedShort = PlacesService.ensureRuePrefixForDakarCode(short);
         cached = CachedUserLocation(
-          addressShort: short,
+          addressShort: normalizedShort,
           addressDetails: details ?? '',
           location: LatLng(lat, lng),
         );
-        cacheGeocode(cached!.location, short, details ?? '');
+        cacheGeocode(cached!.location, normalizedShort, details ?? '');
         return cached;
       }
     } catch (_) {}
@@ -220,6 +221,13 @@ class UserLocationStorage {
       await loadCachedLocation();
       final lastKnown = await Geolocator.getLastKnownPosition();
       if (lastKnown != null) {
+        final isFreshEnough =
+            DateTime.now().difference(lastKnown.timestamp).inMinutes <= 2;
+        final isAccurateEnough =
+            lastKnown.accuracy <= 0 || lastKnown.accuracy <= 25.0;
+        if (!isFreshEnough || !isAccurateEnough) {
+          return;
+        }
         final loc = LatLng(lastKnown.latitude, lastKnown.longitude);
         final cachedGeocode = getCachedGeocode(loc);
         if (cachedGeocode != null) {
@@ -251,36 +259,37 @@ class UserLocationStorage {
     required String addressDetails,
     required LatLng location,
   }) async {
-    if (addressShort.isEmpty ||
-        addressShort == 'Chargement...' ||
-        addressShort == 'Position GPS actuelle' ||
-        addressShort == 'Position sur la carte' ||
-        addressShort.toLowerCase() == 'dakar' ||
-        addressShort.toLowerCase() == 'dakar, sénégal' ||
-        addressShort.toLowerCase() == 'dakar, senegal' ||
-        addressShort.toLowerCase().contains('position sur la carte') ||
-        RegExp(r'^-?\d+\.\d+').hasMatch(addressShort) ||
-        RegExp(r'\d+\.\d+,\s*-?\d+\.\d+').hasMatch(addressShort)) {
+    final normalizedShort = PlacesService.ensureRuePrefixForDakarCode(addressShort);
+    if (normalizedShort.isEmpty ||
+        normalizedShort == 'Chargement...' ||
+        normalizedShort == 'Position GPS actuelle' ||
+        normalizedShort == 'Position sur la carte' ||
+        normalizedShort.toLowerCase() == 'dakar' ||
+        normalizedShort.toLowerCase() == 'dakar, sénégal' ||
+        normalizedShort.toLowerCase() == 'dakar, senegal' ||
+        normalizedShort.toLowerCase().contains('position sur la carte') ||
+        RegExp(r'^-?\d+\.\d+').hasMatch(normalizedShort) ||
+        RegExp(r'\d+\.\d+,\s*-?\d+\.\d+').hasMatch(normalizedShort)) {
       return;
     }
 
     // Si on a déjà une vraie adresse de rue en mémoire, ne pas la remplacer par un libellé générique de quartier
     if (cached != null &&
         isStreetLevelAddress(cached!.addressShort) &&
-        !isStreetLevelAddress(addressShort)) {
+        !isStreetLevelAddress(normalizedShort)) {
       return;
     }
 
     cached = CachedUserLocation(
-      addressShort: addressShort,
+      addressShort: normalizedShort,
       addressDetails: addressDetails,
       location: location,
     );
-    cacheGeocode(location, addressShort, addressDetails);
+    cacheGeocode(location, normalizedShort, addressDetails);
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_keyAddressShort, addressShort);
+      await prefs.setString(_keyAddressShort, normalizedShort);
       await prefs.setString(_keyAddressDetails, addressDetails);
       await prefs.setDouble(_keyLat, location.latitude);
       await prefs.setDouble(_keyLng, location.longitude);

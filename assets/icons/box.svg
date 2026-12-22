@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    
+    <filter id="boxShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000000" flood-opacity="0.16" />
+    </filter>
+    
+    <linearGradient id="topFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF8138" />
+      <stop offset="100%" stop-color="#FF6D1A" />
+    </linearGradient>
+    <linearGradient id="leftFace" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F25200" />
+      <stop offset="100%" stop-color="#D94500" />
+    </linearGradient>
+    <linearGradient id="rightFace" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FB5B00" />
+      <stop offset="100%" stop-color="#E64E00" />
+    </linearGradient>
+  </defs>
+
+  <g filter="url(#boxShadow)">
+    
+    <polygon points="60,16 104,35 60,54 16,35" fill="url(#topFace)" />
+
+    
+    <polygon points="16,35 60,54 60,104 16,84" fill="url(#leftFace)" />
+
+    
+    <polygon points="60,54 104,35 104,84 60,104" fill="url(#rightFace)" />
+
+    
+    <line x1="60" y1="54" x2="60" y2="104" stroke="#E04B00" stroke-width="0.8" opacity="0.6" />
+
+    
+    <path d="M 73,53 L 80,62 L 76.5,63.5 L 76.5,79 L 69.5,82 L 69.5,66.5 L 66,68 Z" fill="#FFFFFF" />
+
+    
+    <path d="M 90,45 L 97,54 L 93.5,55.5 L 93.5,71 L 86.5,74 L 86.5,58.5 L 83,60 Z" fill="#FFFFFF" />
+
+    
+    <path d="M 67,89 C 77,87 88,82 96,74" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" />
+  </g>
+</svg>

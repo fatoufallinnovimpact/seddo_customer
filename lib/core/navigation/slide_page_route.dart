@@ -24,21 +24,21 @@ class SlideRightToLeftRoute<T> extends PageRoute<T>
 
   @override
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) {
-    return previousRoute is CupertinoRouteTransitionMixin;
+    return previousRoute is PageRoute<dynamic>;
   }
 
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) {
     // Ne pas animer de transition secondaire (slide vers la gauche)
     // lorsqu'un modal bottom sheet, popup ou dialogue est affiché par-dessus.
-    return nextRoute is CupertinoRouteTransitionMixin && !nextRoute.fullscreenDialog;
+    return nextRoute is PageRoute<dynamic> && !nextRoute.fullscreenDialog;
   }
 
   @override
   bool get popGestureEnabled => defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 320);
+  Duration get transitionDuration => const Duration(milliseconds: 340);
 
   @override
   Duration get reverseTransitionDuration => const Duration(milliseconds: 280);
@@ -60,18 +60,34 @@ class SlideRightToLeftRoute<T> extends PageRoute<T>
       );
     }
 
-    // Sur Android ou autres plateformes : transition coulissante personnalisée
-    const begin = Offset(1.0, 0.0);
-    const end = Offset.zero;
-    const curve = Curves.easeOutCubic;
-
-    final tween = Tween(begin: begin, end: end).chain(
-      CurveTween(curve: curve),
+    // Sur Android et autres plateformes : vrai glissement fluide de la droite vers la gauche + léger parallaxe
+    final primaryCurve = CurvedAnimation(
+      parent: animation,
+      curve: Curves.fastEaseInToSlowEaseOut,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final secondaryCurve = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.fastEaseInToSlowEaseOut,
+      reverseCurve: Curves.easeInCubic,
     );
 
+    final primarySlide = Tween<Offset>(
+      begin: const Offset(1.0, 0.0),
+      end: Offset.zero,
+    ).animate(primaryCurve);
+
+    final secondarySlide = Tween<Offset>(
+      begin: Offset.zero,
+      end: const Offset(-0.22, 0.0),
+    ).animate(secondaryCurve);
+
     return SlideTransition(
-      position: animation.drive(tween),
-      child: child,
+      position: secondarySlide,
+      child: SlideTransition(
+        position: primarySlide,
+        child: RepaintBoundary(child: child),
+      ),
     );
   }
 }

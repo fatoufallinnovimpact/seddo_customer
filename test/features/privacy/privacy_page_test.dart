@@ -170,5 +170,45 @@ void main() {
       expect(find.byType(PrivacyPage), findsOneWidget);
       expect(find.text('Données protégées'), findsOneWidget);
     });
+
+    testWidgets(
+      'Tapping Politique de confidentialité and Conditions d\'utilisation opens elegant legal bottom sheets',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 932));
+
+        await tester.pumpWidget(
+          wrapWithTestLocalization(
+            child: const PrivacyPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Scroll to and tap Politique de confidentialité
+        final policyRow = find.text('Politique de confidentialité');
+        await tester.ensureVisible(policyRow);
+        await tester.pumpAndSettle();
+        await tester.tap(policyRow);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('protégeons rigoureusement'), findsOneWidget);
+        expect(find.text('Fermer'), findsOneWidget);
+
+        await tester.tap(find.text('Fermer'));
+        await tester.pumpAndSettle();
+
+        // Scroll to and tap Conditions d'utilisation
+        final termsRow = find.text('Conditions d\'utilisation');
+        await tester.ensureVisible(termsRow);
+        await tester.pumpAndSettle();
+        await tester.tap(termsRow);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('conditions générales de service'), findsOneWidget);
+        expect(find.text('Fermer'), findsOneWidget);
+
+        await tester.tap(find.text('Fermer'));
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

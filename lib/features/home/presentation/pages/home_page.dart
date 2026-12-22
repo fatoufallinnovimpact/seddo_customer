@@ -52,6 +52,111 @@ import 'package:seddo/services/realtime_service.dart';
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
+  /// Formate une date/heure en heure locale courte `HH:mm` (ex: `12:45`).
+  static String formatEstimatedClock(DateTime dt) {
+    final local = dt.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  /// Calcule le libellé d'heure estimée de livraison (ex: `Livraison vers 12:45`)
+  /// à partir des champs renvoyés par le backend (`deliverBy`, ETA WebSocket, `durationS`).
+  static String? resolveActiveDeliveryEstimatedTimeLabel(
+    DeliveryOrderModel order, {
+    int? liveEtaMin,
+    DateTime? now,
+  }) {
+    final baseNow = now ?? DateTime.now();
+    if (order.trackingStep == 4 && liveEtaMin != null && liveEtaMin > 0) {
+      return 'Livraison vers ${formatEstimatedClock(baseNow.add(Duration(minutes: liveEtaMin)))}';
+    }
+    if (order.deliverBy != null) {
+      return 'Livraison vers ${formatEstimatedClock(order.deliverBy!)}';
+    }
+    if (liveEtaMin != null && liveEtaMin > 0) {
+      return 'Livraison vers ${formatEstimatedClock(baseNow.add(Duration(minutes: liveEtaMin)))}';
+    }
+    if (order.durationS > 0) {
+      return 'Livraison vers ${formatEstimatedClock(baseNow.add(Duration(seconds: order.durationS)))}';
+    }
+    return null;
+  }
+
+  /// Calcule le libellé d'heure d'arrivée estimée d'une course VTC (ex: `Arrivée vers 12:48`)
+  /// à partir des champs renvoyés par le backend (`estimatedArrivalAt`, `route.durationS`, `durationS`, `etaMinutes`).
+  static String? resolveActiveRideEstimatedTimeLabel(
+    Map<String, dynamic> ride, {
+    int? fallbackEtaMin,
+    DateTime? now,
+  }) {
+    final baseNow = now ?? DateTime.now();
+    final routeMap = ride['route'] is Map
+        ? Map<String, dynamic>.from(ride['route'] as Map)
+        : null;
+
+    // 1. Horodatage explicite renvoyé par le backend si présent
+    final rawArrivalAt = ride['estimatedArrivalAt'] ??
+        ride['arrivalAt'] ??
+        ride['etaAt'] ??
+        routeMap?['estimatedArrivalAt'] ??
+        routeMap?['arrivalAt'] ??
+        routeMap?['etaAt'];
+    if (rawArrivalAt != null) {
+      final parsed = DateTime.tryParse(rawArrivalAt.toString());
+      if (parsed != null) {
+        return 'Arrivée vers ${formatEstimatedClock(parsed)}';
+      }
+    }
+
+    int? parseSec(dynamic v) {
+      if (v is num && v > 0) return v.round();
+      if (v is String) {
+        final parsed = num.tryParse(v);
+        if (parsed != null && parsed > 0) return parsed.round();
+      }
+      return null;
+    }
+
+    final status = (ride['status'] as String? ?? '').toUpperCase().trim();
+    final isInProgress = status.contains('PROGRESS') ||
+        status.contains('TRIP') ||
+        status == 'STARTED';
+    final isArrived = status.contains('ARRIV');
+    final isSearching = status == 'SEARCHING' || status == 'PAYMENT_PENDING';
+
+    final routeDurS = parseSec(
+      routeMap?['remainingDurationS'] ??
+          routeMap?['durationS'] ??
+          routeMap?['durationSeconds'] ??
+          routeMap?['etaS'],
+    );
+    final tripDurS = parseSec(ride['durationS'] ?? ride['durationSeconds']);
+    final rideEtaS = parseSec(ride['etaS'] ?? ride['etaSeconds']);
+    final fallbackS =
+        (fallbackEtaMin != null && fallbackEtaMin > 0) ? fallbackEtaMin * 60 : null;
+
+    int? totalSeconds;
+    if (isInProgress) {
+      totalSeconds = routeDurS ?? rideEtaS ?? tripDurS ?? fallbackS;
+    } else if (isArrived || isSearching) {
+      totalSeconds = tripDurS ?? routeDurS ?? rideEtaS ?? fallbackS;
+    } else {
+      // Chauffeur en approche : temps d'approche + durée estimée du trajet
+      final approachS = routeDurS ?? rideEtaS ?? fallbackS;
+      if (approachS != null && tripDurS != null && approachS != tripDurS) {
+        totalSeconds = approachS + tripDurS;
+      } else {
+        totalSeconds = tripDurS ?? approachS;
+      }
+    }
+
+    if (totalSeconds != null && totalSeconds > 0) {
+      return 'Arrivée vers ${formatEstimatedClock(baseNow.add(Duration(seconds: totalSeconds)))}';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
@@ -102,6 +207,8 @@ class _HomePageContentState extends State<_HomePageContent>
   LatLng? _currentUserLocation = UserLocationStorage.cached?.location;
   LatLng? _lastGeocodedLocation = UserLocationStorage.cached?.location;
   int _geocodeRequestSeq = 0;
+  bool _isManualPositionLocked = false;
+  double? _lockedFixAccuracy;
   GoogleMapController? _miniMapController;
 
   @override
@@ -307,21 +414,26 @@ class _HomePageContentState extends State<_HomePageContent>
   }
 
   /// Initialise la vraie localisation GPS de l'appareil, résout son adresse
-  /// et écoute en continu les déplacements réels (filtrés par précision GPS comme Yango).
+  /// et écoute en continu les déplacements réels (verrouillage anti-dérive GPS comme Yango).
   Future<void> _initRealUserLocation() async {
     try {
       final lastKnown = await Geolocator.getLastKnownPosition();
-      if (lastKnown != null && mounted) {
+      if (lastKnown != null && mounted && !_isManualPositionLocked) {
         final isFreshEnough = DateTime.now()
                 .difference(lastKnown.timestamp)
                 .inMinutes <=
-            10;
+            2;
         final isAccurateEnough =
-            lastKnown.accuracy <= 0 || lastKnown.accuracy <= 65.0;
+            lastKnown.accuracy <= 0 || lastKnown.accuracy <= 25.0;
         final hasNoCachedAddress = UserLocationStorage.cached == null ||
             !UserLocationStorage.isStreetLevelAddress(_currentAddressShort);
+        // N'utiliser lastKnown que s'il est très récent et précis (<= 25m), ou si aucun cache n'existe.
+        // Évite qu'un vieux fix Wi-Fi à 50m (ex: rue parallèle LIB-246) n'écrase la vraie rue (LIB-307).
         if ((isFreshEnough && isAccurateEnough) || hasNoCachedAddress) {
           final loc = LatLng(lastKnown.latitude, lastKnown.longitude);
+          if (lastKnown.accuracy > 0) {
+            _lockedFixAccuracy = lastKnown.accuracy;
+          }
           setState(() {
             _currentUserLocation = loc;
           });
@@ -343,7 +455,7 @@ class _HomePageContentState extends State<_HomePageContent>
                     loc.latitude,
                     loc.longitude,
                   ) >
-                  45;
+                  12;
           if (needsRefresh) {
             unawaited(_resolveUserLocationAddress(loc));
           }
@@ -364,54 +476,64 @@ class _HomePageContentState extends State<_HomePageContent>
 
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
+          accuracy: LocationAccuracy.best,
           timeLimit: Duration(seconds: 8),
         ),
       );
-      if (mounted) {
+      if (mounted && !_isManualPositionLocked) {
         final loc = LatLng(position.latitude, position.longitude);
-        setState(() {
-          _currentUserLocation = loc;
-        });
-        _miniMapController?.animateCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: loc,
-              zoom: AppConstants.userPositionMapZoom,
+        final acc = position.accuracy;
+        final hasBetterOrValidAcc = _lockedFixAccuracy == null ||
+            acc <= 0 ||
+            acc <= 30.0 ||
+            acc <= _lockedFixAccuracy!;
+        if (hasBetterOrValidAcc) {
+          if (acc > 0) _lockedFixAccuracy = acc;
+          setState(() {
+            _currentUserLocation = loc;
+          });
+          _miniMapController?.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: loc,
+                zoom: AppConstants.userPositionMapZoom,
+              ),
             ),
-          ),
-        );
-        final refLoc = _lastGeocodedLocation ?? UserLocationStorage.cached?.location;
-        final needsRefresh = refLoc == null ||
-            !UserLocationStorage.isStreetLevelAddress(_currentAddressShort) ||
-            _currentAddressShort.toLowerCase().contains('gy 113') ||
-            Geolocator.distanceBetween(
-                  refLoc.latitude,
-                  refLoc.longitude,
-                  loc.latitude,
-                  loc.longitude,
-                ) >
-                45;
-        if (needsRefresh) {
-          unawaited(_resolveUserLocationAddress(loc, forceRefresh: true));
-        }
-        if (mounted) {
-          context.read<HomeBloc>().add(HomeUserLocationUpdatedEvent(loc));
-          _fetchNearbyDrivers(loc);
+          );
+          // Seuil fin de 12m sur le fix haute précision initial : garantit que le texte sous le logo
+          // correspond TOUJOURS à la rue exacte visible sur la carte (même entre deux rues parallèles LIB-246 / LIB-307).
+          final refLoc = _lastGeocodedLocation ?? UserLocationStorage.cached?.location;
+          final needsRefresh = refLoc == null ||
+              !UserLocationStorage.isStreetLevelAddress(_currentAddressShort) ||
+              _currentAddressShort.toLowerCase().contains('gy 113') ||
+              Geolocator.distanceBetween(
+                    refLoc.latitude,
+                    refLoc.longitude,
+                    loc.latitude,
+                    loc.longitude,
+                  ) >
+                  12;
+          if (needsRefresh) {
+            unawaited(_resolveUserLocationAddress(loc, forceRefresh: true));
+          }
+          if (mounted) {
+            context.read<HomeBloc>().add(HomeUserLocationUpdatedEvent(loc));
+            _fetchNearbyDrivers(loc);
+          }
         }
       }
 
-      // Écoute en continu les déplacements physiques réels (filtrage anti-saut GPS)
+      // Écoute en continu les déplacements physiques réels (filtrage strict anti-saut GPS)
       _positionStreamSub?.cancel();
       _positionStreamSub = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 15,
+          accuracy: LocationAccuracy.best,
+          distanceFilter: 20,
         ),
       ).listen((pos) {
         if (!mounted) return;
-        // Ignorer les points imprécis (Wi-Fi / antenne relais > 50m) qui font sauter la rue
-        if (pos.accuracy > 50.0 && _lastGeocodedLocation != null) {
+        // Ignorer tout point imprécis (> 25m, Wi-Fi / antenne relais) qui ferait osciller entre deux rues voisines
+        if (pos.accuracy > 25.0 && _lastGeocodedLocation != null) {
           return;
         }
         final newLoc = LatLng(pos.latitude, pos.longitude);
@@ -421,6 +543,36 @@ class _HomePageContentState extends State<_HomePageContent>
   }
 
   void _onUserLocationMoved(LatLng newLoc, {double accuracy = 0.0}) {
+    final refLoc = _lastGeocodedLocation;
+    final hasStrictAccuracy = accuracy <= 0.0 || accuracy <= 25.0;
+
+    if (refLoc != null) {
+      final movedMeters = Geolocator.distanceBetween(
+        refLoc.latitude,
+        refLoc.longitude,
+        newLoc.latitude,
+        newLoc.longitude,
+      );
+      // Si l'utilisateur a choisi manuellement sa position sur la carte, la garder fixe
+      // sauf déplacement physique important (>= 150m) avec un signal GPS très précis.
+      if (_isManualPositionLocked) {
+        if (!hasStrictAccuracy || movedMeters < 150.0) return;
+        _isManualPositionLocked = false;
+      } else {
+        // Position fixe à l'arrêt : ignorer toute dérive GPS inférieure à max(65m, 2.5 * précision)
+        // pour éviter tout basculement entre deux rues parallèles (ex: LIB-307 <-> LIB-246).
+        final minRealMoveMeters = accuracy > 0.0
+            ? (accuracy * 2.5).clamp(65.0, 120.0)
+            : 65.0;
+        if (!hasStrictAccuracy || movedMeters < minRealMoveMeters) {
+          return;
+        }
+      }
+    }
+
+    if (accuracy > 0.0) {
+      _lockedFixAccuracy = accuracy;
+    }
     setState(() {
       _currentUserLocation = newLoc;
     });
@@ -436,21 +588,7 @@ class _HomePageContentState extends State<_HomePageContent>
       context.read<HomeBloc>().add(HomeUserLocationUpdatedEvent(newLoc));
       _fetchNearbyDrivers(newLoc);
     }
-    // Ne recalculer la rue que si l'utilisateur s'est réellement déplacé d'au moins 50m
-    // depuis la dernière adresse géocodée, avec un signal GPS fiable (<= 40m).
-    final refLoc = _lastGeocodedLocation;
-    final hasGoodAccuracy = accuracy <= 0.0 || accuracy <= 40.0;
-    if (hasGoodAccuracy &&
-        (refLoc == null ||
-            Geolocator.distanceBetween(
-                  refLoc.latitude,
-                  refLoc.longitude,
-                  newLoc.latitude,
-                  newLoc.longitude,
-                ) >=
-                50)) {
-      _resolveUserLocationAddress(newLoc);
-    }
+    _resolveUserLocationAddress(newLoc);
   }
 
   /// Résout le vrai nom de rue et le quartier pour la position actuelle
@@ -627,6 +765,7 @@ class _HomePageContentState extends State<_HomePageContent>
     }
 
     ++_geocodeRequestSeq;
+    _isManualPositionLocked = true;
     _lastGeocodedLocation = newLoc;
     setState(() {
       _currentAddressShort = short;
@@ -1111,7 +1250,10 @@ class _HomePageContentState extends State<_HomePageContent>
     final rawDurationS = (routeMap?['durationSeconds'] ??
             routeMap?['durationS'] ??
             routeMap?['remainingDurationS'] ??
+            routeMap?['etaS'] ??
+            ride['durationS'] ??
             ride['durationSeconds'] ??
+            ride['etaS'] ??
             ride['etaSeconds']) as num?;
     final rawEtaMin = (ride['etaMinutes'] ??
             ride['eta'] ??
@@ -1121,6 +1263,12 @@ class _HomePageContentState extends State<_HomePageContent>
         : (rawDurationS != null && rawDurationS > 0
             ? (rawDurationS / 60).ceil()
             : (driver.etaMinutes > 0 ? driver.etaMinutes : null));
+
+    final String? estimatedArrivalLabel =
+        HomePage.resolveActiveRideEstimatedTimeLabel(
+      ride,
+      fallbackEtaMin: etaMin,
+    );
 
     final String title;
     if (isSearching) {
@@ -1227,6 +1375,32 @@ class _HomePageContentState extends State<_HomePageContent>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (estimatedArrivalLabel != null) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 13.5,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                estimatedArrivalLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.slateCharcoal,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (!isSearching) ...[
                         const SizedBox(height: 10),
                         Row(
@@ -1343,6 +1517,12 @@ class _HomePageContentState extends State<_HomePageContent>
         title = 'Livraison en cours';
     }
 
+    final String? estimatedDeliveryLabel =
+        HomePage.resolveActiveDeliveryEstimatedTimeLabel(
+      order,
+      liveEtaMin: etaMin,
+    );
+
     final categoryLabel = order.categoryName.trim().isNotEmpty
         ? order.categoryName.trim()
         : 'Express Moto';
@@ -1433,6 +1613,30 @@ class _HomePageContentState extends State<_HomePageContent>
                           height: 1.3,
                         ),
                       ),
+                      if (estimatedDeliveryLabel != null) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 13.5,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                estimatedDeliveryLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.slateCharcoal,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1497,7 +1701,8 @@ class _HomePageContentState extends State<_HomePageContent>
 
     return Scaffold(
       endDrawer: const SeddoDrawerWidget(),
-      endDrawerEnableOpenDragGesture: true,
+      endDrawerEnableOpenDragGesture:
+          Theme.of(context).platform == TargetPlatform.iOS,
       backgroundColor: AppColors.white,
       body: BlocConsumer<HomeBloc, HomeState>(
         listenWhen: (prev, curr) => prev.userLocation != curr.userLocation,
@@ -2239,17 +2444,16 @@ class _HomePageContentState extends State<_HomePageContent>
                       ),
                     ),
                     // Voiture Course 3D (assets/images/course_car.png) :
-                    // Agrandie et remontée pour se positionner visuellement
-                    // à la hauteur de l'intervalle entre Livraison et Transport
+                    // La roue arrière dépasse visiblement hors du bord droit du card gris pour un effet 3D
                     Positioned(
-                      left: 12,
-                      right: -22,
+                      left: 4,
+                      right: -18,
                       top: 8,
-                      bottom: 24,
+                      bottom: 22,
                       child: Image.asset(
                         imagePath,
                         fit: BoxFit.contain,
-                        alignment: Alignment.bottomLeft,
+                        alignment: Alignment.bottomRight,
                         errorBuilder: (context, error, stackTrace) => const Icon(
                           Icons.directions_car_rounded,
                           size: 48,
@@ -2328,14 +2532,14 @@ class _HomePageContentState extends State<_HomePageContent>
   }
 }
 
-/// Clipper qui coupe strictement le côté droit (x > size.width) pour ne pas déborder hors écran,
-/// tout en laissant le bas et la gauche complètement ouverts pour l'effet 3D en relief.
+/// Clipper qui laisse dépasser la roue arrière hors du bord droit du card gris (+20 px dans la marge écran)
+/// pour créer l'effet 3D en relief sans jamais couper la voiture.
 class _CourseCardRightClipper extends CustomClipper<Rect> {
   const _CourseCardRightClipper();
 
   @override
   Rect getClip(Size size) {
-    return Rect.fromLTWH(-50, -20, size.width + 50, size.height + 70);
+    return Rect.fromLTWH(-50, -20, size.width + 70, size.height + 70);
   }
 
   @override

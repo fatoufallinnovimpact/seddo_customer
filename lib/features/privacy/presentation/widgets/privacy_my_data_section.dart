@@ -103,7 +103,7 @@ class PrivacyMyDataSection extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         _buildFooterLinks(context),
       ],
     );
@@ -183,59 +183,117 @@ class PrivacyMyDataSection extends StatelessWidget {
   }
 
   Widget _buildFooterLinks(BuildContext context) {
-    return Center(
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppConstants.radiusCardContainer),
+        border: Border.all(
+          color: AppColors.cardBorder,
+          width: 0.8,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
         children: [
-          GestureDetector(
+          _buildLegalLinkRow(
+            icon: Icons.verified_user_outlined,
+            iconBgColor: AppColors.privacyLocationSquircleBg,
+            iconColor: AppColors.privacyLocationBlueIcon,
+            title: 'privacy.privacy_policy'.tr(),
             onTap: () {
               PrivacyDialogs.showLegalDoc(
                 context,
                 titleKey: 'privacy.policy_title',
                 contentKey: 'privacy.policy_content',
+                icon: Icons.verified_user_outlined,
+                iconBgColor: AppColors.privacyLocationSquircleBg,
+                iconColor: AppColors.privacyLocationBlueIcon,
               );
             },
-            child: Text(
-              'privacy.privacy_policy'.tr(),
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-                decoration: TextDecoration.underline,
-              ),
-            ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              '·',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
-              ),
-            ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColors.divider,
+            indent: 66,
+            endIndent: 18,
           ),
-          GestureDetector(
+          _buildLegalLinkRow(
+            icon: Icons.description_outlined,
+            iconBgColor: AppColors.slateLightBg,
+            iconColor: AppColors.slateDark,
+            title: 'privacy.terms_of_service'.tr(),
             onTap: () {
               PrivacyDialogs.showLegalDoc(
                 context,
                 titleKey: 'privacy.terms_title',
                 contentKey: 'privacy.terms_content',
+                icon: Icons.description_outlined,
+                iconBgColor: AppColors.slateLightBg,
+                iconColor: AppColors.slateDark,
               );
             },
-            child: Text(
-              'privacy.terms_of_service'.tr(),
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-                decoration: TextDecoration.underline,
-              ),
-            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLegalLinkRow({
+    required IconData icon,
+    required Color iconBgColor,
+    required Color iconColor,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  icon,
+                  size: 19,
+                  color: iconColor,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
