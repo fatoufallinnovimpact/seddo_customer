@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:seddo/core/utils/api_endpoints.dart';
 import 'package:seddo/core/utils/base_url.dart';
+import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
 
 /// Centralized Dio API Client with automatic JWT authorization and token refresh.
 /// Follows Innov & Impact Africa guidelines (core/network/).
@@ -82,6 +83,7 @@ class ApiClient {
 
                     if (newAccess != null) {
                       await prefs.setString('auth_access_token', newAccess);
+                      AuthRepository.setCachedAccessToken(newAccess);
                     }
                     if (newRefresh != null) {
                       await prefs.setString('auth_refresh_token', newRefresh);

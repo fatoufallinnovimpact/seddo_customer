@@ -219,6 +219,14 @@ class HomeSuggestionsStorage {
     } catch (_) {}
     return null;
   }
+
+  static Future<void> clearCache() async {
+    _memorySuggestions = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_suggestionsKey);
+    } catch (_) {}
+  }
 }
 
 /// Local storage for the user's recent trips history

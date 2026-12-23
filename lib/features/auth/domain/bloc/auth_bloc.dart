@@ -46,6 +46,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       rawPhoneNumber: cappedDigits,
       formattedPhoneNumber: buffer.toString(),
       isPhoneValid: cappedDigits.length == 9,
+      otpCode: '',
+      isOtpValid: false,
       status: AuthStatus.initial,
       errorMessage: null,
     ));
@@ -59,6 +61,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     emit(state.copyWith(
       status: AuthStatus.phoneSubmitting,
+      otpCode: '',
+      isOtpValid: false,
       errorMessage: null,
     ));
 
@@ -70,6 +74,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       emit(state.copyWith(
         status: AuthStatus.phoneSubmitted,
+        otpCode: '',
+        isOtpValid: false,
         resendSeconds: seconds,
         canResend: false,
         otpResponse: response,

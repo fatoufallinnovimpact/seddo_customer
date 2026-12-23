@@ -718,7 +718,7 @@ class _PlaceSearchPageState extends State<PlaceSearchPage> {
           departure: departure,
           destination: arrival,
           placesService: _placesService,
-          showHowToFindYouInitially: true,
+          showHowToFindYouInitially: false,
         ),
       ),
     );

@@ -1,9 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:seddo/core/localization/wolof_localizations_delegate.dart';
+import 'package:seddo/core/navigation/slide_page_route.dart';
+import 'package:seddo/features/home/data/models/home_suggestions_model.dart';
 import 'package:seddo/features/home/presentation/pages/home_page.dart';
 import 'package:seddo/features/home/presentation/widgets/user_position_bottom_sheet.dart';
 import 'package:seddo/features/home/data/services/user_location_storage.dart';
@@ -156,8 +159,11 @@ void main() {
     expect(find.text('Enregistrer'), findsOneWidget);
   });
 
-  testWidgets('HomePage displays 2 recent trip cards from base / defaults',
+  testWidgets('HomePage displays empty state when user has no recent trips and real trips when present',
       (WidgetTester tester) async {
+    await HomeSuggestionsStorage.clearCache();
+    await RecentTripStorage.clearLastRecentTrip();
+
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -169,11 +175,12 @@ void main() {
     // Suggestions section header removed
     expect(find.text('Suggestions'), findsNothing);
 
-    // Three recent trip cards should be visible with refined history icon
-    expect(find.text('Liberté 6 Extension'), findsOneWidget);
-    expect(find.text('Place 116'), findsOneWidget);
-    expect(find.text('Grand Yoff'), findsOneWidget);
-    expect(find.byIcon(Icons.history_rounded), findsAtLeastNWidgets(3));
+    // Aucune donnée fictive affichée si l'utilisateur n'a pas encore de course récente
+    expect(find.text('Liberté 6 Extension'), findsNothing);
+    expect(find.text('Place 116'), findsNothing);
+    expect(find.text('Grand Yoff'), findsNothing);
+    expect(find.text('Aucune course récente'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_empty_recent_trips')), findsOneWidget);
   });
 
   testWidgets('HomePage renders Livraison, Transport and Courses 2+1 service cards layout at top',
@@ -243,4 +250,78 @@ void main() {
     expect(find.text('Activité'), findsOneWidget);
     expect(find.text('Courses et remboursements'), findsOneWidget);
   });
+
+  testWidgets(
+      'On iOS, swiping left-to-right on root HomePage (SlideRightToLeftRoute) does not pop to a white screen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('fr'), Locale('wo')],
+        path: 'assets/translations',
+        assetLoader: const MockHomeTestAssetLoader(),
+        fallbackLocale: const Locale('fr'),
+        startLocale: const Locale('fr'),
+        saveLocale: false,
+        useOnlyLangCode: true,
+        child: Builder(
+          builder: (context) {
+            return MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.iOS),
+              locale: context.locale,
+              supportedLocales: context.supportedLocales,
+              localizationsDelegates: [
+                const WolofMaterialLocalizationsDelegate(),
+                const WolofCupertinoLocalizationsDelegate(),
+                ...context.localizationDelegates,
+              ],
+              onGenerateRoute: (_) => SlideRightToLeftRoute(
+                page: const HomePage(),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.byType(HomePage), findsOneWidget);
+
+    await tester.dragFrom(const Offset(5, 400), const Offset(280, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomePage), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets(
+      'On Android, system back button on HomePage invokes SystemNavigator.pop to return to phone launcher',
+      (WidgetTester tester) async {
+    bool systemPopCalled = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        systemPopCalled = true;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(createHomeScreen());
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(systemPopCalled, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

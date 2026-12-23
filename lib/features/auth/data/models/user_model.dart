@@ -18,6 +18,11 @@ class UserModel extends Equatable {
   final String? photoUrl;
   final bool notifyPush;
   final bool notifySms;
+  final String? role;
+  final String? app;
+  final bool? hasClientProfile;
+  final bool? hasDriverProfile;
+  final String? driverProfileStatus;
 
   const UserModel({
     required this.id,
@@ -34,7 +39,61 @@ class UserModel extends Equatable {
     this.photoUrl,
     this.notifyPush = true,
     this.notifySms = false,
+    this.role,
+    this.app,
+    this.hasClientProfile,
+    this.hasDriverProfile,
+    this.driverProfileStatus,
   });
+
+  /// Indique si le compte possède un profil client actif (`profiles.client == true`).
+  bool get isClient => hasClientProfile == true;
+
+  /// Indique si le compte possède un profil chauffeur (`profiles.driver != null`).
+  bool get isDriver => hasDriverProfile == true;
+
+  /// Indique si le compte est à la fois client et chauffeur.
+  bool get isBothClientAndDriver => isClient && isDriver;
+
+  /// Indique si le compte est uniquement chauffeur (sans profil client).
+  bool get isDriverOnly => isDriver && !isClient;
+
+  /// Indique si le compte appartient à un rôle non-client (ex: chauffeur uniquement)
+  /// ou à une autre application (`app != "client"`).
+  bool get isNonClientRole {
+    final normalizedApp = (app ?? '').trim().toLowerCase();
+    if (normalizedApp.isNotEmpty &&
+        normalizedApp != 'client' &&
+        normalizedApp != 'customer' &&
+        normalizedApp != 'passenger') {
+      return true;
+    }
+
+    // Source de vérité renvoyée par GET /v1/users/me -> profiles: { client, driver }
+    if (hasClientProfile != null) {
+      if (hasClientProfile == true) {
+        // Autorisé : client uniquement OU client + chauffeur à la fois
+        return false;
+      }
+      // profiles.client == false :
+      // - si c'est un chauffeur -> refusé
+      // - si c'est un compte déjà existant sans profil client -> refusé
+      if (hasDriverProfile == true) return true;
+      if (!isNew && !needsProfile) return true;
+      return false;
+    }
+
+    final normalizedRole = (role ?? '').trim().toUpperCase();
+    if (normalizedRole.isEmpty) return false;
+    const allowedClientRoles = {
+      'CLIENT',
+      'CUSTOMER',
+      'PASSENGER',
+      'RIDER',
+      'USER',
+    };
+    return !allowedClientRoles.contains(normalizedRole);
+  }
 
   /// Formatted rating string from GET /v1/users/me (e.g. "4,8" or "Nouveau")
   String get displayRating {
@@ -220,6 +279,55 @@ class UserModel extends Equatable {
         map['notify_sms'] ??
         false) as bool? ?? false;
 
+    String? parsedRole;
+    final rawRole = map['role'] ??
+        map['userType'] ??
+        map['user_type'] ??
+        map['accountType'] ??
+        map['account_type'] ??
+        map['type'];
+    if (rawRole is String && rawRole.trim().isNotEmpty) {
+      parsedRole = rawRole.trim();
+    } else if (map['roles'] is List && (map['roles'] as List).isNotEmpty) {
+      final roles = (map['roles'] as List)
+          .map((e) => e.toString().trim().toUpperCase())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (roles.contains('CLIENT') || roles.contains('CUSTOMER') || roles.contains('PASSENGER')) {
+        parsedRole = 'CLIENT';
+      } else if (roles.isNotEmpty) {
+        parsedRole = roles.first;
+      }
+    } else if (map['isDriver'] == true || map['is_driver'] == true) {
+      parsedRole = 'DRIVER';
+    }
+
+    final parsedApp = (map['app'] ?? json['app'])?.toString().trim();
+
+    bool? hasClientProfile;
+    bool? hasDriverProfile;
+    String? driverProfileStatus;
+    final rawProfiles = map['profiles'] ?? json['profiles'];
+    if (rawProfiles is Map) {
+      if (rawProfiles.containsKey('client')) {
+        hasClientProfile = rawProfiles['client'] == true;
+      }
+      if (rawProfiles.containsKey('driver')) {
+        final rawDriver = rawProfiles['driver'];
+        if (rawDriver is Map) {
+          hasDriverProfile = true;
+          final st = rawDriver['status']?.toString().trim();
+          if (st != null && st.isNotEmpty) {
+            driverProfileStatus = st;
+          }
+        } else if (rawDriver is bool) {
+          hasDriverProfile = rawDriver;
+        } else {
+          hasDriverProfile = rawDriver != null;
+        }
+      }
+    }
+
     return UserModel(
       id: (map['id'] ?? map['_id'] ?? '') as String? ?? '',
       phone: phone,
@@ -235,6 +343,11 @@ class UserModel extends Equatable {
       photoUrl: photoUrl,
       notifyPush: notifyPush,
       notifySms: notifySms,
+      role: parsedRole,
+      app: (parsedApp != null && parsedApp.isNotEmpty) ? parsedApp : null,
+      hasClientProfile: hasClientProfile,
+      hasDriverProfile: hasDriverProfile,
+      driverProfileStatus: driverProfileStatus,
     );
   }
 
@@ -254,6 +367,18 @@ class UserModel extends Equatable {
       'photoUrl': photoUrl,
       'notifyPush': notifyPush,
       'notifySms': notifySms,
+      if (role != null) 'role': role,
+      if (app != null) 'app': app,
+      if (hasClientProfile != null || hasDriverProfile != null)
+        'profiles': {
+          if (hasClientProfile != null) 'client': hasClientProfile,
+          if (hasDriverProfile != null)
+            'driver': hasDriverProfile == true
+                ? (driverProfileStatus != null
+                    ? {'status': driverProfileStatus}
+                    : true)
+                : null,
+        },
     };
   }
 
@@ -272,6 +397,11 @@ class UserModel extends Equatable {
     String? photoUrl,
     bool? notifyPush,
     bool? notifySms,
+    String? role,
+    String? app,
+    bool? hasClientProfile,
+    bool? hasDriverProfile,
+    String? driverProfileStatus,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -288,6 +418,11 @@ class UserModel extends Equatable {
       photoUrl: photoUrl ?? this.photoUrl,
       notifyPush: notifyPush ?? this.notifyPush,
       notifySms: notifySms ?? this.notifySms,
+      role: role ?? this.role,
+      app: app ?? this.app,
+      hasClientProfile: hasClientProfile ?? this.hasClientProfile,
+      hasDriverProfile: hasDriverProfile ?? this.hasDriverProfile,
+      driverProfileStatus: driverProfileStatus ?? this.driverProfileStatus,
     );
   }
 
@@ -307,5 +442,10 @@ class UserModel extends Equatable {
         photoUrl,
         notifyPush,
         notifySms,
+        role,
+        app,
+        hasClientProfile,
+        hasDriverProfile,
+        driverProfileStatus,
       ];
 }

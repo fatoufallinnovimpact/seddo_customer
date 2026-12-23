@@ -38,20 +38,13 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
     _otpController = TextEditingController();
     _focusNode = FocusNode();
 
-    // Request focus smoothly after route slide transition completes to prevent IME cancellation loop
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final routeAnimation = ModalRoute.of(context)?.animation;
-      if (routeAnimation != null && !routeAnimation.isCompleted) {
-        void statusListener(AnimationStatus status) {
-          if (status == AnimationStatus.completed) {
-            routeAnimation.removeStatusListener(statusListener);
-            if (mounted) _focusNode.requestFocus();
-          }
-        }
+    // Toujours réinitialiser le code OTP à l'ouverture pour ne jamais pré-remplir un ancien code
+    context.read<AuthBloc>().add(const AuthOtpCodeChangedEvent(''));
 
-        routeAnimation.addStatusListener(statusListener);
-      } else {
-        if (mounted) _focusNode.requestFocus();
+    // Transférer immédiatement le focus vers le champ OTP afin de conserver le clavier en place sans rebond
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _focusNode.requestFocus();
       }
     });
   }
@@ -110,218 +103,226 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: Scaffold(
           backgroundColor: AppColors.white,
+          resizeToAvoidBottomInset: true,
           body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingLg,
-                    vertical: AppConstants.spacingMd,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.spacingLg,
+                vertical: AppConstants.spacingMd,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. Top Bar: Circular Back Button on left + Orange SEDDO Logo on right
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const CircularBackButton(),
+                      SvgPicture.asset(
+                        AppConstants.assetSeddoLogoOrange,
+                        height: 28,
+                        fit: BoxFit.contain,
+                      ),
+                    ],
                   ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - (AppConstants.spacingMd * 2),
-                    ),
-                    child: IntrinsicHeight(
+                  const SizedBox(height: 28),
+
+                  // 2-5. Contenu défilable sans IntrinsicHeight/Spacer pour un bouton Continuer 100% stable
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 1. Top Bar: Circular Back Button on left + Orange SEDDO Logo on right
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const CircularBackButton(),
-                              SvgPicture.asset(
-                                AppConstants.assetSeddoLogoOrange,
-                                height: 28,
-                                fit: BoxFit.contain,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 28),
-
                           // 2. Headline
                           Text(
                             'auth.code_received'.tr(),
                             style: GoogleFonts.inter(
                               fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary,
-                      letterSpacing: -0.6,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textPrimary,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
 
-                  // 3. Subtitle with phone number
-                  BlocBuilder<AuthBloc, AuthState>(
-                    buildWhen: (p, c) =>
-                        p.formattedPhoneNumber != c.formattedPhoneNumber,
-                    builder: (context, state) {
-                      return Text(
-                        '${'auth.enter_code_sent_to'.tr()} +221 ${state.formattedPhoneNumber}',
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textSecondary,
-                          height: 1.35,
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 28),
+                          // 3. Subtitle with phone number
+                          BlocBuilder<AuthBloc, AuthState>(
+                            buildWhen: (p, c) =>
+                                p.formattedPhoneNumber != c.formattedPhoneNumber,
+                            builder: (context, state) {
+                              return Text(
+                                '${'auth.enter_code_sent_to'.tr()} +221 ${state.formattedPhoneNumber}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.textSecondary,
+                                  height: 1.35,
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 28),
 
-                  // 4. Exactly 6-Digit OTP Boxes
-                  GestureDetector(
-                    onTap: () => _focusNode.requestFocus(),
-                    behavior: HitTestBehavior.opaque,
-                    child: Stack(
-                      children: [
-                        // Visible 6 boxes with sleek, proportional sizing
-                        BlocBuilder<AuthBloc, AuthState>(
-                          buildWhen: (p, c) => p.otpCode != c.otpCode,
-                          builder: (context, state) {
-                            return Row(
-                              children: List.generate(6, (index) {
-                                final bool hasDigit =
-                                    index < state.otpCode.length;
-                                final String digit =
-                                    hasDigit ? state.otpCode[index] : '';
-                                final bool isCurrentFocus =
-                                    _focusNode.hasFocus &&
-                                        index == state.otpCode.length;
+                          // 4. Exactly 6-Digit OTP Boxes
+                          GestureDetector(
+                            onTap: () => _focusNode.requestFocus(),
+                            behavior: HitTestBehavior.opaque,
+                            child: Stack(
+                              children: [
+                                // Visible 6 boxes with sleek, proportional sizing
+                                BlocBuilder<AuthBloc, AuthState>(
+                                  buildWhen: (p, c) => p.otpCode != c.otpCode,
+                                  builder: (context, state) {
+                                    return Row(
+                                      children: List.generate(6, (index) {
+                                        final bool hasDigit =
+                                            index < state.otpCode.length;
+                                        final String digit = hasDigit
+                                            ? state.otpCode[index]
+                                            : '';
+                                        final bool isCurrentFocus =
+                                            _focusNode.hasFocus &&
+                                                index == state.otpCode.length;
 
-                                return Expanded(
-                                  child: Container(
-                                    margin: EdgeInsets.only(
-                                      right: index == 5 ? 0 : 8,
-                                    ),
-                                    height: 58,
-                                    decoration: BoxDecoration(
-                                      color: hasDigit
-                                          ? AppColors.white
-                                          : AppColors.otpBoxEmpty,
-                                      borderRadius: BorderRadius.circular(
-                                        AppConstants.radiusDefault,
-                                      ),
-                                      border: Border.all(
-                                        color: isCurrentFocus
-                                            ? AppColors.primary
-                                            : (hasDigit
-                                                ? AppColors.grayBorderMedium
-                                                : AppColors.transparent),
-                                        width: isCurrentFocus ? 2.0 : 1.2,
-                                      ),
-                                      boxShadow: isCurrentFocus
-                                          ? const [
-                                              BoxShadow(
-                                                color: AppColors.shadowLight,
-                                                blurRadius: 8,
-                                                offset: Offset(0, 3),
+                                        return Expanded(
+                                          child: Container(
+                                            margin: EdgeInsets.only(
+                                              right: index == 5 ? 0 : 8,
+                                            ),
+                                            height: 58,
+                                            decoration: BoxDecoration(
+                                              color: hasDigit
+                                                  ? AppColors.white
+                                                  : AppColors.otpBoxEmpty,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                AppConstants.radiusDefault,
                                               ),
-                                            ]
-                                          : null,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      digit,
+                                              border: Border.all(
+                                                color: isCurrentFocus
+                                                    ? AppColors.primary
+                                                    : (hasDigit
+                                                        ? AppColors
+                                                            .grayBorderMedium
+                                                        : AppColors.transparent),
+                                                width:
+                                                    isCurrentFocus ? 2.0 : 1.2,
+                                              ),
+                                              boxShadow: isCurrentFocus
+                                                  ? const [
+                                                      BoxShadow(
+                                                        color: AppColors
+                                                            .shadowLight,
+                                                        blurRadius: 8,
+                                                        offset: Offset(0, 3),
+                                                      ),
+                                                    ]
+                                                  : null,
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              digit,
+                                              style: GoogleFonts.inter(
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    );
+                                  },
+                                ),
+
+                                // Hidden real TextField capturing user keyboard input
+                                Opacity(
+                                  opacity: 0.0,
+                                  child: TextField(
+                                    controller: _otpController,
+                                    focusNode: _focusNode,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(6),
+                                    ],
+                                    onChanged: (value) {
+                                      context
+                                          .read<AuthBloc>()
+                                          .add(AuthOtpCodeChangedEvent(value));
+
+                                      if (value.length == 6) {
+                                        _focusNode.unfocus();
+                                        context
+                                            .read<AuthBloc>()
+                                            .add(const AuthOtpSubmittedEvent());
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+
+                          // 5. Countdown / Resend Action isolated from main page
+                          BlocBuilder<AuthBloc, AuthState>(
+                            buildWhen: (p, c) =>
+                                p.resendSeconds != c.resendSeconds ||
+                                p.canResend != c.canResend,
+                            builder: (context, state) {
+                              final String formattedTime =
+                                  '${state.resendSeconds ~/ 60}:${(state.resendSeconds % 60).toString().padLeft(2, '0')}';
+
+                              if (!state.canResend) {
+                                return Row(
+                                  children: [
+                                    Text(
+                                      'auth.resend_code_in'.tr(),
                                       style: GoogleFonts.inter(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.textPrimary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w400,
+                                        color: AppColors.textSecondary,
                                       ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      formattedTime,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              } else {
+                                return GestureDetector(
+                                  onTap: () {
+                                    context
+                                        .read<AuthBloc>()
+                                        .add(const AuthResendOtpEvent());
+                                  },
+                                  child: Text(
+                                    'auth.resend_code'.tr(),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 );
-                              }),
-                            );
-                          },
-                        ),
-
-                        // Hidden real TextField capturing user keyboard input
-                        Opacity(
-                          opacity: 0.0,
-                          child: TextField(
-                            controller: _otpController,
-                            focusNode: _focusNode,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(6),
-                            ],
-                            onChanged: (value) {
-                              context
-                                  .read<AuthBloc>()
-                                  .add(AuthOtpCodeChangedEvent(value));
-
-                              if (value.length == 6) {
-                                _focusNode.unfocus();
-                                context
-                                    .read<AuthBloc>()
-                                    .add(const AuthOtpSubmittedEvent());
                               }
                             },
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: AppConstants.spacingMd),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 24),
 
-                  // 5. Countdown / Resend Action isolated from main page
-                  BlocBuilder<AuthBloc, AuthState>(
-                    buildWhen: (p, c) =>
-                        p.resendSeconds != c.resendSeconds ||
-                        p.canResend != c.canResend,
-                    builder: (context, state) {
-                      final String formattedTime =
-                          '${state.resendSeconds ~/ 60}:${(state.resendSeconds % 60).toString().padLeft(2, '0')}';
-
-                      if (!state.canResend) {
-                        return Row(
-                          children: [
-                            Text(
-                              'auth.resend_code_in'.tr(),
-                              style: GoogleFonts.inter(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w400,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              formattedTime,
-                              style: GoogleFonts.inter(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        );
-                      } else {
-                        return GestureDetector(
-                          onTap: () {
-                            context
-                                .read<AuthBloc>()
-                                .add(const AuthResendOtpEvent());
-                          },
-                          child: Text(
-                            'auth.resend_code'.tr(),
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-
-                  const Spacer(),
-
-                  // 6. Bottom "Continuer" Button isolated to prevent unnecessary rebuilds
+                  // 6. Bottom "Continuer" Button fixé proprement au-dessus du clavier ou en bas d'écran
                   BlocBuilder<AuthBloc, AuthState>(
                     buildWhen: (p, c) =>
                         p.isOtpValid != c.isOtpValid || p.status != c.status,
@@ -374,13 +375,9 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                       );
                     },
                   ),
-                          const SizedBox(height: AppConstants.spacingSm),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+                  const SizedBox(height: AppConstants.spacingSm),
+                ],
+              ),
             ),
           ),
         ),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:seddo/core/navigation/slide_page_route.dart';
 import 'package:seddo/features/auth/presentation/pages/phone_input_page.dart';
 import 'package:seddo/features/onboarding/presentation/widgets/consent_modal_widget.dart';
 import 'package:seddo/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -134,5 +136,101 @@ void main() {
     expect(find.byType(ConsentModalWidget), findsNothing);
     expect(find.byType(PhoneInputPage), findsOneWidget);
   });
+
+  testWidgets(
+      'On iOS, swiping left-to-right on root OnboardingPage (SlideRightToLeftRoute) does not pop to a white screen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('fr'), Locale('wo')],
+        path: 'assets/translations',
+        assetLoader: const MockTestAssetLoader(),
+        fallbackLocale: const Locale('fr'),
+        startLocale: const Locale('fr'),
+        saveLocale: false,
+        useOnlyLangCode: true,
+        child: Builder(
+          builder: (context) {
+            return MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.iOS),
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              onGenerateRoute: (_) => SlideRightToLeftRoute(
+                page: const OnboardingPage(),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.byType(OnboardingPage), findsOneWidget);
+
+    // Glissement depuis le bord gauche vers la droite (geste retour iOS)
+    await tester.dragFrom(const Offset(5, 400), const Offset(300, 0));
+    await tester.pumpAndSettle();
+
+    // OnboardingPage doit rester affichée (jamais de page blanche vide)
+    expect(find.byType(OnboardingPage), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets(
+      'On Android, system back button on OnboardingPage invokes SystemNavigator.pop to return to phone launcher',
+      (WidgetTester tester) async {
+    bool systemPopCalled = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        systemPopCalled = true;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('fr'), Locale('wo')],
+        path: 'assets/translations',
+        assetLoader: const MockTestAssetLoader(),
+        fallbackLocale: const Locale('fr'),
+        startLocale: const Locale('fr'),
+        saveLocale: false,
+        useOnlyLangCode: true,
+        child: Builder(
+          builder: (context) {
+            return MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.android),
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: const OnboardingPage(),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+
+    // Simule le bouton retour matériel/système Android
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(systemPopCalled, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }
 

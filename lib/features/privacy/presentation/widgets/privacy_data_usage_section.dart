@@ -70,37 +70,6 @@ class PrivacyDataUsageSection extends StatelessWidget {
                           .add(PrivacyOffersPromotionsToggled(val));
                     },
                   ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.divider,
-                    indent: 16,
-                    endIndent: 16,
-                  ),
-                  _buildToggleRow(
-                    title: 'privacy.usage_statistics_title'.tr(),
-                    subtitle: 'privacy.usage_statistics_subtitle'.tr(),
-                    value: settings.usageStatistics,
-                    onChanged: (val) {
-                      context
-                          .read<PrivacyBloc>()
-                          .add(PrivacyUsageStatisticsToggled(val));
-                    },
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.divider,
-                    indent: 16,
-                    endIndent: 16,
-                  ),
-                  _buildBadgeRow(
-                    title: 'privacy.contacts_access_title'.tr(),
-                    subtitle: 'privacy.contacts_access_subtitle'.tr(),
-                    badgeLabel: settings.contactsAccess
-                        ? 'privacy.status_enabled'.tr()
-                        : 'privacy.status_disabled'.tr(),
-                  ),
                 ],
               ),
             ),
@@ -151,62 +120,6 @@ class PrivacyDataUsageSection extends StatelessWidget {
             value: value,
             activeTrackColor: AppColors.primary,
             onChanged: onChanged,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBadgeRow({
-    required String title,
-    required String subtitle,
-    required String badgeLabel,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.greyContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              badgeLabel,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-              ),
-            ),
           ),
         ],
       ),

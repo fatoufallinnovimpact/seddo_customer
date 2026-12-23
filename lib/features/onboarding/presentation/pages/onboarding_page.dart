@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -58,8 +60,18 @@ class _OnboardingView extends StatelessWidget {
     return BlocConsumer<OnboardingBloc, OnboardingState>(
       listener: (context, state) {},
       builder: (context, state) {
-        return Scaffold(
-          backgroundColor: AppColors.onboardingCreamBg,
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) return;
+            // Sur Android : le bouton retour système renvoie vers l'écran d'accueil du téléphone (menu des apps).
+            // Sur iOS : ne jamais pop la route racine (évite un écran blanc vide).
+            if (defaultTargetPlatform == TargetPlatform.android) {
+              SystemNavigator.pop();
+            }
+          },
+          child: Scaffold(
+            backgroundColor: AppColors.onboardingCreamBg,
           body: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -307,7 +319,8 @@ class _OnboardingView extends StatelessWidget {
               ],
             ),
           ),
-        );
+        ),
+      );
       },
     );
   }

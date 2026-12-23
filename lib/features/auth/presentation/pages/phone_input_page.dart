@@ -67,7 +67,7 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
 
   void _onContinuePressed(BuildContext context, AuthState state) {
     if (state.isPhoneValid && state.status != AuthStatus.phoneSubmitting) {
-      _phoneFocusNode.unfocus();
+      // Conserver le clavier ouvert pendant la transition vers OTP pour éviter tout rebond du bouton Continuer
       context.read<AuthBloc>().add(const AuthPhoneNumberSubmittedEvent());
     }
   }
@@ -108,34 +108,37 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: Scaffold(
           backgroundColor: AppColors.white,
+          resizeToAvoidBottomInset: true,
           body: SafeArea(
-            child: CustomScrollView(
-              physics: const ClampingScrollPhysics(),
-              slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppConstants.spacingLg,
-                      vertical: AppConstants.spacingMd,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                          // 1. Top Bar: Circular Back Button on left + Orange SEDDO Logo on right
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const CircularBackButton(),
-                              SvgPicture.asset(
-                                AppConstants.assetSeddoLogoOrange,
-                                height: 28,
-                                fit: BoxFit.contain,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 28),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.spacingLg,
+                vertical: AppConstants.spacingMd,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. Top Bar: Circular Back Button on left + Orange SEDDO Logo on right
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const CircularBackButton(),
+                      SvgPicture.asset(
+                        AppConstants.assetSeddoLogoOrange,
+                        height: 28,
+                        fit: BoxFit.contain,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
 
+                  // 2-4. Scrollable form content (évite tout rebond du bouton lors des mouvements du clavier)
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           // 2. Headline
                           Text(
                             'auth.your_number'.tr(),
@@ -243,75 +246,74 @@ class _PhoneInputPageState extends State<PhoneInputPage> {
                               ),
                             ],
                           ),
-
-                          const Spacer(),
-
-                          // 5. Bottom "Continuer" Button isolated to prevent rebuilding text field
-                          BlocBuilder<AuthBloc, AuthState>(
-                            buildWhen: (previous, current) =>
-                                previous.isPhoneValid != current.isPhoneValid ||
-                                previous.status != current.status,
-                            builder: (context, state) {
-                              final bool isSubmitting =
-                                  state.status == AuthStatus.phoneSubmitting;
-                              final bool isEnabled =
-                                  state.isPhoneValid && !isSubmitting;
-
-                              return SizedBox(
-                                width: double.infinity,
-                                height: 58,
-                                child: ElevatedButton(
-                                  onPressed: isEnabled
-                                      ? () => _onContinuePressed(context, state)
-                                      : null,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: isEnabled
-                                        ? AppColors.primary
-                                        : AppColors.buttonDisabled,
-                                    foregroundColor: AppColors.white,
-                                    disabledBackgroundColor:
-                                        AppColors.buttonDisabled,
-                                    disabledForegroundColor: AppColors.white70,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppConstants.radiusFull,
-                                      ),
-                                    ),
-                                  ),
-                                  child: isSubmitting
-                                      ? const SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                            valueColor: AlwaysStoppedAnimation<Color>(
-                                              AppColors.white,
-                                            ),
-                                          ),
-                                        )
-                                      : Text(
-                                          'auth.continue'.tr(),
-                                          style: GoogleFonts.inter(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.2,
-                                          ),
-                                        ),
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: AppConstants.spacingSm),
+                          const SizedBox(height: AppConstants.spacingMd),
                         ],
                       ),
                     ),
                   ),
+
+                  // 5. Bottom "Continuer" Button fixé proprement au-dessus du clavier ou en bas d'écran
+                  BlocBuilder<AuthBloc, AuthState>(
+                    buildWhen: (previous, current) =>
+                        previous.isPhoneValid != current.isPhoneValid ||
+                        previous.status != current.status,
+                    builder: (context, state) {
+                      final bool isSubmitting =
+                          state.status == AuthStatus.phoneSubmitting;
+                      final bool isEnabled =
+                          state.isPhoneValid && !isSubmitting;
+
+                      return SizedBox(
+                        width: double.infinity,
+                        height: 58,
+                        child: ElevatedButton(
+                          onPressed: isEnabled
+                              ? () => _onContinuePressed(context, state)
+                              : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isEnabled
+                                ? AppColors.primary
+                                : AppColors.buttonDisabled,
+                            foregroundColor: AppColors.white,
+                            disabledBackgroundColor: AppColors.buttonDisabled,
+                            disabledForegroundColor: AppColors.white70,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusFull,
+                              ),
+                            ),
+                          ),
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      AppColors.white,
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  'auth.continue'.tr(),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppConstants.spacingSm),
                 ],
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 }

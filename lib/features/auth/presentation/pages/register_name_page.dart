@@ -231,7 +231,10 @@ class _RegisterNamePageState extends State<RegisterNamePage> {
                           hintText: 'auth.last_name_hint'.tr(),
                           icon: Icons.badge_rounded,
                           textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _onAcceptAndContinue(),
+                          onSubmitted: (_) {
+                            // Ferme uniquement le clavier ; le modal CGU s'ouvre uniquement via "Accepter et continuer"
+                            FocusManager.instance.primaryFocus?.unfocus();
+                          },
                         ),
                         const SizedBox(height: AppConstants.spacingXxl),
                       ],

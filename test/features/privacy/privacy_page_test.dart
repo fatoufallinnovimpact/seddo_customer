@@ -53,13 +53,12 @@ void main() {
       expect(find.text('UTILISATION DE TES DONNÉES'), findsOneWidget);
       expect(find.text('Suggestions personnalisées'), findsOneWidget);
       expect(find.text('Offres et promotions'), findsOneWidget);
-      expect(find.text('Statistiques d\'usage'), findsOneWidget);
-      expect(find.text('Accès aux contacts'), findsOneWidget);
-      expect(find.text('Désactivé'), findsOneWidget);
+      expect(find.text('Statistiques d\'usage'), findsNothing);
+      expect(find.text('Accès aux contacts'), findsNothing);
 
       // 5. Section MES DONNÉES
       expect(find.text('MES DONNÉES'), findsOneWidget);
-      expect(find.text('Télécharger mes données'), findsOneWidget);
+      expect(find.text('Télécharger mes données'), findsNothing);
       expect(find.text('Effacer l\'historique des courses'), findsOneWidget);
       expect(find.text('Supprimer mon compte'), findsOneWidget);
 
@@ -102,7 +101,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final switches = find.byType(CupertinoSwitch);
-      expect(switches, findsNWidgets(4));
+      expect(switches, findsNWidgets(3));
 
       // Initial state of precise location switch: true
       expect(tester.widget<CupertinoSwitch>(switches.at(0)).value, isTrue);
@@ -114,7 +113,7 @@ void main() {
       expect(tester.widget<CupertinoSwitch>(switches.at(0)).value, isFalse);
     });
 
-    testWidgets('Tapping "Télécharger mes données" opens download confirmation modal', (
+    testWidgets('Tapping "Effacer l\'historique des courses" opens clear history confirmation modal', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
@@ -126,14 +125,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Scroll to "Télécharger mes données" and tap
-      final downloadTile = find.text('Télécharger mes données');
-      await tester.ensureVisible(downloadTile);
+      // Scroll to "Effacer l'historique des courses" and tap
+      final clearTile = find.text('Effacer l\'historique des courses');
+      await tester.ensureVisible(clearTile);
       await tester.pumpAndSettle();
-      await tester.tap(downloadTile);
+      await tester.tap(clearTile);
       await tester.pumpAndSettle();
 
-      expect(find.text('Confirmer la demande'), findsOneWidget);
+      expect(find.text('Effacer l\'historique ?'), findsOneWidget);
     });
 
     testWidgets('Tapping Confidentialité et données in drawer navigates to PrivacyPage', (

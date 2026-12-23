@@ -4,12 +4,18 @@ import 'dart:typed_data';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/activity/data/repositories/activity_repository.dart';
 import 'package:seddo/features/auth/data/models/auth_tokens_model.dart';
 import 'package:seddo/features/auth/data/models/otp_request_response_model.dart';
 import 'package:seddo/features/auth/data/models/user_model.dart';
 import 'package:seddo/features/auth/data/services/auth_api_service.dart';
 import 'package:seddo/features/auth/data/services/device_api_service.dart';
+import 'package:seddo/features/delivery/data/services/delivery_service.dart';
+import 'package:seddo/features/home/data/models/home_suggestions_model.dart';
+import 'package:seddo/features/ride/data/services/active_ride_offline_storage.dart';
+import 'package:seddo/features/ride/data/services/ride_service.dart';
+import 'package:seddo/features/ride/presentation/widgets/driver_avatar_widget.dart';
 import 'package:seddo/features/safety/data/services/safety_service.dart';
 import 'package:seddo/services/notification_service.dart';
 import 'package:seddo/services/realtime_service.dart';
@@ -25,6 +31,66 @@ class AuthRepository {
 
   static String? _cachedAccessToken;
   static String? get cachedAccessToken => _cachedAccessToken;
+  static void setCachedAccessToken(String? token) {
+    _cachedAccessToken = (token != null && token.isNotEmpty) ? token : null;
+  }
+
+  /// Décode de manière sûre la charge utile (payload) d'un jeton JWT.
+  static Map<String, dynamic>? decodeJwtPayload(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return null;
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = utf8.decode(base64Url.decode(normalized));
+      final json = jsonDecode(decoded);
+      if (json is Map<String, dynamic>) return json;
+    } catch (_) {}
+    return null;
+  }
+
+  /// Vérifie strictement que la session correspond à l'application client (`app == "client"`)
+  /// et à un compte client (refuse les chauffeurs, livreurs, administrateurs, etc.).
+  static bool isClientSessionAllowed({
+    required String accessToken,
+    UserModel? user,
+  }) {
+    if (user != null && user.isNonClientRole) {
+      return false;
+    }
+
+    if (accessToken.isNotEmpty) {
+      final payload = decodeJwtPayload(accessToken);
+      if (payload != null) {
+        final jwtApp = payload['app']?.toString().trim().toLowerCase();
+        if (jwtApp != null &&
+            jwtApp.isNotEmpty &&
+            jwtApp != 'client' &&
+            jwtApp != 'customer' &&
+            jwtApp != 'passenger') {
+          return false;
+        }
+        final rawRole = payload['role'] ??
+            payload['userType'] ??
+            payload['user_type'] ??
+            payload['type'];
+        if (rawRole != null) {
+          final role = rawRole.toString().trim().toUpperCase();
+          const allowedClientRoles = {
+            'CLIENT',
+            'CUSTOMER',
+            'PASSENGER',
+            'RIDER',
+            'USER',
+          };
+          if (role.isNotEmpty && !allowedClientRoles.contains(role)) {
+            return false;
+          }
+        }
+      }
+    }
+
+    return true;
+  }
 
   static Uint8List? _cachedUserPhotoBytes;
   static Uint8List? get cachedUserPhotoBytes => _cachedUserPhotoBytes;
@@ -83,7 +149,7 @@ class AuthRepository {
     return response;
   }
 
-  /// Verify 6-digit OTP code and retrieve session tokens
+  /// Verify 6-digit OTP code and retrieve session tokens (strictement réservé aux comptes clients)
   Future<AuthTokensModel> verifyOtp({
     required String phone,
     required String code,
@@ -92,7 +158,7 @@ class AuthRepository {
     final normalizedPhone = AuthApiService.formatPhoneWithCountryCode(phone);
     final AuthTokensModel tokens;
 
-    if (_isTest) {
+    if (_isTest && _apiService.runtimeType == AuthApiService) {
       tokens = AuthTokensModel(
         accessToken: 'test_access_token',
         refreshToken: 'test_refresh_token',
@@ -105,6 +171,8 @@ class AuthRepository {
           omEligible: true,
           isNew: false,
           needsProfile: false,
+          role: 'CLIENT',
+          app: 'client',
         ),
       );
     } else {
@@ -115,49 +183,136 @@ class AuthRepository {
       );
     }
 
+    // 1. Contrôle strict app="client" + rôle client sur le JWT et la réponse verifyOtp
+    if (!isClientSessionAllowed(
+      accessToken: tokens.accessToken,
+      user: tokens.user,
+    )) {
+      if (!_isTest && tokens.accessToken.isNotEmpty) {
+        _apiService.logout(accessToken: tokens.accessToken).ignore();
+      }
+      throw Exception(ApiErrorLocalizer.clientOnlyAppMessage());
+    }
+
+    // 2. Récupérer le profil réel en base via GET /v1/users/me sans perdre isNew / needsProfile
+    final tokenUser = tokens.user;
+    UserModel? remoteMe;
+    if ((!_isTest || _apiService.runtimeType != AuthApiService) &&
+        tokens.accessToken.isNotEmpty) {
+      try {
+        remoteMe = await _apiService.getMe(accessToken: tokens.accessToken);
+      } catch (e) {
+        debugPrint('[AuthRepository] ⚠️ Fetch profile after OTP verify: $e');
+      }
+    }
+
+    // 3. Re-contrôle strict sur le profil renvoyé par GET /v1/users/me (profiles.client / profiles.driver)
+    final mergedForCheck = (remoteMe ?? tokenUser)?.copyWith(
+      isNew: (tokenUser?.isNew ?? false) || (remoteMe?.isNew ?? false),
+      needsProfile:
+          (tokenUser?.needsProfile ?? false) || (remoteMe?.needsProfile ?? false),
+      hasClientProfile:
+          remoteMe?.hasClientProfile ?? tokenUser?.hasClientProfile,
+      hasDriverProfile:
+          remoteMe?.hasDriverProfile ?? tokenUser?.hasDriverProfile,
+      driverProfileStatus:
+          remoteMe?.driverProfileStatus ?? tokenUser?.driverProfileStatus,
+    );
+    if (!isClientSessionAllowed(
+      accessToken: tokens.accessToken,
+      user: mergedForCheck,
+    )) {
+      if (!_isTest && tokens.accessToken.isNotEmpty) {
+        _apiService.logout(accessToken: tokens.accessToken).ignore();
+      }
+      throw Exception(ApiErrorLocalizer.clientOnlyAppMessage());
+    }
+
+    // 4. Purger tous les caches d'un éventuel compte précédent avant d'enregistrer la nouvelle session
     final prefs = await SharedPreferences.getInstance();
+    await _clearAllUserScopedCaches(prefs);
+
+    // 5. Enregistrer les nouveaux tokens (mémoire + disque)
+    _cachedAccessToken = tokens.accessToken;
     await prefs.setString('auth_access_token', tokens.accessToken);
     await prefs.setString('auth_refresh_token', tokens.refreshToken);
     await prefs.setString('auth_pending_phone', normalizedPhone);
     await prefs.setString('user_phone', normalizedPhone);
 
-    UserModel? userToSave = tokens.user;
-    if (userToSave == null ||
-        ((userToSave.firstName == null || userToSave.firstName!.isEmpty) &&
-            (userToSave.lastName == null || userToSave.lastName!.isEmpty))) {
-      if (!_isTest && tokens.accessToken.isNotEmpty) {
-        try {
-          userToSave = await _apiService.getMe(accessToken: tokens.accessToken);
-        } catch (e) {
-          debugPrint('[AuthRepository] ⚠️ Fetch profile after OTP verify: $e');
-        }
-      }
+    // 6. Fusionner proprement les infos du backend tout en préservant isNew / needsProfile
+    UserModel? userToSave;
+    if (remoteMe != null || tokenUser != null) {
+      final base = remoteMe ?? tokenUser!;
+      final effectiveFirstName =
+          (remoteMe?.firstName?.trim().isNotEmpty == true)
+              ? remoteMe!.firstName
+              : tokenUser?.firstName;
+      final effectiveLastName = (remoteMe?.lastName?.trim().isNotEmpty == true)
+          ? remoteMe!.lastName
+          : tokenUser?.lastName;
+      final hasName = (effectiveFirstName?.trim().isNotEmpty == true) ||
+          (effectiveLastName?.trim().isNotEmpty == true);
+      final effectiveIsNew =
+          (tokenUser?.isNew ?? false) || (remoteMe?.isNew ?? false);
+      final effectiveNeedsProfile = (tokenUser?.needsProfile ?? false) ||
+          (remoteMe?.needsProfile ?? false) ||
+          !hasName;
+
+      userToSave = base.copyWith(
+        id: base.id.isNotEmpty ? base.id : (tokenUser?.id ?? ''),
+        phone: base.phone.isNotEmpty ? base.phone : normalizedPhone,
+        firstName: effectiveFirstName,
+        lastName: effectiveLastName,
+        isNew: effectiveIsNew,
+        needsProfile: effectiveNeedsProfile,
+        role: remoteMe?.role ?? tokenUser?.role,
+        app: remoteMe?.app ?? tokenUser?.app ?? app,
+        hasClientProfile:
+            remoteMe?.hasClientProfile ?? tokenUser?.hasClientProfile,
+        hasDriverProfile:
+            remoteMe?.hasDriverProfile ?? tokenUser?.hasDriverProfile,
+        driverProfileStatus:
+            remoteMe?.driverProfileStatus ?? tokenUser?.driverProfileStatus,
+      );
     }
 
     if (userToSave != null) {
-      if (userToSave.phone.isEmpty) {
-        userToSave = userToSave.copyWith(phone: phone);
-      }
       _currentUser = userToSave;
       await _persistUser(userToSave);
 
-      // If user does not need profile completion (existing user), complete onboarding
+      // Si l'utilisateur existe déjà avec profil complet, valider l'accès direct à HomePage
       if (!userToSave.needsProfile) {
         await prefs.setBool('onboarding_completed', true);
-        await registerCurrentDevicePushToken();
+        // Précharger en parallèle le token push ET les vraies courses récentes (GET /v1/users/me/suggestions)
+        // afin que HomePage affiche immédiatement les vraies données dès la frame 0 sans flash "Aucune course récente".
+        await Future.wait<void>([
+          registerCurrentDevicePushToken(),
+          if (!_isTest)
+            RideService()
+                .getSuggestions()
+                .timeout(const Duration(milliseconds: 1200))
+                .then((res) async {
+                  if (res != null) {
+                    await HomeSuggestionsStorage.saveSuggestions(res);
+                  }
+                })
+                .catchError((_) {}),
+        ]);
       } else {
-        // Needs profile completion: do NOT mark onboarding as completed
+        // Profil incomplet (nouveau numéro) : obliger le passage par RegisterNamePage
         await prefs.setBool('onboarding_completed', false);
       }
     } else {
-      // Create minimal cached user so currentUser is never null
       final minimal = UserModel(
         id: '',
-        phone: phone,
+        phone: normalizedPhone,
         lang: prefs.getString('selected_language') ?? 'fr',
+        needsProfile: true,
+        app: app,
       );
       _currentUser = minimal;
       await _persistUser(minimal);
+      await prefs.setBool('onboarding_completed', false);
     }
 
     return tokens.copyWith(user: userToSave);
@@ -268,10 +423,24 @@ class AuthRepository {
       } catch (_) {}
     }
 
-    // 7. Clear all cached session data
+    // 7. Clear all cached session & per-user data (RAM + SharedPreferences)
+    await _clearAllUserScopedCaches(prefs);
+  }
+
+  /// Clears session when profile was not completed so user can restart cleanly from onboarding
+  Future<void> clearIncompleteSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await _clearAllUserScopedCaches(prefs);
+  }
+
+  /// Purge l'intégralité des caches liés au compte utilisateur courant (jetons, profil,
+  /// courses récentes, suggestions, contacts d'urgence, course/livraison active).
+  Future<void> _clearAllUserScopedCaches(SharedPreferences prefs) async {
     _currentUser = null;
+    _cachedAccessToken = null;
     _cachedUserPhotoBytes = null;
     _cachedTripsCount = null;
+
     await prefs.remove('auth_access_token');
     await prefs.remove('auth_refresh_token');
     await prefs.remove('auth_user_json');
@@ -284,24 +453,17 @@ class AuthRepository {
     await prefs.remove('fcm_device_token');
     await prefs.remove('auth_cached_photo_base64');
     await prefs.remove('cached_trips_count');
-    SafetyService.clearMemoryCache();
     await prefs.remove('seddo_emergency_contacts');
-  }
+    await prefs.remove('seddo_last_completed_ride_id');
 
-  /// Clears session when profile was not completed so user can restart cleanly from onboarding
-  Future<void> clearIncompleteSession() async {
-    _currentUser = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_access_token');
-    await prefs.remove('auth_refresh_token');
-    await prefs.remove('auth_user_json');
-    await prefs.remove('auth_pending_phone');
-    await prefs.remove('user_first_name');
-    await prefs.remove('user_last_name');
-    await prefs.remove('user_full_name');
-    await prefs.remove('user_phone');
-    await prefs.remove('onboarding_completed');
-    await prefs.remove('fcm_device_token');
+    SafetyService.clearMemoryCache();
+    RideService.clearUserSessionCaches();
+    DeliveryService.lastCreatedOrder = null;
+    DeliveryService.lastCreateError = null;
+    DriverAvatarHelper.clearCache();
+    await HomeSuggestionsStorage.clearCache();
+    await RecentTripStorage.clearLastRecentTrip();
+    await ActiveRideOfflineStorage.clearActiveRide();
   }
 
   /// Reads cached user from SharedPreferences
@@ -544,15 +706,17 @@ class AuthRepository {
     }
   }
 
-  /// Checks if user has an active access token and has completed profile setup
+  /// Checks if user has an active client access token and has completed profile setup
   Future<bool> isAuthenticated() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_access_token');
     if (token == null || token.isEmpty) return false;
 
     final user = await getCachedUser();
-    // If user still needs profile completion, they must complete RegisterNamePage before going to HomePage
-    if (user == null || user.needsProfile) {
+    // Refuser toute session non-client ou profil incomplet
+    if (user == null ||
+        user.needsProfile ||
+        !isClientSessionAllowed(accessToken: token, user: user)) {
       return false;
     }
 

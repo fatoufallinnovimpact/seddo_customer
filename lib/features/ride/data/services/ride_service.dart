@@ -48,6 +48,15 @@ class RideService {
     lastCreateRideError = null;
   }
 
+  /// Réinitialise tous les caches mémoire liés à la session utilisateur (déconnexion / changement de compte).
+  static void clearUserSessionCaches() {
+    clearActiveRideData();
+    lastCompletedRideId = null;
+    _rideDetailsCache.clear();
+    _fullDetailCachedIds.clear();
+    _inFlightDetailFetches.clear();
+  }
+
   String get endpoint => _endpoint;
 
   RideService({Dio? dio}) : _dio = dio ?? ApiClient().dio;

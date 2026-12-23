@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geolocator/geolocator.dart';
@@ -177,6 +179,7 @@ class _HomePageContentState extends State<_HomePageContent>
     with WidgetsBindingObserver {
   final RideService _rideService = RideService();
   final DeliveryRepository _deliveryRepository = DeliveryRepository();
+  final GlobalKey<ScaffoldState> _homeScaffoldKey = GlobalKey<ScaffoldState>();
   final PlacesService _placesService = PlacesService();
 
   Timer? _nearbyDriversPollTimer;
@@ -196,6 +199,7 @@ class _HomePageContentState extends State<_HomePageContent>
   LatLng? _lastNearbyFetchPos;
   HomeSuggestionsModel? _suggestions;
   List<RecentSuggestionModel> _localRecentTrips = [];
+  bool _isSuggestionsLoaded = false;
 
   static bool get _isTestEnv =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
@@ -224,6 +228,7 @@ class _HomePageContentState extends State<_HomePageContent>
     // Initialisation instantanée depuis le cache mémoire et local pour un affichage 100% fluide sans délai
     _suggestions = HomeSuggestionsStorage.cachedSuggestions;
     _localRecentTrips = RecentTripStorage.cachedRecentTrips;
+    _isSuggestionsLoaded = _suggestions != null || _localRecentTrips.isNotEmpty;
 
     // Charger immédiatement la dernière position connue depuis SharedPreferences si pas encore en mémoire
     if (UserLocationStorage.cached == null) {
@@ -243,6 +248,7 @@ class _HomePageContentState extends State<_HomePageContent>
       if (cached != null && mounted && _suggestions == null) {
         setState(() {
           _suggestions = cached;
+          _isSuggestionsLoaded = true;
         });
       }
     });
@@ -785,29 +791,34 @@ class _HomePageContentState extends State<_HomePageContent>
   }
 
   Future<void> _fetchSuggestions() async {
-    // 1. Charger immédiatement les données locales sans attendre le réseau
+    // 1. Charger immédiatement les trajets récents locaux de l'utilisateur courant
     RecentTripStorage.getRecentTrips().then((localRecents) {
-      if (localRecents.isNotEmpty && mounted) {
-        if (_localRecentTrips.length != localRecents.length) {
-          setState(() {
-            _localRecentTrips = localRecents;
-          });
-        }
+      if (mounted && _localRecentTrips != localRecents) {
+        setState(() {
+          _localRecentTrips = localRecents;
+        });
       }
     });
 
-    // 2. Mettre à jour en arrière-plan via l'API et rafraîchir le cache
+    // 2. Mettre à jour en arrière-plan via l'API spécifique à l'utilisateur connecté
     try {
       final res = await _rideService.getSuggestions();
       if (res != null && mounted) {
         await HomeSuggestionsStorage.saveSuggestions(res);
-        if (_suggestions != res) {
+        if (_suggestions != res || !_isSuggestionsLoaded) {
           setState(() {
             _suggestions = res;
+            _isSuggestionsLoaded = true;
           });
         }
+        return;
       }
     } catch (_) {}
+    if (mounted && !_isSuggestionsLoaded) {
+      setState(() {
+        _isSuggestionsLoaded = true;
+      });
+    }
   }
 
   Future<void> _fetchNearbyDrivers(LatLng location) async {
@@ -1119,7 +1130,7 @@ class _HomePageContentState extends State<_HomePageContent>
             departure: departureResult,
             destination: selectedPlace,
             placesService: PlacesService(),
-            showHowToFindYouInitially: true,
+            showHowToFindYouInitially: false,
           ),
         ),
       );
@@ -1175,7 +1186,7 @@ class _HomePageContentState extends State<_HomePageContent>
           departure: departureResult,
           destination: place,
           placesService: PlacesService(),
-          showHowToFindYouInitially: true,
+          showHowToFindYouInitially: false,
         ),
       ),
     );
@@ -1699,11 +1710,26 @@ class _HomePageContentState extends State<_HomePageContent>
   Widget build(BuildContext context) {
     final _ = context.locale;
 
-    return Scaffold(
-      endDrawer: const SeddoDrawerWidget(),
-      endDrawerEnableOpenDragGesture:
-          Theme.of(context).platform == TargetPlatform.iOS,
-      backgroundColor: AppColors.white,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_homeScaffoldKey.currentState?.isEndDrawerOpen ?? false) {
+          Navigator.of(context).pop();
+          return;
+        }
+        // Sur Android : le bouton retour système renvoie vers l'écran d'accueil du téléphone (menu des apps).
+        // Sur iOS : ne jamais pop la page d'accueil (évite tout écran blanc vide).
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        key: _homeScaffoldKey,
+        endDrawer: const SeddoDrawerWidget(),
+        endDrawerEnableOpenDragGesture:
+            Theme.of(context).platform == TargetPlatform.iOS,
+        backgroundColor: AppColors.white,
       body: BlocConsumer<HomeBloc, HomeState>(
         listenWhen: (prev, curr) => prev.userLocation != curr.userLocation,
         listener: (context, state) {
@@ -1770,6 +1796,7 @@ class _HomePageContentState extends State<_HomePageContent>
           );
         },
       ),
+    ),
     );
   }
 
@@ -1908,7 +1935,7 @@ class _HomePageContentState extends State<_HomePageContent>
     );
   }
 
-  // Section Suggestions : trajets récents listés par ligne (sans container carte)
+  // Section Suggestions : trajets récents réels de l'utilisateur connecté (aucune donnée fictive)
   Widget _buildSuggestionsSection(BuildContext context) {
     final List<RecentSuggestionModel> recents = [];
 
@@ -1924,39 +1951,6 @@ class _HomePageContentState extends State<_HomePageContent>
       }
     }
 
-    // Assurer au moins 2 trajets récents de référence (Dakar)
-    final defaultRecents = [
-      const RecentSuggestionModel(
-        id: 'rec_liberte_6',
-        label: 'Liberté 6 Extension',
-        address: 'Rue LIB 42, Dakar',
-        lat: 14.7214,
-        lng: -17.4619,
-      ),
-      const RecentSuggestionModel(
-        id: 'rec_8_ave_place_116',
-        label: 'Place 116',
-        address: '8 Avenue Place 116, Dakar',
-        lat: 14.6980,
-        lng: -17.4520,
-      ),
-      const RecentSuggestionModel(
-        id: 'rec_2527_rue_dd_98',
-        label: 'Grand Yoff',
-        address: '2527 Rue DD 98, Dakar',
-        lat: 14.7350,
-        lng: -17.4480,
-      ),
-    ];
-
-    for (final def in defaultRecents) {
-      if (recents.length >= 3) break;
-      final defKey = def.label.trim().toLowerCase();
-      if (!recents.any((r) => r.label.trim().toLowerCase() == defKey)) {
-        recents.add(def);
-      }
-    }
-
     final displayRecents = recents.take(3).toList();
     final placesList = _suggestions?.places ?? [];
     final SavedPlaceModel? savedItem =
@@ -1967,17 +1961,92 @@ class _HomePageContentState extends State<_HomePageContent>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Trajets récents listés avec espacement élégant sans trait séparateur
-          for (int i = 0; i < displayRecents.length; i++) ...[
-            _buildRecentTripCard(
-              context: context,
-              item: displayRecents[i],
-              index: i,
-            ),
-          ],
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: displayRecents.isNotEmpty
+                ? Column(
+                    key: const ValueKey('home_recent_trips_list'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Trajets récents réels de l'utilisateur connecté
+                      for (int i = 0; i < displayRecents.length; i++) ...[
+                        _buildRecentTripCard(
+                          context: context,
+                          item: displayRecents[i],
+                          index: i,
+                        ),
+                      ],
+                    ],
+                  )
+                : !_isSuggestionsLoaded
+                    ? const SizedBox.shrink(
+                        key: ValueKey('home_recent_trips_loading'),
+                      )
+                    : Container(
+                        key: const ValueKey('home_empty_recent_trips'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.grayBgSubtle,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: AppColors.cardBorder,
+                            width: 0.9,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: const BoxDecoration(
+                                color: AppColors.greyContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.history_rounded,
+                                size: 20,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Aucune course récente',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.slateDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Vos prochaines destinations apparaîtront ici.',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+          ),
 
           // Lieu enregistré si disponible
           if (savedItem != null) ...[
+            const SizedBox(height: 8),
             _buildSavedPlaceCard(
               context: context,
               item: savedItem,

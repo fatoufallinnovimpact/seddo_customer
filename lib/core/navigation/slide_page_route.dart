@@ -35,7 +35,8 @@ class SlideRightToLeftRoute<T> extends PageRoute<T>
   }
 
   @override
-  bool get popGestureEnabled => defaultTargetPlatform == TargetPlatform.iOS;
+  bool get popGestureEnabled =>
+      defaultTargetPlatform == TargetPlatform.iOS && super.popGestureEnabled;
 
   @override
   Duration get transitionDuration => const Duration(milliseconds: 340);

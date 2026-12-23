@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
+import 'package:seddo/features/home/data/models/home_suggestions_model.dart';
 import 'package:seddo/features/home/data/services/user_location_storage.dart';
 import 'package:seddo/features/home/presentation/pages/home_page.dart';
 import 'package:seddo/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -130,9 +131,21 @@ class _SplashPageState extends State<SplashPage>
         return const OnboardingPage();
       }
 
-      // Préchauffage anticipé de la position utilisateur pendant l'animation du splash
-      // pour que l'arrivée sur HomePage soit 100% instantanée sans attente de GPS
+      // Préchauffage anticipé de la position utilisateur et des courses récentes pendant l'animation du splash
+      // pour que l'arrivée sur HomePage soit 100% instantanée sans flash ni attente
       unawaited(UserLocationStorage.warmUpLocation());
+      unawaited(HomeSuggestionsStorage.loadSuggestions());
+      unawaited(
+        (widget.rideService ?? RideService())
+            .getSuggestions()
+            .timeout(const Duration(milliseconds: 1400))
+            .then((res) async {
+              if (res != null) {
+                await HomeSuggestionsStorage.saveSuggestions(res);
+              }
+            })
+            .catchError((_) {}),
+      );
 
       // 1. Restaurer le dernier ID de course terminée en local
       try {

@@ -42,28 +42,6 @@ class PrivacyMyDataSection extends StatelessWidget {
             children: [
               _buildActionRow(
                 context: context,
-                title: 'privacy.download_data_title'.tr(),
-                subtitle: 'privacy.download_data_subtitle'.tr(),
-                onTap: () {
-                  PrivacyDialogs.showDownloadData(
-                    context,
-                    onConfirm: () {
-                      context
-                          .read<PrivacyBloc>()
-                          .add(const PrivacyDataDownloadRequested());
-                    },
-                  );
-                },
-              ),
-              const Divider(
-                height: 1,
-                thickness: 1,
-                color: AppColors.divider,
-                indent: 16,
-                endIndent: 16,
-              ),
-              _buildActionRow(
-                context: context,
                 title: 'privacy.clear_history_title'.tr(),
                 subtitle: 'privacy.clear_history_subtitle'.tr(),
                 onTap: () {

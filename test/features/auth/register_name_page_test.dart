@@ -138,4 +138,32 @@ void main() {
     expect(prefs.getString('user_full_name'), 'Fatou Fall');
     expect(prefs.getBool('onboarding_completed'), true);
   });
+
+  testWidgets(
+      'Pressing keyboard Done on Last Name field only dismisses keyboard and does NOT open ConsentModalWidget',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+
+    await tester.pumpWidget(buildTestWidget());
+    await tester.pumpAndSettle();
+
+    final textFields = find.byType(TextField);
+    await tester.enterText(textFields.first, 'Fatou');
+    await tester.enterText(textFields.last, 'Fall');
+    await tester.pumpAndSettle();
+
+    // Appui sur OK / Done du clavier dans le champ Nom
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    // Le modal CGU ne doit PAS s'ouvrir automatiquement
+    expect(find.byType(ConsentModalWidget), findsNothing);
+    expect(find.byType(RegisterNamePage), findsOneWidget);
+
+    // Il s'ouvre uniquement lorsque l'utilisateur clique sur "Accepter et continuer"
+    await tester.tap(find.text('Accepter et continuer'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ConsentModalWidget), findsOneWidget);
+  });
 }

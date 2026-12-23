@@ -22,6 +22,13 @@ class ApiErrorLocalizer {
     _explicitLanguageCode = null;
   }
 
+  /// Message localisé affiché lorsqu'un compte non-client (ex: chauffeur) tente
+  /// de se connecter sur l'application client (`app: "client"`).
+  static String clientOnlyAppMessage({String? languageCode}) {
+    final lang = _normalizeLang(languageCode ?? activeLanguage);
+    return _localizeByCode('CLIENT_ONLY_APP', lang: lang)!;
+  }
+
   /// Langue active normalisée (`fr`, `en`, ou `wo`). Par défaut : `fr` (langue par défaut de Seddo).
   static String get activeLanguage {
     if (_explicitLanguageCode != null && _explicitLanguageCode!.isNotEmpty) {
@@ -474,6 +481,20 @@ class ApiErrorLocalizer {
           en: 'Account not found. Please check your phone number.',
           wo: 'Gisunu sa compte. Xoolal sa nimero telefon.',
         );
+      case 'CLIENT_ONLY_APP':
+      case 'WRONG_APP':
+      case 'INVALID_APP':
+      case 'APP_MISMATCH':
+      case 'DRIVER_NOT_ALLOWED':
+      case 'ROLE_NOT_ALLOWED':
+      case 'FORBIDDEN_APP':
+      case 'NOT_A_CLIENT':
+        return _pick(
+          lang: lang,
+          fr: 'Seuls les comptes clients peuvent se connecter sur cette application.',
+          en: 'Only customer accounts can sign in to this app.',
+          wo: 'Comptes clients yi rekk ñoo mën a duggu ci app bii.',
+        );
       case 'PHONE_ALREADY_EXISTS':
       case 'PHONE_TAKEN':
         return _pick(
@@ -656,6 +677,23 @@ class ApiErrorLocalizer {
     }
     if (lower.contains('user not found') || lower.contains('account not found')) {
       return _localizeByCode('USER_NOT_FOUND', lang: lang)!;
+    }
+    if (lower.contains('wrong app') ||
+        lower.contains('client only') ||
+        lower.contains('only client') ||
+        lower.contains('only customer') ||
+        lower.contains('client app') ||
+        lower.contains('app client') ||
+        lower.contains('not a client') ||
+        lower.contains('driver account') ||
+        lower.contains('driver cannot') ||
+        lower.contains('drivers cannot') ||
+        lower.contains('seuls les clients') ||
+        lower.contains('seuls les comptes clients') ||
+        lower.contains('réservé aux clients') ||
+        lower.contains('reserve aux clients') ||
+        (lower.contains('chauffeur') && (lower.contains('client') || lower.contains('connecter') || lower.contains('autoris')))) {
+      return _localizeByCode('CLIENT_ONLY_APP', lang: lang)!;
     }
     if (lower.contains('phone') && (lower.contains('already exists') || lower.contains('already registered') || lower.contains('already taken'))) {
       return _localizeByCode('PHONE_ALREADY_EXISTS', lang: lang)!;
