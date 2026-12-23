@@ -80,7 +80,7 @@ android {
             // Désactivation de R8 minify/shrink sur la couche plugin Java/Kotlin (évite la suppression
             // de classes Pigeon/SharedPreferences/Geolocator qui bloque le lancement sur Google Play).
             // Le code Dart est déjà compilé AOT & tree-shaked, et les splits ABI/density/language réduisent l'AAB.
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
