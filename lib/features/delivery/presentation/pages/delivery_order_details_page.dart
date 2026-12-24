@@ -17,6 +17,7 @@ import 'package:seddo/features/delivery/data/services/delivery_service.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_contact_picker_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_destination_search_modal.dart';
@@ -37,6 +38,7 @@ class DeliveryOrderDetailsPage extends StatefulWidget {
   final LatLng destinationLocation;
   final DeliveryAddressDetails? pickupDetails;
   final DeliveryAddressDetails? destinationDetails;
+  final List<DeliveryStopPoint>? initialStops;
   final String selectedTimeOption; // 'asap' | '30min' | '2hours'
   final String courierChoice; // 'any' | 'car'
   final int estimatedPrice;
@@ -52,6 +54,7 @@ class DeliveryOrderDetailsPage extends StatefulWidget {
     String destinationAddress,
     LatLng? destinationLocation,
   )? onAddressesUpdated;
+  final ValueChanged<List<DeliveryStopPoint>>? onStopsUpdated;
   final void Function(
     DeliveryAddressDetails pickupDetails,
     DeliveryAddressDetails destinationDetails,
@@ -65,6 +68,7 @@ class DeliveryOrderDetailsPage extends StatefulWidget {
     required this.destinationLocation,
     this.pickupDetails,
     this.destinationDetails,
+    this.initialStops,
     this.selectedTimeOption = 'asap',
     this.courierChoice = 'any',
     this.estimatedPrice = 700,
@@ -75,6 +79,7 @@ class DeliveryOrderDetailsPage extends StatefulWidget {
     this.deliveryBloc,
     this.placesService,
     this.onAddressesUpdated,
+    this.onStopsUpdated,
     this.onDetailsUpdated,
   });
 
@@ -105,18 +110,25 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
   final List<String> _pickupAttachments = [];
   GoogleMapController? _pickupMapController;
 
-  // Détails Destination (Vers)
-  late String _destinationAddress;
-  late LatLng _destinationLocation;
-  late final TextEditingController _destEntryController;
-  late final TextEditingController _destApartmentController;
-  late final TextEditingController _destFloorController;
-  late final TextEditingController _destIntercomController;
-  late final TextEditingController _destCommentController;
-  late String _destContact;
-  late String _destContactName;
-  final List<String> _destAttachments = [];
-  GoogleMapController? _destMapController;
+  // Détails Destinations / Arrêts (1..3 max)
+  late final List<_StopDetailFormEntry> _stopEntries;
+
+  _StopDetailFormEntry get _primaryStop => _stopEntries.last;
+  String get _destinationAddress => _primaryStop.address;
+  LatLng get _destinationLocation => _primaryStop.location;
+  TextEditingController get _destEntryController =>
+      _primaryStop.entryController;
+  TextEditingController get _destApartmentController =>
+      _primaryStop.apartmentController;
+  TextEditingController get _destFloorController =>
+      _primaryStop.floorController;
+  TextEditingController get _destIntercomController =>
+      _primaryStop.intercomController;
+  TextEditingController get _destCommentController =>
+      _primaryStop.commentController;
+  String get _destContact => _primaryStop.contact;
+  String get _destContactName => _primaryStop.contactName;
+  List<String> get _destAttachments => _primaryStop.attachments;
 
   @override
   void initState() {
@@ -148,18 +160,31 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
       _pickupAttachments.addAll(p!.attachments);
     }
 
-    _destinationAddress = widget.destinationAddress;
-    _destinationLocation = widget.destinationLocation;
-    final d = widget.destinationDetails;
-    _destEntryController = TextEditingController(text: d?.entry ?? '');
-    _destApartmentController = TextEditingController(text: d?.apartment ?? '');
-    _destFloorController = TextEditingController(text: d?.floor ?? '');
-    _destIntercomController = TextEditingController(text: d?.intercom ?? '');
-    _destCommentController = TextEditingController(text: d?.comment ?? '');
-    _destContact = d?.contactPhone ?? 'Ne pas lui communiquer';
-    _destContactName = d?.contactName ?? '';
-    if (d?.attachments != null) {
-      _destAttachments.addAll(d!.attachments);
+    final seededStops = widget.initialStops ?? widget.deliveryBloc?.state.stops;
+    if (seededStops != null && seededStops.isNotEmpty) {
+      _stopEntries = seededStops
+          .take(AppConstants.maxDeliveryStops)
+          .map(
+            (stop) => _StopDetailFormEntry.fromStopPoint(
+              stop,
+              fallbackDetails: stop == seededStops.last
+                  ? widget.destinationDetails
+                  : null,
+            ),
+          )
+          .toList();
+    } else {
+      _stopEntries = [
+        _StopDetailFormEntry.fromStopPoint(
+          DeliveryStopPoint(
+            id: 'delivery_stop_0',
+            address: widget.destinationAddress,
+            location: widget.destinationLocation,
+            details: widget.destinationDetails,
+          ),
+          fallbackDetails: widget.destinationDetails,
+        ),
+      ];
     }
   }
 
@@ -172,11 +197,9 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     _pickupIntercomController.dispose();
     _pickupCommentController.dispose();
 
-    _destEntryController.dispose();
-    _destApartmentController.dispose();
-    _destFloorController.dispose();
-    _destIntercomController.dispose();
-    _destCommentController.dispose();
+    for (final entry in _stopEntries) {
+      entry.dispose();
+    }
     super.dispose();
   }
 
@@ -297,12 +320,17 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     }
   }
 
-  Future<void> _changeDestinationAddress() async {
+  Future<void> _changeStopAddress(int index) async {
+    if (index < 0 || index >= _stopEntries.length) return;
+    final entry = _stopEntries[index];
     final result = await DeliveryDestinationSearchModal.show(
       context,
       placesService: widget.placesService ?? PlacesService(),
       pickupLocation: _pickupLocation,
       isPickup: false,
+      title: _stopEntries.length > 1
+          ? 'Modifier l\'arrêt ${index + 1}'
+          : 'Adresse de livraison',
     );
 
     if (result != null && mounted) {
@@ -311,19 +339,26 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
           ? result.mainText
           : result.fullAddress;
       setState(() {
-        _destinationAddress = newAddr;
-        _destinationLocation = newLoc;
+        entry.address = newAddr;
+        entry.location = newLoc;
       });
-      _destMapController?.animateCamera(
+      entry.mapController?.animateCamera(
         CameraUpdate.newLatLngZoom(newLoc, 16.0),
       );
-      widget.onAddressesUpdated?.call(
-        _pickupAddress,
-        _pickupLocation,
-        _destinationAddress,
-        _destinationLocation,
-      );
+      _notifyStopsAndAddressesUpdated();
     }
+  }
+
+  void _notifyStopsAndAddressesUpdated() {
+    final snapshot = _buildStopsSnapshot();
+    widget.onStopsUpdated?.call(snapshot);
+    widget.deliveryBloc?.add(DeliveryStopsSynced(snapshot));
+    widget.onAddressesUpdated?.call(
+      _pickupAddress,
+      _pickupLocation,
+      _destinationAddress,
+      _destinationLocation,
+    );
   }
 
   // Sélection du contact
@@ -341,29 +376,35 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     }
   }
 
-  Future<void> _pickDestContact() async {
+  Future<void> _pickStopContact(int index) async {
+    if (index < 0 || index >= _stopEntries.length) return;
+    final entry = _stopEntries[index];
     final result = await DeliveryContactPickerModal.show(
       context,
       isExpediteur: false,
-      currentPhone: _destContact,
+      currentPhone: entry.contact,
     );
     if (result != null && mounted) {
       setState(() {
-        _destContactName = result.phone.isNotEmpty ? result.name : '';
-        _destContact = result.phone.isNotEmpty ? result.phone : result.name;
+        entry.contactName = result.phone.isNotEmpty ? result.name : '';
+        entry.contact = result.phone.isNotEmpty ? result.phone : result.name;
       });
     }
   }
 
+  List<String> _attachmentsFor(bool isPickup, int? stopIndex) {
+    if (isPickup) return _pickupAttachments;
+    if (stopIndex != null && stopIndex >= 0 && stopIndex < _stopEntries.length) {
+      return _stopEntries[stopIndex].attachments;
+    }
+    return _destAttachments;
+  }
+
   // Fichiers joints réels
-  Future<void> _pickFromGallery(bool isPickup) async {
+  Future<void> _pickFromGallery(bool isPickup, {int? stopIndex}) async {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
       setState(() {
-        if (isPickup) {
-          _pickupAttachments.add('Photo_1.jpg');
-        } else {
-          _destAttachments.add('Photo_1.jpg');
-        }
+        _attachmentsFor(isPickup, stopIndex).add('Photo_1.jpg');
       });
       return;
     }
@@ -378,24 +419,16 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             ? image.name
             : image.path.split(Platform.pathSeparator).last;
         setState(() {
-          if (isPickup) {
-            _pickupAttachments.add(fileName);
-          } else {
-            _destAttachments.add(fileName);
-          }
+          _attachmentsFor(isPickup, stopIndex).add(fileName);
         });
       }
     } catch (_) {}
   }
 
-  Future<void> _takePhoto(bool isPickup) async {
+  Future<void> _takePhoto(bool isPickup, {int? stopIndex}) async {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
       setState(() {
-        if (isPickup) {
-          _pickupAttachments.add('Camera_1.jpg');
-        } else {
-          _destAttachments.add('Camera_1.jpg');
-        }
+        _attachmentsFor(isPickup, stopIndex).add('Camera_1.jpg');
       });
       return;
     }
@@ -410,24 +443,16 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             ? photo.name
             : photo.path.split(Platform.pathSeparator).last;
         setState(() {
-          if (isPickup) {
-            _pickupAttachments.add(fileName);
-          } else {
-            _destAttachments.add(fileName);
-          }
+          _attachmentsFor(isPickup, stopIndex).add(fileName);
         });
       }
     } catch (_) {}
   }
 
-  Future<void> _pickFiles(bool isPickup) async {
+  Future<void> _pickFiles(bool isPickup, {int? stopIndex}) async {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
       setState(() {
-        if (isPickup) {
-          _pickupAttachments.add('Document_1.pdf');
-        } else {
-          _destAttachments.add('Document_1.pdf');
-        }
+        _attachmentsFor(isPickup, stopIndex).add('Document_1.pdf');
       });
       return;
     }
@@ -438,11 +463,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
       if (files.isNotEmpty && mounted) {
         final fileName = files.first.name;
         setState(() {
-          if (isPickup) {
-            _pickupAttachments.add(fileName);
-          } else {
-            _destAttachments.add(fileName);
-          }
+          _attachmentsFor(isPickup, stopIndex).add(fileName);
         });
       }
     } catch (_) {}
@@ -883,7 +904,16 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     );
   }
 
+  List<DeliveryStopPoint> _buildStopsSnapshot() {
+    return _stopEntries
+        .map((e) => e.toStopPoint())
+        .toList(growable: false);
+  }
+
   void _notifyDetailsUpdated() {
+    final stopsSnapshot = _buildStopsSnapshot();
+    widget.onStopsUpdated?.call(stopsSnapshot);
+    widget.deliveryBloc?.add(DeliveryStopsSynced(stopsSnapshot));
     widget.onDetailsUpdated?.call(_getPickupDetails(), _getDestDetails());
   }
 
@@ -1197,78 +1227,91 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
             ),
           ),
 
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Divider(
-              height: 1,
-              thickness: 0.8,
-              color: AppColors.slateLightBg,
+          // ================= SECTIONS DESTINATIONS / ARRÊTS (VERS : 1, 2, 3) =================
+          for (int i = 0; i < _stopEntries.length; i++) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Divider(
+                height: 1,
+                thickness: 0.8,
+                color: AppColors.slateLightBg,
+              ),
             ),
+            _buildDestinationStopSection(index: i),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDestinationStopSection({required int index}) {
+    final entry = _stopEntries[index];
+    final hasMultiple = _stopEntries.length > 1;
+    final stopNumber = hasMultiple ? index + 1 : null;
+
+    return Padding(
+      key: Key('delivery_details_stop_section_$index'),
+      padding: const EdgeInsets.only(left: 17.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeaderRow(
+            isPickup: false,
+            address: entry.address,
+            stopNumber: stopNumber,
+            onTap: () => _changeStopAddress(index),
+          ),
+          const SizedBox(height: 12),
+
+          // Mini carte Destination / Arrêt
+          _buildMiniMap(
+            isPickup: false,
+            stopNumber: stopNumber,
+            location: entry.location,
+            onMapCreated: (c) => entry.mapController = c,
+            onTap: () => _changeStopAddress(index),
+          ),
+          const SizedBox(height: 14),
+
+          // Champs Destination / Arrêt
+          _buildFieldsGrid(
+            entryController: entry.entryController,
+            apartmentController: entry.apartmentController,
+            floorController: entry.floorController,
+            intercomController: entry.intercomController,
+          ),
+          const SizedBox(height: 6),
+
+          // Commentaire + trombone
+          _buildCommentField(
+            controller: entry.commentController,
+            attachments: entry.attachments,
+            isPickup: false,
+            stopIndex: index,
           ),
 
-          // ================= SECTION DESTINATION (VERS) =================
-          // Alignée avec la section départ
-          Padding(
-            padding: const EdgeInsets.only(left: 17.5),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeaderRow(
-                  isPickup: false,
-                  address: _destinationAddress,
-                  onTap: _changeDestinationAddress,
-                ),
-                const SizedBox(height: 12),
+          if (entry.attachments.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _buildAttachmentsChips(entry.attachments),
+          ],
 
-                // Mini carte Destination
-                _buildMiniMap(
-                  isPickup: false,
-                  location: _destinationLocation,
-                  onMapCreated: (c) => _destMapController = c,
-                  onTap: _changeDestinationAddress,
-                ),
-                const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
-                // Champs Destination
-                _buildFieldsGrid(
-                  entryController: _destEntryController,
-                  apartmentController: _destApartmentController,
-                  floorController: _destFloorController,
-                  intercomController: _destIntercomController,
-                ),
-                const SizedBox(height: 6),
-
-                // Commentaire Destination + trombone
-                _buildCommentField(
-                  controller: _destCommentController,
-                  attachments: _destAttachments,
-                  isPickup: false,
-                ),
-
-                if (_destAttachments.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  _buildAttachmentsChips(_destAttachments),
-                ],
-
-                const SizedBox(height: 12),
-
-                // Contact Destination
-                _buildContactRow(
-                  contact: _destContact,
-                  onTap: _pickDestContact,
-                ),
-              ],
-            ),
+          // Contact Destination / Arrêt
+          _buildContactRow(
+            contact: entry.contact,
+            onTap: () => _pickStopContact(index),
           ),
         ],
       ),
     );
   }
 
-  // En-tête De / Vers avec chevron
+  // En-tête De / Vers (avec numéro 1, 2, 3 si multi-arrêts) avec chevron
   Widget _buildHeaderRow({
     required bool isPickup,
     required String address,
+    int? stopNumber,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -1291,6 +1334,21 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                   Icons.inventory_2_outlined,
                   color: AppColors.white,
                   size: 20,
+                ),
+              )
+            else if (stopNumber != null)
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: Center(
+                  child: Text(
+                    '$stopNumber',
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.slateDark,
+                    ),
+                  ),
                 ),
               )
             else
@@ -1350,6 +1408,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
   // Mini-carte avec repère central et point exact au sol
   Widget _buildMiniMap({
     required bool isPickup,
+    int? stopNumber,
     required LatLng location,
     required void Function(GoogleMapController) onMapCreated,
     required VoidCallback onTap,
@@ -1435,15 +1494,24 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                         ],
                       ),
                       alignment: Alignment.center,
-                      child: SvgPicture.asset(
-                        AppConstants.assetFlagIcon,
-                        width: 20,
-                        height: 20,
-                        colorFilter: const ColorFilter.mode(
-                          AppColors.darkMarker,
-                          BlendMode.srcIn,
-                        ),
-                      ),
+                      child: stopNumber != null
+                          ? Text(
+                              '$stopNumber',
+                              style: GoogleFonts.inter(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.slateDark,
+                              ),
+                            )
+                          : SvgPicture.asset(
+                              AppConstants.assetFlagIcon,
+                              width: 20,
+                              height: 20,
+                              colorFilter: const ColorFilter.mode(
+                                AppColors.darkMarker,
+                                BlendMode.srcIn,
+                              ),
+                            ),
                     ),
                   const SizedBox(height: 6),
                   Container(
@@ -1526,6 +1594,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     required TextEditingController controller,
     required List<String> attachments,
     required bool isPickup,
+    int? stopIndex,
   }) {
     return Stack(
       alignment: Alignment.centerRight,
@@ -1563,11 +1632,11 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
                 offset: const Offset(0, -150),
                 onSelected: (val) {
                   if (val == 'gallery') {
-                    _pickFromGallery(isPickup);
+                    _pickFromGallery(isPickup, stopIndex: stopIndex);
                   } else if (val == 'camera') {
-                    _takePhoto(isPickup);
+                    _takePhoto(isPickup, stopIndex: stopIndex);
                   } else if (val == 'files') {
-                    _pickFiles(isPickup);
+                    _pickFiles(isPickup, stopIndex: stopIndex);
                   }
                 },
                 itemBuilder: (popupCtx) => [
@@ -1943,5 +2012,86 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
         ],
       ),
     );
+  }
+}
+
+class _StopDetailFormEntry {
+  final String id;
+  String address;
+  LatLng location;
+  final TextEditingController entryController;
+  final TextEditingController apartmentController;
+  final TextEditingController floorController;
+  final TextEditingController intercomController;
+  final TextEditingController commentController;
+  String contact;
+  String contactName;
+  final List<String> attachments;
+  GoogleMapController? mapController;
+
+  _StopDetailFormEntry({
+    required this.id,
+    required this.address,
+    required this.location,
+    required this.entryController,
+    required this.apartmentController,
+    required this.floorController,
+    required this.intercomController,
+    required this.commentController,
+    required this.contact,
+    required this.contactName,
+    required this.attachments,
+  });
+
+  factory _StopDetailFormEntry.fromStopPoint(
+    DeliveryStopPoint stop, {
+    DeliveryAddressDetails? fallbackDetails,
+  }) {
+    final d = stop.details ?? fallbackDetails;
+    return _StopDetailFormEntry(
+      id: stop.id,
+      address: stop.address,
+      location: stop.location,
+      entryController: TextEditingController(text: d?.entry ?? ''),
+      apartmentController: TextEditingController(text: d?.apartment ?? ''),
+      floorController: TextEditingController(text: d?.floor ?? ''),
+      intercomController: TextEditingController(text: d?.intercom ?? ''),
+      commentController: TextEditingController(text: d?.comment ?? ''),
+      contact: d?.contactPhone ?? 'Ne pas lui communiquer',
+      contactName: d?.contactName ?? '',
+      attachments: List<String>.from(d?.attachments ?? const []),
+    );
+  }
+
+  DeliveryAddressDetails toDetails() {
+    return DeliveryAddressDetails(
+      address: address,
+      location: location,
+      entry: entryController.text.trim(),
+      apartment: apartmentController.text.trim(),
+      floor: floorController.text.trim(),
+      intercom: intercomController.text.trim(),
+      comment: commentController.text.trim(),
+      contactName: contactName,
+      contactPhone: contact,
+      attachments: List<String>.from(attachments),
+    );
+  }
+
+  DeliveryStopPoint toStopPoint() {
+    return DeliveryStopPoint(
+      id: id,
+      address: address,
+      location: location,
+      details: toDetails(),
+    );
+  }
+
+  void dispose() {
+    entryController.dispose();
+    apartmentController.dispose();
+    floorController.dispose();
+    intercomController.dispose();
+    commentController.dispose();
   }
 }

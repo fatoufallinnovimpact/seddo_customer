@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,6 +12,7 @@ import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_itinerary_page.dart';
 import 'package:seddo/features/delivery/presentation/pages/delivery_order_details_page.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
@@ -38,6 +40,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
   final LatLng? destinationLocation;
   final DeliveryAddressDetails? initialPickupDetails;
   final DeliveryAddressDetails? initialDestinationDetails;
+  final List<DeliveryStopPoint>? initialStops;
   final PlacesService? placesService;
   final String deliveryType; // 'moto' | 'cargo'
   final int estimatedPrice;
@@ -47,6 +50,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
   final VoidCallback? onEditDestination;
   final Function(String pickup, LatLng? pickupLoc, String dest, LatLng? destLoc)?
       onAddressesUpdated;
+  final ValueChanged<List<DeliveryStopPoint>>? onStopsUpdated;
   final Function(DeliveryAddressDetails? pickupDetails, DeliveryAddressDetails? destinationDetails)?
       onDetailsUpdated;
 
@@ -58,6 +62,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
     this.destinationLocation,
     this.initialPickupDetails,
     this.initialDestinationDetails,
+    this.initialStops,
     this.placesService,
     required this.deliveryType,
     required this.estimatedPrice,
@@ -66,6 +71,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
     this.onEditPickup,
     this.onEditDestination,
     this.onAddressesUpdated,
+    this.onStopsUpdated,
     this.onDetailsUpdated,
   });
 
@@ -77,6 +83,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
     LatLng? destinationLocation,
     DeliveryAddressDetails? initialPickupDetails,
     DeliveryAddressDetails? initialDestinationDetails,
+    List<DeliveryStopPoint>? initialStops,
     PlacesService? placesService,
     required String deliveryType,
     required int estimatedPrice,
@@ -86,6 +93,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
     VoidCallback? onEditDestination,
     Function(String pickup, LatLng? pickupLoc, String dest, LatLng? destLoc)?
         onAddressesUpdated,
+    ValueChanged<List<DeliveryStopPoint>>? onStopsUpdated,
     Function(DeliveryAddressDetails? pickupDetails, DeliveryAddressDetails? destinationDetails)?
         onDetailsUpdated,
   }) {
@@ -101,6 +109,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
         destinationLocation: destinationLocation,
         initialPickupDetails: initialPickupDetails,
         initialDestinationDetails: initialDestinationDetails,
+        initialStops: initialStops,
         placesService: placesService,
         deliveryType: deliveryType,
         estimatedPrice: estimatedPrice,
@@ -109,6 +118,7 @@ class DeliveryOrderFormModal extends StatefulWidget {
         onEditPickup: onEditPickup,
         onEditDestination: onEditDestination,
         onAddressesUpdated: onAddressesUpdated,
+        onStopsUpdated: onStopsUpdated,
         onDetailsUpdated: onDetailsUpdated,
       ),
     );
@@ -133,6 +143,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   late String _destinationAddress;
   late LatLng _pickupLocation;
   late LatLng _destinationLocation;
+  late List<DeliveryStopPoint> _stops;
 
   DeliveryAddressDetails? _pickupDetails;
   DeliveryAddressDetails? _destinationDetails;
@@ -140,6 +151,8 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   StreamSubscription<DeliveryState>? _blocSub;
 
   late final ScrollController _scrollController;
+
+  bool get _canAddMoreStops => _stops.length < AppConstants.maxDeliveryStops;
 
   @override
   void initState() {
@@ -152,6 +165,25 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
         const LatLng(14.6937, -17.4441);
     _pickupDetails = widget.initialPickupDetails;
     _destinationDetails = widget.initialDestinationDetails;
+
+    final seededStops = widget.initialStops ?? widget.deliveryBloc?.state.stops;
+    if (seededStops != null && seededStops.isNotEmpty) {
+      _stops = List<DeliveryStopPoint>.from(
+        seededStops.take(AppConstants.maxDeliveryStops),
+      );
+      _destinationAddress = _stops.last.address;
+      _destinationLocation = _stops.last.location;
+      _destinationDetails = _stops.last.details ?? _destinationDetails;
+    } else {
+      _stops = [
+        DeliveryStopPoint(
+          id: 'delivery_stop_0',
+          address: _destinationAddress,
+          location: _destinationLocation,
+          details: _destinationDetails,
+        ),
+      ];
+    }
     _courierChoice = widget.deliveryType.toLowerCase() == 'cargo' ? 'car' : 'any';
     _currentQuote = widget.initialQuote ?? widget.deliveryBloc?.state.quote;
     if (widget.deliveryBloc != null) {
@@ -767,6 +799,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
           destinationLocation: _destinationLocation,
           pickupDetails: _pickupDetails,
           destinationDetails: _destinationDetails,
+          initialStops: List<DeliveryStopPoint>.unmodifiable(_stops),
           selectedTimeOption: _selectedTimeOption,
           courierChoice: _courierChoice,
           estimatedPrice: _activeOption?.fromPrice ?? widget.estimatedPrice,
@@ -789,6 +822,19 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
               dest,
               destLoc,
             );
+          },
+          onStopsUpdated: (updatedStops) {
+            if (!mounted || updatedStops.isEmpty) return;
+            setState(() {
+              _stops = List<DeliveryStopPoint>.from(
+                updatedStops.take(AppConstants.maxDeliveryStops),
+              );
+              _destinationAddress = _stops.last.address;
+              _destinationLocation = _stops.last.location;
+              _destinationDetails = _stops.last.details;
+            });
+            widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+            widget.onStopsUpdated?.call(_stops);
           },
           onDetailsUpdated: (pickupDet, destDet) {
             setState(() {
@@ -861,61 +907,6 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     }
   }
 
-  Future<void> _openDestinationDetails() async {
-    final result = await DeliveryAddressDetailsModal.show(
-      context,
-      address: _destinationAddress,
-      location: _destinationLocation,
-      isPickup: false,
-      initialDetails: _destinationDetails,
-      placesService: widget.placesService ?? PlacesService(),
-      onEditAddress: _editDestinationAddressDirectly,
-      onSave: (details) {
-        if (!mounted) return;
-        setState(() {
-          _destinationDetails = details;
-          if (details.address.isNotEmpty) {
-            _destinationAddress = details.address;
-          }
-          if (details.location != null) {
-            _destinationLocation = details.location!;
-          }
-        });
-        widget.onAddressesUpdated?.call(
-          _pickupAddress,
-          _pickupLocation,
-          _destinationAddress,
-          _destinationLocation,
-        );
-        widget.onDetailsUpdated?.call(
-          _pickupDetails,
-          _destinationDetails,
-        );
-      },
-    );
-    if (result != null && mounted) {
-      setState(() {
-        _destinationDetails = result;
-        if (result.address.isNotEmpty) {
-          _destinationAddress = result.address;
-        }
-        if (result.location != null) {
-          _destinationLocation = result.location!;
-        }
-      });
-      widget.onAddressesUpdated?.call(
-        _pickupAddress,
-        _pickupLocation,
-        _destinationAddress,
-        _destinationLocation,
-      );
-      widget.onDetailsUpdated?.call(
-        _pickupDetails,
-        _destinationDetails,
-      );
-    }
-  }
-
   Future<void> _editPickupAddressDirectly() async {
     final result = await DeliveryDestinationSearchModal.show(
       context,
@@ -942,12 +933,64 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     }
   }
 
-  Future<void> _editDestinationAddressDirectly() async {
+  Future<void> _openStopDetails(int index) async {
+    if (index < 0 || index >= _stops.length) return;
+    final stop = _stops[index];
+
+    void applyDetails(DeliveryAddressDetails details) {
+      if (!mounted) return;
+      final newAddr =
+          details.address.isNotEmpty ? details.address : stop.address;
+      final newLoc = details.location ?? stop.location;
+      setState(() {
+        _stops[index] = stop.copyWith(
+          address: newAddr,
+          location: newLoc,
+          details: details,
+        );
+        _destinationAddress = _stops.last.address;
+        _destinationLocation = _stops.last.location;
+        _destinationDetails = _stops.last.details;
+      });
+      widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+      widget.onStopsUpdated?.call(_stops);
+      widget.onAddressesUpdated?.call(
+        _pickupAddress,
+        _pickupLocation,
+        _destinationAddress,
+        _destinationLocation,
+      );
+      widget.onDetailsUpdated?.call(
+        _pickupDetails,
+        _destinationDetails,
+      );
+    }
+
+    final result = await DeliveryAddressDetailsModal.show(
+      context,
+      address: stop.address,
+      location: stop.location,
+      isPickup: false,
+      initialDetails: stop.details,
+      placesService: widget.placesService ?? PlacesService(),
+      onEditAddress: () => _editStopAddressDirectly(index),
+      onSave: applyDetails,
+    );
+    if (result != null && mounted) {
+      applyDetails(result);
+    }
+  }
+
+  Future<void> _editStopAddressDirectly(int index) async {
+    if (index < 0 || index >= _stops.length) return;
     final result = await DeliveryDestinationSearchModal.show(
       context,
       placesService: widget.placesService ?? PlacesService(),
       pickupLocation: _pickupLocation,
       isPickup: false,
+      title: _stops.length > 1
+          ? 'Modifier l\'arrêt ${index + 1}'
+          : 'Adresse de livraison',
     );
     if (result != null && mounted) {
       final newLoc = LatLng(result.latitude, result.longitude);
@@ -955,15 +998,69 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
           ? result.mainText
           : result.fullAddress;
       setState(() {
-        _destinationAddress = newAddr;
-        _destinationLocation = newLoc;
+        final existing = _stops[index];
+        _stops[index] = existing.copyWith(
+          address: newAddr,
+          location: newLoc,
+          details: existing.details?.copyWith(
+            address: newAddr,
+            location: newLoc,
+          ),
+        );
+        _destinationAddress = _stops.last.address;
+        _destinationLocation = _stops.last.location;
       });
+      widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+      widget.onStopsUpdated?.call(_stops);
       widget.onAddressesUpdated?.call(
         _pickupAddress,
         _pickupLocation,
         _destinationAddress,
         _destinationLocation,
       );
+    }
+  }
+
+  Future<void> _addStopAddress() async {
+    if (!_canAddMoreStops) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Maximum ${AppConstants.maxDeliveryStops} adresses de livraison atteint.',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          ),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+      return;
+    }
+
+    final result = await DeliveryDestinationSearchModal.show(
+      context,
+      placesService: widget.placesService ?? PlacesService(),
+      pickupLocation: _pickupLocation,
+      isPickup: false,
+      title: 'Ajouter un arrêt',
+    );
+    if (result != null && mounted) {
+      final newLoc = LatLng(result.latitude, result.longitude);
+      final newAddr = result.mainText.isNotEmpty
+          ? result.mainText
+          : result.fullAddress;
+      setState(() {
+        _stops.add(
+          DeliveryStopPoint(
+            id: 'delivery_stop_${DateTime.now().microsecondsSinceEpoch}',
+            address: newAddr,
+            location: newLoc,
+          ),
+        );
+        _destinationAddress = _stops.last.address;
+        _destinationLocation = _stops.last.location;
+      });
+      widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+      widget.onStopsUpdated?.call(_stops);
     }
   }
 
@@ -974,6 +1071,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
       pickupAddress: _pickupAddress,
       destinationLocation: _destinationLocation,
       destinationAddress: _destinationAddress,
+      initialStops: List<DeliveryStopPoint>.unmodifiable(_stops),
       placesService: widget.placesService ?? PlacesService(),
       backendPolylinePoints: _currentQuote?.polylinePoints,
       backendTraffic: _currentQuote?.traffic,
@@ -981,17 +1079,32 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
     );
 
     if (result != null && mounted) {
+      final updatedStops = result.stops.isNotEmpty
+          ? result.stops
+          : [
+              DeliveryStopPoint(
+                id: 'delivery_stop_0',
+                address: result.destinationAddress,
+                location: result.destinationLocation,
+              ),
+            ];
       setState(() {
         _pickupAddress = result.pickupAddress;
         _pickupLocation = result.pickupLocation;
-        _destinationAddress = result.destinationAddress;
-        _destinationLocation = result.destinationLocation;
+        _stops = List<DeliveryStopPoint>.from(
+          updatedStops.take(AppConstants.maxDeliveryStops),
+        );
+        _destinationAddress = _stops.last.address;
+        _destinationLocation = _stops.last.location;
+        _destinationDetails = _stops.last.details;
       });
+      widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+      widget.onStopsUpdated?.call(_stops);
       widget.onAddressesUpdated?.call(
         result.pickupAddress,
         result.pickupLocation,
-        result.destinationAddress,
-        result.destinationLocation,
+        _destinationAddress,
+        _destinationLocation,
       );
     }
   }
@@ -1020,13 +1133,13 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
                   pinned: true,
                   delegate: _AddressCardHeaderDelegate(
                     pickupAddress: _pickupAddress,
-                    destinationAddress: _destinationAddress,
+                    stops: List<DeliveryStopPoint>.unmodifiable(_stops),
+                    canAddMoreStops: _canAddMoreStops,
                     onOpenPickupDetails: _openPickupDetails,
-                    onOpenDestinationDetails: _openDestinationDetails,
+                    onOpenStopDetails: _openStopDetails,
                     onOpenItinerary: _openItinerary,
-                    onAddAddress: _editDestinationAddressDirectly,
+                    onAddAddress: _addStopAddress,
                     onEditPickup: _openPickupDetails,
-                    onEditDestination: _openDestinationDetails,
                     onClose: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -1608,42 +1721,46 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
   }
 }
 
-/// En-tête sliver persistant pour la carte d'adresses Express
-/// Lors du défilement vers le haut, le point de départ, la destination et les boutons d'adresse/itinéraire
+/// En-tête sliver persistant pour la carte d'adresses Express (1 à 3 adresses de livraison)
+/// Lors du défilement vers le haut, les adresses et les boutons d'action
 /// remontent et disparaissent en douceur sous la barre figée Express qui reste visible en haut avec sa croix.
 class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String pickupAddress;
-  final String destinationAddress;
+  final List<DeliveryStopPoint> stops;
+  final bool canAddMoreStops;
   final VoidCallback? onOpenPickupDetails;
-  final VoidCallback? onOpenDestinationDetails;
+  final ValueChanged<int>? onOpenStopDetails;
   final VoidCallback? onOpenItinerary;
   final VoidCallback? onAddAddress;
   final VoidCallback? onEditPickup;
-  final VoidCallback? onEditDestination;
   final VoidCallback? onClose;
 
   _AddressCardHeaderDelegate({
     required this.pickupAddress,
-    required this.destinationAddress,
+    required this.stops,
+    this.canAddMoreStops = true,
     this.onOpenPickupDetails,
-    this.onOpenDestinationDetails,
+    this.onOpenStopDetails,
     this.onOpenItinerary,
     this.onAddAddress,
     this.onEditPickup,
-    this.onEditDestination,
     this.onClose,
   });
+
+  double get _extraStopsHeight => math.max(0, stops.length - 1) * 63.0;
 
   @override
   double get minExtent => 78.0;
 
   @override
-  double get maxExtent => 264.0;
+  double get maxExtent => 264.0 + _extraStopsHeight;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final currentCardHeight = math.max(60.0, 246.0 - shrinkOffset);
-    final progress = (shrinkOffset / (246.0 - 60.0)).clamp(0.0, 1.0);
+    final fullCardHeight = 246.0 + _extraStopsHeight;
+    final currentCardHeight = math.max(60.0, fullCardHeight - shrinkOffset);
+    final progress = (shrinkOffset / (fullCardHeight - 60.0)).clamp(0.0, 1.0);
+    final hasMultipleStops = stops.length > 1;
 
     return Container(
       color: AppColors.slateLightBg,
@@ -1743,75 +1860,97 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                         ),
                       ),
 
-                      const Divider(
-                        height: 1,
-                        thickness: 0.8,
-                        indent: 64,
-                        endIndent: 16,
-                        color: AppColors.slateLightBg,
-                      ),
-
-                      // Destination (toute la ligne horizontale ouvre le modal de détails)
-                      InkWell(
-                        onTap: onOpenDestinationDetails ?? onEditDestination,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: Center(
-                                  child: SvgPicture.asset(
-                                    AppConstants.assetFlagIcon,
-                                    width: 22,
-                                    height: 22,
-                                    colorFilter: const ColorFilter.mode(
-                                      AppColors.darkMarker,
-                                      BlendMode.srcIn,
+                      // Destinations / Arrêts numérotés (1, 2, 3) ou Destination unique (drapeau)
+                      for (int i = 0; i < stops.length; i++) ...[
+                        const Divider(
+                          height: 1,
+                          thickness: 0.8,
+                          indent: 64,
+                          endIndent: 16,
+                          color: AppColors.slateLightBg,
+                        ),
+                        InkWell(
+                          key: Key('delivery_form_stop_row_$i'),
+                          onTap: () => onOpenStopDetails?.call(i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                if (hasMultipleStops)
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.slateLightBg,
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Destination',
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '${i + 1}',
                                       style: GoogleFonts.inter(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.neutralPlaceholder,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      destinationAddress,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
                                         color: AppColors.slateDark,
                                       ),
                                     ),
-                                  ],
+                                  )
+                                else
+                                  SizedBox(
+                                    width: 36,
+                                    height: 36,
+                                    child: Center(
+                                      child: SvgPicture.asset(
+                                        AppConstants.assetFlagIcon,
+                                        width: 22,
+                                        height: 22,
+                                        colorFilter: const ColorFilter.mode(
+                                          AppColors.darkMarker,
+                                          BlendMode.srcIn,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Destination',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.neutralPlaceholder,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        stops[i].address,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.slateDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: AppColors.neutralPlaceholder,
-                                size: 22,
-                              ),
-                            ],
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: AppColors.neutralPlaceholder,
+                                  size: 22,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
+                      ],
 
                       const Divider(
                         height: 1,
@@ -1820,7 +1959,6 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
 
                       // Boutons capsules : + Adresse & Itinéraire
-                      // Espacement ajusté pour garantir la visibilité de + Adresse et Itinéraire en toutes circonstances
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
                         child: Row(
@@ -1829,31 +1967,35 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                               color: AppColors.slateLightBg,
                               borderRadius: BorderRadius.circular(20),
                               child: InkWell(
-                                onTap: onAddAddress ?? onEditDestination,
+                                key: const Key('delivery_form_add_address_button'),
+                                onTap: onAddAddress,
                                 borderRadius: BorderRadius.circular(20),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 8,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.add,
-                                        size: 18,
-                                        color: AppColors.slateDark,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Adresse',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
+                                  child: Opacity(
+                                    opacity: canAddMoreStops ? 1.0 : 0.45,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.add,
+                                          size: 18,
                                           color: AppColors.slateDark,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Adresse',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.slateDark,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1863,6 +2005,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                               color: AppColors.slateLightBg,
                               borderRadius: BorderRadius.circular(20),
                               child: InkWell(
+                                key: const Key('delivery_form_itinerary_button'),
                                 onTap: onOpenItinerary ?? onClose,
                                 borderRadius: BorderRadius.circular(20),
                                 child: Padding(
@@ -1874,7 +2017,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       const Icon(
-                                        Icons.menu_book_outlined,
+                                        Icons.map_outlined,
                                         size: 18,
                                         color: AppColors.slateDark,
                                       ),
@@ -1967,6 +2110,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _AddressCardHeaderDelegate oldDelegate) {
     return pickupAddress != oldDelegate.pickupAddress ||
-        destinationAddress != oldDelegate.destinationAddress;
+        canAddMoreStops != oldDelegate.canAddMoreStops ||
+        !listEquals(stops, oldDelegate.stops);
   }
 }

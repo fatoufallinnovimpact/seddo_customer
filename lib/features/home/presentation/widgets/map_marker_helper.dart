@@ -21,6 +21,7 @@ abstract class MapMarkerHelper {
   static BitmapDescriptor? _deliveryCourierMotoIcon;
   static BitmapDescriptor? _deliveryCourierCarIcon;
   static final Map<String, BitmapDescriptor> _transitMarkerIcons = {};
+  static final Map<int, BitmapDescriptor> _numberedStopMarkerIcons = {};
 
   /// Clear in-memory cached marker icons to force reload on hot restart or asset updates.
   static void clearCache() {
@@ -36,6 +37,84 @@ abstract class MapMarkerHelper {
     _deliveryCourierMotoIcon = null;
     _deliveryCourierCarIcon = null;
     _transitMarkerIcons.clear();
+    _numberedStopMarkerIcons.clear();
+  }
+
+  /// Marqueur circulaire noir numéroté (1, 2, 3) avec bordure blanche et ombre douce
+  /// pour les arrêts intermédiaires sur la carte de course VTC.
+  static Future<BitmapDescriptor> getNumberedStopMarker(int number) async {
+    final cached = _numberedStopMarkerIcons[number];
+    if (cached != null) return cached;
+
+    try {
+      final dpr = ui.PlatformDispatcher.instance.views.isNotEmpty
+          ? ui.PlatformDispatcher.instance.views.first.devicePixelRatio
+              .clamp(2.0, 4.0)
+          : 3.0;
+      const double logicalSize = 36.0;
+      final int pixelSize = (logicalSize * dpr).round();
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.scale(dpr, dpr);
+
+      const center = Offset(logicalSize / 2, logicalSize / 2);
+
+      // Ombre portée douce
+      final shadowPaint = Paint()
+        ..color = AppColors.shadowCanvasMedium
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0);
+      canvas.drawCircle(center.translate(0, 1.5), 13.5, shadowPaint);
+
+      // Halo blanc extérieur
+      final outerWhitePaint = Paint()..color = AppColors.white;
+      canvas.drawCircle(center, 14.0, outerWhitePaint);
+
+      // Cercle principal noir (#111827)
+      final innerDarkPaint = Paint()..color = AppColors.slateCharcoal;
+      canvas.drawCircle(center, 11.5, innerDarkPaint);
+
+      // Numéro blanc centré (1, 2, 3)
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: '$number',
+          style: const TextStyle(
+            color: AppColors.white,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            height: 1.0,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      textPainter.paint(
+        canvas,
+        Offset(
+          center.dx - textPainter.width / 2,
+          center.dy - textPainter.height / 2,
+        ),
+      );
+
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(pixelSize, pixelSize);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      picture.dispose();
+
+      if (byteData != null) {
+        final descriptor = BitmapDescriptor.bytes(
+          byteData.buffer.asUint8List(),
+          imagePixelRatio: dpr,
+          width: logicalSize,
+          height: logicalSize,
+        );
+        _numberedStopMarkerIcons[number] = descriptor;
+        return descriptor;
+      }
+    } catch (_) {}
+
+    return BitmapDescriptor.defaultMarker;
   }
 
   /// Charge un asset PNG HD (ex: 2048×2048) redimensionné proprement à la densité écran (`dpr`)

@@ -47,6 +47,10 @@ class DestinationSearchBottomSheet extends StatefulWidget {
   final String? currentAddressDetails;
   final PlacesService? placesService;
   final RideService? rideService;
+  /// Lorsque `true`, masque la première ligne (point de départ) du card supérieur
+  /// pour n'afficher que la saisie de l'arrêt intermédiaire.
+  final bool isStopMode;
+  final String? stopHintText;
 
   const DestinationSearchBottomSheet({
     super.key,
@@ -55,6 +59,8 @@ class DestinationSearchBottomSheet extends StatefulWidget {
     this.currentAddressDetails,
     this.placesService,
     this.rideService,
+    this.isStopMode = false,
+    this.stopHintText,
   });
 
   /// Ouvre le Bottom Sheet de façon fluide et retourne le résultat de recherche
@@ -65,6 +71,8 @@ class DestinationSearchBottomSheet extends StatefulWidget {
     String? currentAddressDetails,
     PlacesService? placesService,
     RideService? rideService,
+    bool isStopMode = false,
+    String? stopHintText,
   }) {
     return showModalBottomSheet<DestinationSearchSheetResult>(
       context: context,
@@ -77,6 +85,8 @@ class DestinationSearchBottomSheet extends StatefulWidget {
         currentAddressDetails: currentAddressDetails,
         placesService: placesService,
         rideService: rideService,
+        isStopMode: isStopMode,
+        stopHintText: stopHintText,
       ),
     );
   }
@@ -666,102 +676,111 @@ class _DestinationSearchBottomSheetState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Ligne Départ : icône silhouette passager + TextField modifiable et supprimable
+                  // Ligne Départ : masquée en mode ajout/modification d'arrêt (isStopMode == true)
+                  if (!widget.isStopMode) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.hail_rounded,
+                            color: AppColors.nearBlack,
+                            size: 26,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: TextField(
+                              controller: _departureController,
+                              focusNode: _departureFocusNode,
+                              autofocus: false,
+                              style: GoogleFonts.inter(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.nearBlack,
+                                letterSpacing: -0.2,
+                              ),
+                              cursorColor: AppColors.primary,
+                              decoration: InputDecoration(
+                                hintText: 'Point de départ',
+                                hintStyle: GoogleFonts.inter(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.textSecondary,
+                                ),
+                                border: InputBorder.none,
+                                isDense: true,
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                              ),
+                              onTap: () {
+                                setState(() {
+                                  _isEditingDeparture = true;
+                                });
+                              },
+                            ),
+                          ),
+                          // Quand le départ a du texte : bouton X pour effacer
+                          // Quand le départ est vide : icône qui prend ma position en NOIR !
+                          if (_departureController.text.isNotEmpty)
+                            IconButton(
+                              tooltip: 'Effacer le point de départ',
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 20,
+                                color: AppColors.neutralIconGrey,
+                              ),
+                              onPressed: () {
+                                _departureController.clear();
+                                setState(() {
+                                  _isEditingDeparture = true;
+                                  _suggestions = [];
+                                });
+                                _departureFocusNode.requestFocus();
+                              },
+                            )
+                          else
+                            IconButton(
+                              tooltip: 'Prendre ma position actuelle',
+                              icon: const Icon(
+                                Icons.my_location_rounded,
+                                size: 22,
+                                color: AppColors.nearBlack, // Icône en noir
+                              ),
+                              onPressed: _resetToCurrentLocation,
+                            ),
+                        ],
+                      ),
+                    ),
+
+                    // Séparateur horizontal discret
+                    const Divider(
+                      height: 1,
+                      thickness: 0.8,
+                      color: AppColors.subtleDivider,
+                    ),
+                  ],
+
+                  // Ligne Arrivée / Arrêt : icône flag orange (ou pin d'arrêt) + TextField + icône carte
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.hail_rounded,
-                          color: AppColors.nearBlack,
-                          size: 26,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: TextField(
-                            controller: _departureController,
-                            focusNode: _departureFocusNode,
-                            autofocus: false,
-                            style: GoogleFonts.inter(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.nearBlack,
-                              letterSpacing: -0.2,
-                            ),
-                            cursorColor: AppColors.primary,
-                            decoration: InputDecoration(
-                              hintText: 'Point de départ',
-                              hintStyle: GoogleFonts.inter(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w400,
-                                color: AppColors.textSecondary,
-                              ),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 8),
-                            ),
-                            onTap: () {
-                              setState(() {
-                                _isEditingDeparture = true;
-                              });
-                            },
-                          ),
-                        ),
-                        // Quand le départ a du texte : bouton X pour effacer
-                        // Quand le départ est vide : icône qui prend ma position en NOIR !
-                        if (_departureController.text.isNotEmpty)
-                          IconButton(
-                            tooltip: 'Effacer le point de départ',
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              size: 20,
-                              color: AppColors.neutralIconGrey,
-                            ),
-                            onPressed: () {
-                              _departureController.clear();
-                              setState(() {
-                                _isEditingDeparture = true;
-                                _suggestions = [];
-                              });
-                              _departureFocusNode.requestFocus();
-                            },
+                        if (widget.isStopMode)
+                          SvgPicture.asset(
+                            AppConstants.assetRideAddStopRouteIcon,
+                            width: 26,
+                            height: 26,
                           )
                         else
-                          IconButton(
-                            tooltip: 'Prendre ma position actuelle',
-                            icon: const Icon(
-                              Icons.my_location_rounded,
-                              size: 22,
-                              color: AppColors.nearBlack, // Icône en noir
+                          SvgPicture.asset(
+                            AppConstants.assetFlagIcon,
+                            width: 24,
+                            height: 24,
+                            colorFilter: const ColorFilter.mode(
+                              AppColors.flagRedOrange,
+                              BlendMode.srcIn,
                             ),
-                            onPressed: _resetToCurrentLocation,
                           ),
-                      ],
-                    ),
-                  ),
-
-                  // Séparateur horizontal discret
-                  const Divider(
-                    height: 1,
-                    thickness: 0.8,
-                    color: AppColors.subtleDivider,
-                  ),
-
-                  // Ligne Arrivée : icône flag orange directe (sans boîte orange) + TextField + icône carte
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-                    child: Row(
-                      children: [
-                        SvgPicture.asset(
-                          AppConstants.assetFlagIcon,
-                          width: 24,
-                          height: 24,
-                          colorFilter: const ColorFilter.mode(
-                            AppColors.flagRedOrange,
-                            BlendMode.srcIn,
-                          ),
-                        ),
                         const SizedBox(width: 14),
                         Expanded(
                           child: TextField(
@@ -776,7 +795,9 @@ class _DestinationSearchBottomSheetState
                             ),
                             cursorColor: AppColors.primary,
                             decoration: InputDecoration(
-                              hintText: 'Où allez-vous ?',
+                              hintText: widget.isStopMode
+                                  ? (widget.stopHintText ?? 'Ajouter un arrêt')
+                                  : 'Où allez-vous ?',
                               hintStyle: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w400,

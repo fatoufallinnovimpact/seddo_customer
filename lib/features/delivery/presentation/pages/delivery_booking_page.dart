@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geolocator/geolocator.dart';
@@ -20,6 +21,8 @@ import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_mode
 import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
+import 'package:seddo/features/delivery/presentation/pages/delivery_itinerary_page.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_destination_search_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_info_modal.dart';
@@ -39,6 +42,7 @@ import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
 import 'package:seddo/features/ride/presentation/widgets/active_ride_offline_banner.dart';
 import 'package:seddo/features/ride/presentation/widgets/driver_avatar_widget.dart';
 import 'package:seddo/features/ride/presentation/widgets/realtime_status_indicator.dart';
+import 'package:seddo/features/ride/presentation/widgets/ride_add_stop_card.dart';
 import 'package:seddo/services/app_params_service.dart';
 import 'package:seddo/services/map_style_service.dart';
 import 'package:seddo/services/network_connectivity_service.dart';
@@ -98,6 +102,9 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
 
   LatLng? _destinationLocation;
   String? _destinationAddress;
+  List<DeliveryStopPoint> _deliveryStops = [];
+  List<LatLng> _multiStopPolylinePoints = const [];
+  int _multiStopRouteVersion = 0;
 
   DeliveryAddressDetails? _pickupDetails;
   DeliveryAddressDetails? _destinationDetails;
@@ -147,6 +154,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
   BitmapDescriptor? _destinationFlagIcon;
   BitmapDescriptor? _deliveryMotoMarkerIcon;
   BitmapDescriptor? _deliveryCarMarkerIcon;
+  final Map<int, BitmapDescriptor> _stopMarkerIcons = {};
 
   /// Livreurs en ligne autour du point de départ renvoyés par GET /v1/drivers/nearby/deliveries.
   NearbyDeliveryDriversResponseModel? _nearbyDrivers;
@@ -164,6 +172,13 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
   // Contrôleur du bottom sheet coulissant
   late final DraggableScrollableController _sheetController;
   double _currentSheetSize = 0.55;
+
+  bool get _hasDestination =>
+      _destinationLocation != null &&
+      _destinationAddress != null &&
+      _destinationAddress!.trim().isNotEmpty;
+
+  double get _compactSheetSize => _hasDestination ? 0.62 : 0.55;
 
   // Mode de la caméra pour le bouton au-dessus du modal (identique aux courses Seddo)
   DeliveryCameraMode _cameraMode = DeliveryCameraMode.tripOverview;
@@ -1443,13 +1458,19 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
   }
 
   void _onSheetSizeChanged() {
-    if (_sheetController.isAttached) {
-      final size = _sheetController.size;
-      if ((size - _currentSheetSize).abs() > 0.005) {
-        setState(() {
-          _currentSheetSize = size;
-        });
-      }
+    if (!mounted || !_sheetController.isAttached) return;
+    final size = _sheetController.size;
+    if ((size - _currentSheetSize).abs() <= 0.005) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      _currentSheetSize = size;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {
+        _currentSheetSize = size;
+      });
     }
   }
 
@@ -1523,12 +1544,25 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
       carIcon = await MapMarkerHelper.getDeliveryCourierCarMarker();
     } catch (_) {}
 
+    final stopIcons = <int, BitmapDescriptor>{};
+    for (int i = 1; i <= AppConstants.maxDeliveryStops; i++) {
+      try {
+        stopIcons[i] =
+            await MapMarkerHelper.getDeliveryRouteDestinationMarker(stopNumber: i);
+      } catch (_) {}
+    }
+
     if (mounted) {
       setState(() {
         if (pickupIcon != null) _pickupMarkerIcon = pickupIcon;
         if (flagIcon != null) _destinationFlagIcon = flagIcon;
         if (motoIcon != null) _deliveryMotoMarkerIcon = motoIcon;
         if (carIcon != null) _deliveryCarMarkerIcon = carIcon;
+        if (stopIcons.isNotEmpty) {
+          _stopMarkerIcons
+            ..clear()
+            ..addAll(stopIcons);
+        }
         final preferred = _isCurrentDeliveryCar
             ? (_deliveryCarMarkerIcon ?? carIcon)
             : (_deliveryMotoMarkerIcon ?? motoIcon);
@@ -1584,20 +1618,44 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
         ),
       );
 
-      newMarkers.add(
-        Marker(
-          markerId: const MarkerId('delivery_destination_marker'),
-          position: _destinationLocation!,
-          icon: _destinationFlagIcon ??
-              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-          anchor: const Offset(0.5, 1.0),
-          zIndexInt: 12,
-          infoWindow: InfoWindow(
-            title: 'Adresse de livraison',
-            snippet: _destinationAddress ?? '',
+      if (_deliveryStops.length > 1 && !_isOrderTracking) {
+        for (int i = 0; i < _deliveryStops.length; i++) {
+          final stop = _deliveryStops[i];
+          final number = i + 1;
+          newMarkers.add(
+            Marker(
+              markerId: MarkerId('delivery_stop_marker_$number'),
+              position: stop.location,
+              icon: _stopMarkerIcons[number] ??
+                  _destinationFlagIcon ??
+                  BitmapDescriptor.defaultMarkerWithHue(
+                    BitmapDescriptor.hueRed,
+                  ),
+              anchor: const Offset(0.5, 0.95),
+              zIndexInt: 12,
+              infoWindow: InfoWindow(
+                title: 'Arrêt $number',
+                snippet: stop.address,
+              ),
+            ),
+          );
+        }
+      } else {
+        newMarkers.add(
+          Marker(
+            markerId: const MarkerId('delivery_destination_marker'),
+            position: _destinationLocation!,
+            icon: _destinationFlagIcon ??
+                BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            anchor: const Offset(0.5, 1.0),
+            zIndexInt: 12,
+            infoWindow: InfoWindow(
+              title: 'Adresse de livraison',
+              snippet: _destinationAddress ?? '',
+            ),
           ),
-        ),
-      );
+        );
+      }
 
       final effectiveCourierPos = _getEffectiveCourierMarkerPosition();
       if (effectiveCourierPos != null) {
@@ -1630,6 +1688,9 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
           _createdOrder!.plannedPolylinePoints,
           _createdOrder!.plannedTraffic,
         );
+      } else if (_deliveryStops.length > 1 &&
+          _multiStopPolylinePoints.length >= 2) {
+        _setRoutePolyline(_multiStopPolylinePoints, const []);
       } else if (_activeQuote != null &&
           _activeQuote!.polylinePoints.length >= 2) {
         _setRoutePolyline(_activeQuote!.polylinePoints, _activeQuote!.traffic);
@@ -1729,6 +1790,13 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
       if (_courierLocation!.latitude > north) north = _courierLocation!.latitude;
       if (_courierLocation!.longitude < west) west = _courierLocation!.longitude;
       if (_courierLocation!.longitude > east) east = _courierLocation!.longitude;
+    }
+
+    for (final stop in _deliveryStops) {
+      if (stop.location.latitude < south) south = stop.location.latitude;
+      if (stop.location.latitude > north) north = stop.location.latitude;
+      if (stop.location.longitude < west) west = stop.location.longitude;
+      if (stop.location.longitude > east) east = stop.location.longitude;
     }
 
     for (final poly in _polylines) {
@@ -1866,11 +1934,183 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
   void _collapseSheet() {
     if (_sheetController.isAttached) {
       _sheetController.animateTo(
-        0.55,
+        _compactSheetSize,
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
       );
     }
+  }
+
+  void _syncSheetHeightToDestination() {
+    final target = _compactSheetSize;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_sheetController.isAttached &&
+          (_currentSheetSize - target).abs() > 0.01 &&
+          _currentSheetSize < 0.8) {
+        _sheetController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  Future<void> _fetchMultiStopPolyline() async {
+    if (_deliveryStops.length <= 1) {
+      if (_multiStopPolylinePoints.isNotEmpty) {
+        setState(() => _multiStopPolylinePoints = const []);
+        _updateMapMarkers();
+      }
+      return;
+    }
+    final version = ++_multiStopRouteVersion;
+    final waypoints = <LatLng>[
+      _pickupLocation,
+      ..._deliveryStops.map((s) => s.location),
+    ];
+    final legFutures = <Future<RouteDetails>>[];
+    for (int i = 0; i < waypoints.length - 1; i++) {
+      legFutures.add(
+        _routeService.getRoute(
+          origin: waypoints[i],
+          destination: waypoints[i + 1],
+        ),
+      );
+    }
+    try {
+      final legs = await Future.wait(legFutures);
+      if (!mounted || version != _multiStopRouteVersion) return;
+      final combined = <LatLng>[];
+      for (final leg in legs) {
+        for (int idx = 0; idx < leg.polylinePoints.length; idx++) {
+          if (idx == 0 && combined.isNotEmpty) continue;
+          combined.add(leg.polylinePoints[idx]);
+        }
+      }
+      if (combined.length >= 2) {
+        setState(() => _multiStopPolylinePoints = combined);
+        _updateMapMarkers(refitCamera: true);
+      }
+    } catch (_) {}
+  }
+
+  void _syncStopsLocallyAndBloc(List<DeliveryStopPoint> stops) {
+    final capped = stops.take(AppConstants.maxDeliveryStops).toList();
+    setState(() {
+      _deliveryStops = capped;
+      if (capped.isNotEmpty) {
+        _destinationAddress = capped.last.address;
+        _destinationLocation = capped.last.location;
+        _destinationDetails = capped.last.details;
+      }
+    });
+    _deliveryBloc.add(DeliveryStopsSynced(capped));
+    _updateMapMarkers(refitCamera: true);
+    _syncSheetHeightToDestination();
+    if (capped.length > 1) {
+      _fetchMultiStopPolyline();
+    } else {
+      _multiStopPolylinePoints = const [];
+    }
+    _requestDeliveryQuote();
+  }
+
+  Future<void> _openDeliveryItineraryFromBooking() async {
+    if (_destinationLocation == null || _destinationAddress == null) return;
+    final initialStops = _deliveryStops.isNotEmpty
+        ? _deliveryStops
+        : [
+            DeliveryStopPoint(
+              id: 'delivery_stop_0',
+              address: _destinationAddress!,
+              location: _destinationLocation!,
+              details: _destinationDetails,
+            ),
+          ];
+
+    final result = await DeliveryItineraryPage.show(
+      context,
+      pickupLocation: _pickupLocation,
+      pickupAddress: _pickupAddress,
+      destinationLocation: _destinationLocation!,
+      destinationAddress: _destinationAddress!,
+      initialStops: initialStops,
+      placesService: _placesService,
+      backendPolylinePoints: _activeQuote?.polylinePoints,
+      backendTraffic: _activeQuote?.traffic,
+      deliveryBloc: _deliveryBloc,
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _pickupAddress = result.pickupAddress;
+        _pickupLocation = result.pickupLocation;
+        _activeQuote = null;
+      });
+      final updatedStops = result.stops.isNotEmpty
+          ? result.stops
+          : [
+              DeliveryStopPoint(
+                id: 'delivery_stop_0',
+                address: result.destinationAddress,
+                location: result.destinationLocation,
+              ),
+            ];
+      _syncStopsLocallyAndBloc(updatedStops);
+    }
+  }
+
+  Future<void> _onAddStopCardTap({bool forceAdd = false}) async {
+    // Si plusieurs arrêts existent déjà et qu'on touche la carte, ouvrir directement Itinéraire
+    if (!forceAdd && _deliveryStops.length > 1) {
+      await _openDeliveryItineraryFromBooking();
+      return;
+    }
+
+    // Si la limite de 3 adresses est atteinte, ouvrir Itinéraire pour modifier/supprimer
+    if (_deliveryStops.length >= AppConstants.maxDeliveryStops) {
+      await _openDeliveryItineraryFromBooking();
+      return;
+    }
+
+    final result = await DeliveryDestinationSearchModal.show(
+      context,
+      placesService: _placesService,
+      pickupLocation: _pickupLocation,
+      title: 'Ajouter un arrêt',
+    );
+
+    if (result == null || !mounted) return;
+    final newLoc = LatLng(result.latitude, result.longitude);
+    final newAddr =
+        result.mainText.isNotEmpty ? result.mainText : result.fullAddress;
+    final newStop = DeliveryStopPoint(
+      id: 'delivery_stop_${DateTime.now().microsecondsSinceEpoch}',
+      address: newAddr,
+      location: newLoc,
+    );
+
+    final nextStops = List<DeliveryStopPoint>.from(_deliveryStops);
+    if (nextStops.isEmpty &&
+        _destinationLocation != null &&
+        _destinationAddress != null) {
+      nextStops.add(
+        DeliveryStopPoint(
+          id: 'delivery_stop_0',
+          address: _destinationAddress!,
+          location: _destinationLocation!,
+          details: _destinationDetails,
+        ),
+      );
+    }
+    if (nextStops.length < AppConstants.maxDeliveryStops) {
+      nextStops.add(newStop);
+    }
+
+    _syncStopsLocallyAndBloc(nextStops);
+    await _openDeliveryItineraryFromBooking();
   }
 
   Future<void> _chooseDestination() async {
@@ -1881,17 +2121,36 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
     );
 
     if (result != null && mounted) {
-      setState(() {
-        _destinationLocation = LatLng(
-          result.latitude,
-          result.longitude,
+      final loc = LatLng(result.latitude, result.longitude);
+      final addr =
+          result.mainText.isNotEmpty ? result.mainText : result.fullAddress;
+      final updatedStops = List<DeliveryStopPoint>.from(_deliveryStops);
+      if (updatedStops.isEmpty) {
+        updatedStops.add(
+          DeliveryStopPoint(
+            id: 'delivery_stop_0',
+            address: addr,
+            location: loc,
+          ),
         );
-        _destinationAddress = result.mainText.isNotEmpty
-            ? result.mainText
-            : result.fullAddress;
+      } else {
+        updatedStops[updatedStops.length - 1] = updatedStops.last.copyWith(
+          address: addr,
+          location: loc,
+        );
+      }
+      setState(() {
+        _destinationLocation = loc;
+        _destinationAddress = addr;
+        _deliveryStops = updatedStops;
         _activeQuote = null;
       });
+      _deliveryBloc.add(DeliveryStopsSynced(updatedStops));
       _updateMapMarkers(refitCamera: true);
+      _syncSheetHeightToDestination();
+      if (updatedStops.length > 1) {
+        _fetchMultiStopPolyline();
+      }
       _requestDeliveryQuote();
     }
   }
@@ -1948,6 +2207,16 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
       destinationLocation: _destinationLocation,
       initialPickupDetails: _pickupDetails,
       initialDestinationDetails: _destinationDetails,
+      initialStops: _deliveryStops.isNotEmpty
+          ? _deliveryStops
+          : [
+              DeliveryStopPoint(
+                id: 'delivery_stop_0',
+                address: _destinationAddress!,
+                location: _destinationLocation!,
+                details: _destinationDetails,
+              ),
+            ],
       placesService: _placesService,
       deliveryType: _selectedDeliveryType,
       estimatedPrice: estimatedPrice,
@@ -1966,6 +2235,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
         });
         _updateMapMarkers();
         _requestDeliveryQuote();
+      },
+      onStopsUpdated: (updatedStops) {
+        if (!mounted) return;
+        _syncStopsLocallyAndBloc(updatedStops);
       },
       onDetailsUpdated: (pickupDet, destDet) {
         if (!mounted) return;
@@ -2094,8 +2367,10 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
     final screenHeight = mediaQuery.size.height;
     final isMoto = _selectedDeliveryType == 'moto';
 
-    // Progression de l'agrandissement du modal vers la page de détails (de 0.55 à 1.0)
-    final double t = ((_currentSheetSize - 0.55) / 0.45).clamp(0.0, 1.0);
+    // Progression de l'agrandissement du modal vers la page de détails (de _compactSheetSize à 1.0)
+    final double compactSize = _compactSheetSize;
+    final double t =
+        ((_currentSheetSize - compactSize) / (1.0 - compactSize)).clamp(0.0, 1.0);
 
     // Calcul de la position du bouton flottant au-dessus du modal
     final double floatingButtonBottom =
@@ -2402,11 +2677,11 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
           else
             DraggableScrollableSheet(
               controller: _sheetController,
-              initialChildSize: 0.55, // Position de base
-              minChildSize: 0.55, // Verrouillé à la position de base : ne peut pas descendre plus bas
+              initialChildSize: compactSize, // Position de base adaptative (0.55 sans destination, 0.62 avec destination)
+              minChildSize: compactSize, // Verrouillé à la position de base : pas d'espace vide inutile
               maxChildSize: 1.0,
               snap: true,
-              snapSizes: const [0.55, 1.0],
+              snapSizes: [compactSize, 1.0],
             builder: (context, scrollController) {
               final bottomPadding = MediaQuery.of(context).padding.bottom;
 
@@ -2780,6 +3055,36 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
                               ],
                             ),
                           ),
+
+                          // 3b. Carte "Ajouter un arrêt" dans ENVOYER UN COLIS (visible uniquement après choix de la destination)
+                          if (t <= 0.3 &&
+                              _destinationLocation != null &&
+                              _destinationAddress != null &&
+                              _destinationAddress!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 18),
+                              child: RideAddStopCard(
+                                stops: _deliveryStops.length > 1
+                                    ? _deliveryStops
+                                        .map(
+                                          (s) => PlaceSearchResult(
+                                            id: s.id,
+                                            mainText: s.address,
+                                            secondaryText: '',
+                                            fullAddress: s.address,
+                                            latitude: s.location.latitude,
+                                            longitude: s.location.longitude,
+                                          ),
+                                        )
+                                        .toList()
+                                    : const [],
+                                onTap: () => _onAddStopCardTap(forceAdd: false),
+                                onPlusTap: () =>
+                                    _onAddStopCardTap(forceAdd: true),
+                              ),
+                            ),
+                          ],
 
                           // 4. Section "À savoir" visible quand le modal monte
                           if (t > 0.2) ...[

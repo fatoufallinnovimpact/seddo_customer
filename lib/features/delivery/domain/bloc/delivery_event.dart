@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
+import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 
@@ -197,4 +199,62 @@ class DeliveryDriverRatingSubmitted extends DeliveryEvent {
 
   @override
   List<Object?> get props => [deliveryId, rating, comment];
+}
+
+/// Remplace la liste complète des adresses de livraison (jusqu'à 3 adresses max).
+class DeliveryStopsSynced extends DeliveryEvent {
+  final List<DeliveryStopPoint> stops;
+
+  const DeliveryStopsSynced(this.stops);
+
+  @override
+  List<Object?> get props => [stops];
+}
+
+/// Ajoute une adresse de livraison / arrêt (plafonné à 3 adresses max).
+class DeliveryStopAdded extends DeliveryEvent {
+  final DeliveryStopPoint stop;
+
+  const DeliveryStopAdded(this.stop);
+
+  @override
+  List<Object?> get props => [stop];
+}
+
+/// Modifie l'adresse de livraison à l'index donné.
+class DeliveryStopReplaced extends DeliveryEvent {
+  final int index;
+  final DeliveryStopPoint stop;
+
+  const DeliveryStopReplaced({
+    required this.index,
+    required this.stop,
+  });
+
+  @override
+  List<Object?> get props => [index, stop];
+}
+
+/// Supprime l'adresse de livraison à l'index donné.
+class DeliveryStopRemoved extends DeliveryEvent {
+  final int index;
+
+  const DeliveryStopRemoved(this.index);
+
+  @override
+  List<Object?> get props => [index];
+}
+
+/// Met à jour les détails (entrée, appartement, commentaire, contact) d'un arrêt donné.
+class DeliveryStopDetailsUpdated extends DeliveryEvent {
+  final int index;
+  final DeliveryAddressDetails details;
+
+  const DeliveryStopDetailsUpdated({
+    required this.index,
+    required this.details,
+  });
+
+  @override
+  List<Object?> get props => [index, details];
 }

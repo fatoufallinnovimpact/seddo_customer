@@ -4,12 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
-import 'package:seddo/core/utils/map_config.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_bloc.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_destination_search_modal.dart';
-import 'package:seddo/features/home/domain/models/place_search_result.dart';
-import 'package:seddo/features/home/presentation/pages/pickup_map_location_picker_page.dart';
 import 'package:seddo/features/home/presentation/widgets/map_marker_helper.dart';
 import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
@@ -18,33 +16,35 @@ import 'package:seddo/services/map_style_service.dart';
 import 'package:seddo/services/places_service.dart';
 import 'package:seddo/services/route_service.dart';
 
-/// Résultat retourné après modification de l'itinéraire
+/// Résultat retourné après modification de l'itinéraire (mono ou multi-arrêts)
 class DeliveryItineraryResult {
   final String pickupAddress;
   final LatLng pickupLocation;
   final String destinationAddress;
   final LatLng destinationLocation;
+  final List<DeliveryStopPoint> stops;
 
   const DeliveryItineraryResult({
     required this.pickupAddress,
     required this.pickupLocation,
     required this.destinationAddress,
     required this.destinationLocation,
+    this.stops = const [],
   });
 }
 
-/// Page / Affichage plein écran de l'Itinéraire de livraison (conforme à la capture Yango/Seddo) :
-/// - Carte Google Map en fond avec tracé vert de l'itinéraire
-/// - Marqueur de départ : boîte colis noire (squircle)
-/// - Marqueur de destination : badge blanc "1"
-/// - Bouton retour en haut à gauche
-/// - Bouton de recentrage en bas à droite
-/// - Modal inférieur "Itinéraire" avec poignées burger pour modifier chaque adresse et bouton Terminer
+/// Page plein écran de l'Itinéraire de livraison (mono ou multi-arrêts jusqu'à 3 adresses) :
+/// - Carte Google Map avec tracé vert (multi-étapes si > 1 adresse)
+/// - Marqueur de départ : boîte colis noire
+/// - Marqueurs numérotés 1, 2, 3 pour chaque destination/arrêt
+/// - Modal inférieur « Itinéraire » : corbeille (supprimer), menu burger (modifier via recherche),
+///   « + Ajouter un arrêt » (max 3 adresses) et bouton orange « Terminer »
 class DeliveryItineraryPage extends StatefulWidget {
   final LatLng pickupLocation;
   final String pickupAddress;
   final LatLng destinationLocation;
   final String destinationAddress;
+  final List<DeliveryStopPoint>? initialStops;
   final PlacesService? placesService;
   final List<LatLng>? backendPolylinePoints;
   final List<TrafficSegmentModel>? backendTraffic;
@@ -56,6 +56,7 @@ class DeliveryItineraryPage extends StatefulWidget {
     required this.pickupAddress,
     required this.destinationLocation,
     required this.destinationAddress,
+    this.initialStops,
     this.placesService,
     this.backendPolylinePoints,
     this.backendTraffic,
@@ -68,6 +69,7 @@ class DeliveryItineraryPage extends StatefulWidget {
     required String pickupAddress,
     required LatLng destinationLocation,
     required String destinationAddress,
+    List<DeliveryStopPoint>? initialStops,
     PlacesService? placesService,
     List<LatLng>? backendPolylinePoints,
     List<TrafficSegmentModel>? backendTraffic,
@@ -80,6 +82,7 @@ class DeliveryItineraryPage extends StatefulWidget {
           pickupAddress: pickupAddress,
           destinationLocation: destinationLocation,
           destinationAddress: destinationAddress,
+          initialStops: initialStops,
           placesService: placesService,
           backendPolylinePoints: backendPolylinePoints,
           backendTraffic: backendTraffic,
@@ -100,8 +103,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
 
   late LatLng _pickupLocation;
   late String _pickupAddress;
-  late LatLng _destinationLocation;
-  late String _destinationAddress;
+  late List<DeliveryStopPoint> _stops;
   List<LatLng> _backendPolylinePoints = const [];
   List<TrafficSegmentModel> _backendTraffic = const [];
 
@@ -109,7 +111,10 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
   final Set<Polyline> _polylines = {};
 
   BitmapDescriptor? _pickupMarkerIcon;
-  BitmapDescriptor? _destinationMarkerIcon;
+  final Map<int, BitmapDescriptor> _stopMarkerIcons = {};
+  int _routeSeq = 0;
+
+  bool get _canAddMoreStops => _stops.length < AppConstants.maxDeliveryStops;
 
   @override
   void initState() {
@@ -120,8 +125,22 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
 
     _pickupLocation = widget.pickupLocation;
     _pickupAddress = widget.pickupAddress;
-    _destinationLocation = widget.destinationLocation;
-    _destinationAddress = widget.destinationAddress;
+
+    final seededStops = widget.initialStops;
+    if (seededStops != null && seededStops.isNotEmpty) {
+      _stops = List<DeliveryStopPoint>.from(
+        seededStops.take(AppConstants.maxDeliveryStops),
+      );
+    } else {
+      _stops = [
+        DeliveryStopPoint(
+          id: 'delivery_stop_0',
+          address: widget.destinationAddress,
+          location: widget.destinationLocation,
+        ),
+      ];
+    }
+
     _backendPolylinePoints = widget.backendPolylinePoints ??
         widget.deliveryBloc?.state.quote?.polylinePoints ??
         const [];
@@ -135,13 +154,18 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
   Future<void> _loadMarkerIcons() async {
     try {
       final pickupIcon = await MapMarkerHelper.getDeliveryRoutePickupMarker();
-      final destIcon =
-          await MapMarkerHelper.getDeliveryRouteDestinationMarker(stopNumber: 1);
+      final stopIcons = <int, BitmapDescriptor>{};
+      for (int i = 1; i <= AppConstants.maxDeliveryStops; i++) {
+        stopIcons[i] =
+            await MapMarkerHelper.getDeliveryRouteDestinationMarker(stopNumber: i);
+      }
 
       if (mounted) {
         setState(() {
           _pickupMarkerIcon = pickupIcon;
-          _destinationMarkerIcon = destIcon;
+          _stopMarkerIcons
+            ..clear()
+            ..addAll(stopIcons);
         });
         _updateMapData();
       }
@@ -152,7 +176,9 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         if (mounted) {
           setState(() {
             _pickupMarkerIcon = fallbackPickup;
-            _destinationMarkerIcon = fallbackDest;
+            for (int i = 1; i <= AppConstants.maxDeliveryStops; i++) {
+              _stopMarkerIcons[i] = fallbackDest;
+            }
           });
           _updateMapData();
         }
@@ -161,6 +187,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
   }
 
   Future<void> _updateMapData() async {
+    final seq = ++_routeSeq;
     final markers = <Marker>{};
 
     // Marqueur de départ
@@ -178,59 +205,98 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
       ),
     );
 
-    // Marqueur de destination
-    markers.add(
-      Marker(
-        markerId: const MarkerId('itinerary_dest_marker'),
-        position: _destinationLocation,
-        icon: _destinationMarkerIcon ??
-            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-        anchor: const Offset(0.5, 0.95),
-        infoWindow: InfoWindow(
-          title: 'Vers',
-          snippet: _destinationAddress,
+    // Marqueurs numérotés 1, 2, 3 pour chaque arrêt/destination
+    for (int i = 0; i < _stops.length; i++) {
+      final stop = _stops[i];
+      final number = i + 1;
+      markers.add(
+        Marker(
+          markerId: MarkerId('itinerary_stop_marker_$number'),
+          position: stop.location,
+          icon: _stopMarkerIcons[number] ??
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+          anchor: const Offset(0.5, 0.95),
+          zIndexInt: 12,
+          infoWindow: InfoWindow(
+            title: _stops.length > 1 ? 'Arrêt $number' : 'Vers',
+            snippet: stop.address,
+          ),
         ),
-      ),
-    );
+      );
+    }
 
-    // Tracé de l'itinéraire : priorité absolue au polyline + trafic renvoyés par le backend (POST /v1/deliveries/quote)
-    List<LatLng> routePoints = _backendPolylinePoints.length >= 2
-        ? List<LatLng>.from(_backendPolylinePoints)
-        : <LatLng>[_pickupLocation, _destinationLocation];
-    List<TrafficSegmentModel> traffic = List<TrafficSegmentModel>.from(_backendTraffic);
+    List<LatLng> routePoints = [];
+    List<TrafficSegmentModel> traffic = [];
 
-    if (_backendPolylinePoints.length < 2) {
-      // Tenter d'obtenir la polyline + trafic directement via l'endpoint devis livraison si BLoC disponible
-      final bloc = widget.deliveryBloc;
-      if (bloc != null) {
-        try {
-          final quote = await bloc.repository.getQuote(
-            pickup: _pickupLocation,
-            dropoff: _destinationLocation,
-            dropoffAddress: _destinationAddress,
-            pickupNote: bloc.state.pickupNote,
-          );
-          if (quote.polylinePoints.length >= 2) {
-            routePoints = quote.polylinePoints;
-            traffic = quote.traffic;
-            _backendPolylinePoints = quote.polylinePoints;
-            _backendTraffic = quote.traffic;
-          }
-        } catch (_) {}
+    if (_stops.length == 1) {
+      // Mono-destination : priorité absolue au polyline + trafic du backend
+      final dest = _stops.first;
+      routePoints = _backendPolylinePoints.length >= 2
+          ? List<LatLng>.from(_backendPolylinePoints)
+          : <LatLng>[_pickupLocation, dest.location];
+      traffic = List<TrafficSegmentModel>.from(_backendTraffic);
+
+      if (_backendPolylinePoints.length < 2) {
+        final bloc = widget.deliveryBloc;
+        if (bloc != null) {
+          try {
+            final quote = await bloc.repository.getQuote(
+              pickup: _pickupLocation,
+              dropoff: dest.location,
+              dropoffAddress: dest.address,
+              pickupNote: bloc.state.pickupNote,
+            );
+            if (quote.polylinePoints.length >= 2) {
+              routePoints = quote.polylinePoints;
+              traffic = quote.traffic;
+              _backendPolylinePoints = quote.polylinePoints;
+              _backendTraffic = quote.traffic;
+            }
+          } catch (_) {}
+        }
+
+        if (routePoints.length <= 2) {
+          try {
+            final routeResult = await _routeService.getRoute(
+              origin: _pickupLocation,
+              destination: dest.location,
+            );
+            if (routeResult.polylinePoints.isNotEmpty) {
+              routePoints = routeResult.polylinePoints;
+            }
+          } catch (_) {}
+        }
       }
-
-      if (routePoints.length <= 2) {
-        try {
-          final routeResult = await _routeService.getRoute(
-            origin: _pickupLocation,
-            destination: _destinationLocation,
-          );
-          if (routeResult.polylinePoints.isNotEmpty) {
-            routePoints = routeResult.polylinePoints;
+    } else if (_stops.length > 1) {
+      // Multi-arrêts : tracé routier segment par segment (Départ -> 1 -> 2 -> 3)
+      final waypoints = <LatLng>[
+        _pickupLocation,
+        ..._stops.map((s) => s.location),
+      ];
+      final legFutures = <Future<RouteDetails>>[];
+      for (int i = 0; i < waypoints.length - 1; i++) {
+        legFutures.add(
+          _routeService.getRoute(
+            origin: waypoints[i],
+            destination: waypoints[i + 1],
+          ),
+        );
+      }
+      try {
+        final legs = await Future.wait(legFutures);
+        for (final leg in legs) {
+          for (int idx = 0; idx < leg.polylinePoints.length; idx++) {
+            if (idx == 0 && routePoints.isNotEmpty) continue;
+            routePoints.add(leg.polylinePoints[idx]);
           }
-        } catch (_) {}
+        }
+      } catch (_) {}
+      if (routePoints.length < 2) {
+        routePoints = waypoints;
       }
     }
+
+    if (!mounted || seq != _routeSeq) return;
 
     final polylines = traffic.isNotEmpty
         ? RideEtaCalculator.buildTrafficPolylines(
@@ -239,48 +305,62 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
             traffic: traffic,
             width: 5,
           )
-        : <Polyline>{
-            Polyline(
-              polylineId: const PolylineId('itinerary_polyline'),
-              points: routePoints,
-              color: AppColors.trafficNormal,
-              width: 5,
-              startCap: Cap.roundCap,
-              endCap: Cap.roundCap,
-              jointType: JointType.round,
-            ),
-          };
+        : routePoints.length >= 2
+            ? <Polyline>{
+                Polyline(
+                  polylineId: const PolylineId('itinerary_polyline'),
+                  points: routePoints,
+                  color: AppColors.trafficNormal,
+                  width: 5,
+                  startCap: Cap.roundCap,
+                  endCap: Cap.roundCap,
+                  jointType: JointType.round,
+                ),
+              }
+            : <Polyline>{};
 
-    if (mounted) {
-      setState(() {
-        _markers.clear();
-        _markers.addAll(markers);
-        _polylines.clear();
-        _polylines.addAll(polylines);
-      });
-      _fitBounds();
-    }
+    setState(() {
+      _markers
+        ..clear()
+        ..addAll(markers);
+      _polylines
+        ..clear()
+        ..addAll(polylines);
+    });
+    _fitBounds();
   }
 
   void _fitBounds() {
     if (_mapController == null) return;
 
-    final southWestLat =
-        math.min(_pickupLocation.latitude, _destinationLocation.latitude);
-    final southWestLng =
-        math.min(_pickupLocation.longitude, _destinationLocation.longitude);
-    final northEastLat =
-        math.max(_pickupLocation.latitude, _destinationLocation.latitude);
-    final northEastLng =
-        math.max(_pickupLocation.longitude, _destinationLocation.longitude);
+    double south = _pickupLocation.latitude;
+    double north = _pickupLocation.latitude;
+    double west = _pickupLocation.longitude;
+    double east = _pickupLocation.longitude;
 
-    final latSpan = northEastLat - southWestLat;
+    for (final stop in _stops) {
+      if (stop.location.latitude < south) south = stop.location.latitude;
+      if (stop.location.latitude > north) north = stop.location.latitude;
+      if (stop.location.longitude < west) west = stop.location.longitude;
+      if (stop.location.longitude > east) east = stop.location.longitude;
+    }
+
+    for (final poly in _polylines) {
+      for (final p in poly.points) {
+        if (p.latitude < south) south = p.latitude;
+        if (p.latitude > north) north = p.latitude;
+        if (p.longitude < west) west = p.longitude;
+        if (p.longitude > east) east = p.longitude;
+      }
+    }
+
+    final latSpan = north - south;
     final adjustedSouth =
-        southWestLat - (latSpan > 0.0001 ? latSpan * 0.45 : 0.005);
+        south - (latSpan > 0.0001 ? latSpan * 0.45 : 0.005);
 
     final bounds = LatLngBounds(
-      southwest: LatLng(adjustedSouth, southWestLng),
-      northeast: LatLng(northEastLat, northEastLng),
+      southwest: LatLng(adjustedSouth, west),
+      northeast: LatLng(north, east),
     );
 
     _mapController!.animateCamera(
@@ -306,51 +386,119 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         _backendPolylinePoints = const [];
         _backendTraffic = const [];
       });
+      final primary = _stops.last;
       widget.deliveryBloc?.add(
         DeliveryQuoteRequested(
           pickup: _pickupLocation,
-          dropoff: _destinationLocation,
-          dropoffAddress: _destinationAddress,
+          dropoff: primary.location,
+          dropoffAddress: primary.address,
         ),
       );
       _updateMapData();
     }
   }
 
-  Future<void> _editDestinationAddress() async {
+  Future<void> _editStopAddress(int index) async {
+    if (index < 0 || index >= _stops.length) return;
     final result = await DeliveryDestinationSearchModal.show(
       context,
       placesService: _placesService,
       pickupLocation: _pickupLocation,
+      title: _stops.length > 1
+          ? 'Modifier l\'arrêt ${index + 1}'
+          : 'Adresse de livraison',
     );
 
     if (result != null && mounted) {
+      final newLoc = LatLng(result.latitude, result.longitude);
+      final newAddr = result.mainText.isNotEmpty
+          ? result.mainText
+          : result.fullAddress;
       setState(() {
-        _destinationLocation = LatLng(result.latitude, result.longitude);
-        _destinationAddress = result.mainText.isNotEmpty
-            ? result.mainText
-            : result.fullAddress;
+        final existing = _stops[index];
+        _stops[index] = existing.copyWith(
+          address: newAddr,
+          location: newLoc,
+          details: existing.details?.copyWith(
+            address: newAddr,
+            location: newLoc,
+          ),
+        );
         _backendPolylinePoints = const [];
         _backendTraffic = const [];
       });
+      widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+      final primary = _stops.last;
       widget.deliveryBloc?.add(
         DeliveryQuoteRequested(
           pickup: _pickupLocation,
-          dropoff: _destinationLocation,
-          dropoffAddress: _destinationAddress,
+          dropoff: primary.location,
+          dropoffAddress: primary.address,
         ),
       );
       _updateMapData();
     }
   }
 
+  Future<void> _addStop() async {
+    if (!_canAddMoreStops) return;
+    final result = await DeliveryDestinationSearchModal.show(
+      context,
+      placesService: _placesService,
+      pickupLocation: _pickupLocation,
+      title: 'Ajouter un arrêt',
+    );
+
+    if (result != null && mounted) {
+      final newLoc = LatLng(result.latitude, result.longitude);
+      final newAddr = result.mainText.isNotEmpty
+          ? result.mainText
+          : result.fullAddress;
+      setState(() {
+        _stops.add(
+          DeliveryStopPoint(
+            id: 'delivery_stop_${DateTime.now().microsecondsSinceEpoch}',
+            address: newAddr,
+            location: newLoc,
+          ),
+        );
+        _backendPolylinePoints = const [];
+        _backendTraffic = const [];
+      });
+      widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+      _updateMapData();
+    }
+  }
+
+  void _removeStop(int index) {
+    if (_stops.length <= 1 || index < 0 || index >= _stops.length) return;
+    setState(() {
+      _stops.removeAt(index);
+      _backendPolylinePoints = const [];
+      _backendTraffic = const [];
+    });
+    widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+    final primary = _stops.last;
+    widget.deliveryBloc?.add(
+      DeliveryQuoteRequested(
+        pickup: _pickupLocation,
+        dropoff: primary.location,
+        dropoffAddress: primary.address,
+      ),
+    );
+    _updateMapData();
+  }
+
   void _finishAndReturn() {
+    widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+    final primary = _stops.last;
     Navigator.of(context).pop(
       DeliveryItineraryResult(
         pickupAddress: _pickupAddress,
         pickupLocation: _pickupLocation,
-        destinationAddress: _destinationAddress,
-        destinationLocation: _destinationLocation,
+        destinationAddress: primary.address,
+        destinationLocation: primary.location,
+        stops: List<DeliveryStopPoint>.unmodifiable(_stops),
       ),
     );
   }
@@ -365,7 +513,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
       backgroundColor: AppColors.white,
       body: Stack(
         children: [
-          // 1. Google Map en plein écran (clipped vers le bas pour masquer le logo Google sur Android)
+          // 1. Google Map en plein écran
           Positioned(
             top: 0,
             left: 0,
@@ -376,9 +524,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                 target: _pickupLocation,
                 zoom: 14.5,
               ),
-              padding: EdgeInsets.only(
-                top: safeTop + 60,
-              ),
+              padding: EdgeInsets.only(top: safeTop + 60),
               onMapCreated: (ctrl) {
                 _mapController = ctrl;
                 MapStyleService.applyStyle(ctrl);
@@ -420,7 +566,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
 
           // 3. Bouton flottant de recentrage au-dessus du modal
           Positioned(
-            bottom: 236,
+            bottom: 290 + (_stops.length - 1) * 56.0,
             right: 16,
             child: Material(
               color: AppColors.white,
@@ -448,6 +594,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
             right: 0,
             bottom: 0,
             child: Container(
+              key: const Key('delivery_itinerary_sheet'),
               decoration: BoxDecoration(
                 color: AppColors.white,
                 borderRadius:
@@ -478,169 +625,50 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                       color: AppColors.slateDark,
                     ),
                   ),
+                  const SizedBox(height: 14),
+
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Ligne 1 : Depuis (Départ)
+                          _buildPickupRow(),
+
+                          // Lignes Arrêts / Destinations numérotées (1..3)
+                          for (int i = 0; i < _stops.length; i++) ...[
+                            const Divider(
+                              height: 12,
+                              thickness: 0.8,
+                              indent: 50,
+                              color: AppColors.slateLightBg,
+                            ),
+                            _buildStopRow(i),
+                          ],
+
+                          const Divider(
+                            height: 12,
+                            thickness: 0.8,
+                            color: AppColors.slateLightBg,
+                          ),
+
+                          // "+ Ajouter un arrêt" (max 3 adresses)
+                          _buildAddStopRow(),
+                        ],
+                      ),
+                    ),
+                  ),
+
                   const SizedBox(height: 16),
-
-                  // Ligne 1 : Depuis (Départ)
-                  InkWell(
-                    onTap: _editPickupAddress,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: AppColors.slateLightBg,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.inventory_2_outlined,
-                              color: AppColors.slateDark,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Depuis',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.neutralPlaceholder,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _pickupAddress,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.slateDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          InkWell(
-                            onTap: _editPickupAddress,
-                            child: const Padding(
-                              padding: EdgeInsets.all(8.0),
-                              child: Icon(
-                                Icons.menu,
-                                color: AppColors.neutralPlaceholder,
-                                size: 22,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const Divider(
-                    height: 14,
-                    thickness: 0.8,
-                    indent: 50,
-                    color: AppColors.slateLightBg,
-                  ),
-
-                  // Ligne 2 : Vers (Destination)
-                  InkWell(
-                    onTap: _editDestinationAddress,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: AppColors.slateLightBg,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '1',
-                              style: GoogleFonts.inter(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.slateDark,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Vers',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.neutralPlaceholder,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _destinationAddress,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.slateDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Bouton croix rouge pour supprimer / changer la destination
-                          InkWell(
-                            onTap: _editDestinationAddress,
-                            child: const Padding(
-                              padding: EdgeInsets.all(6.0),
-                              child: Icon(
-                                Icons.cancel,
-                                color: AppColors.carTaillight,
-                                size: 22,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          // Poignée menu burger
-                          InkWell(
-                            onTap: _editDestinationAddress,
-                            child: const Padding(
-                              padding: EdgeInsets.all(6.0),
-                              child: Icon(
-                                Icons.menu,
-                                color: AppColors.neutralPlaceholder,
-                                size: 22,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
 
                   // Bouton Terminer
                   SizedBox(
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
+                      key: const Key('delivery_itinerary_done_button'),
                       onPressed: _finishAndReturn,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
@@ -664,6 +692,234 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPickupRow() {
+    return InkWell(
+      onTap: _editPickupAddress,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.slateLightBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.inventory_2_outlined,
+                color: AppColors.slateDark,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Depuis',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.neutralPlaceholder,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _pickupAddress,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.slateDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            InkWell(
+              onTap: _editPickupAddress,
+              child: const Padding(
+                padding: EdgeInsets.all(8.0),
+                child: Icon(
+                  Icons.menu,
+                  color: AppColors.neutralPlaceholder,
+                  size: 22,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStopRow(int index) {
+    final stop = _stops[index];
+    final number = index + 1;
+    final canDelete = _stops.length > 1;
+
+    return InkWell(
+      key: Key('delivery_itinerary_stop_row_$index'),
+      onTap: () => _editStopAddress(index),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.slateLightBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '$number',
+                style: GoogleFonts.inter(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.slateDark,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Vers',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.neutralPlaceholder,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    stop.address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.slateDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Corbeille pour supprimer l'arrêt (active si > 1 adresse)
+            InkWell(
+              key: Key('delivery_itinerary_delete_stop_$index'),
+              onTap: canDelete ? () => _removeStop(index) : null,
+              borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+              child: Padding(
+                padding: const EdgeInsets.all(6.0),
+                child: Icon(
+                  Icons.delete_outline_rounded,
+                  color: canDelete
+                      ? AppColors.neutralPlaceholder
+                      : AppColors.neutralPlaceholder.withValues(alpha: 0.35),
+                  size: 22,
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+            // Menu burger à droite -> ouvre le modal de recherche d'arrêt
+            InkWell(
+              key: Key('delivery_itinerary_edit_stop_$index'),
+              onTap: () => _editStopAddress(index),
+              borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+              child: const Padding(
+                padding: EdgeInsets.all(6.0),
+                child: Icon(
+                  Icons.menu_rounded,
+                  color: AppColors.neutralPlaceholder,
+                  size: 22,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAddStopRow() {
+    if (!_canAddMoreStops) {
+      return Padding(
+        key: const Key('delivery_itinerary_max_stops_notice'),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 38,
+              child: Center(
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  size: 20,
+                  color: AppColors.slateMuted,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Maximum ${AppConstants.maxDeliveryStops} adresses atteint',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.slateMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return InkWell(
+      key: const Key('delivery_itinerary_add_stop_button'),
+      onTap: _addStop,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 38,
+              child: Center(
+                child: Icon(
+                  Icons.add_rounded,
+                  color: AppColors.slateDark,
+                  size: 24,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Ajouter un arrêt',
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slateDark,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

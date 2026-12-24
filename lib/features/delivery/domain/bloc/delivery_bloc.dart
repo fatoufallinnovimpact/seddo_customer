@@ -1,10 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:seddo/core/utils/api_error_localizer.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/data/repositories/delivery_repository.dart';
 import 'package:seddo/features/delivery/data/services/delivery_service.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 
 /// BLoC central de la livraison Express Seddo :
@@ -33,6 +35,11 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     on<DeliveryRealtimeStatusReceived>(_onRealtimeStatusReceived);
     on<DeliveryRealtimeRouteReceived>(_onRealtimeRouteReceived);
     on<DeliveryDriverRatingSubmitted>(_onDriverRatingSubmitted);
+    on<DeliveryStopsSynced>(_onStopsSynced);
+    on<DeliveryStopAdded>(_onStopAdded);
+    on<DeliveryStopReplaced>(_onStopReplaced);
+    on<DeliveryStopRemoved>(_onStopRemoved);
+    on<DeliveryStopDetailsUpdated>(_onStopDetailsUpdated);
   }
 
   static bool _isPlaceholderDriverName(String? name) {
@@ -420,5 +427,59 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     );
     DeliveryService.lastCreatedOrder = updated;
     emit(state.copyWith(createdOrder: updated));
+  }
+
+  void _onStopsSynced(
+    DeliveryStopsSynced event,
+    Emitter<DeliveryState> emit,
+  ) {
+    final capped = event.stops.take(AppConstants.maxDeliveryStops).toList();
+    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(capped)));
+  }
+
+  void _onStopAdded(
+    DeliveryStopAdded event,
+    Emitter<DeliveryState> emit,
+  ) {
+    if (!state.canAddMoreStops) return;
+    final next = List<DeliveryStopPoint>.from(state.stops)..add(event.stop);
+    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(next)));
+  }
+
+  void _onStopReplaced(
+    DeliveryStopReplaced event,
+    Emitter<DeliveryState> emit,
+  ) {
+    if (event.index < 0 || event.index >= state.stops.length) return;
+    final next = List<DeliveryStopPoint>.from(state.stops);
+    next[event.index] = event.stop;
+    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(next)));
+  }
+
+  void _onStopRemoved(
+    DeliveryStopRemoved event,
+    Emitter<DeliveryState> emit,
+  ) {
+    if (event.index < 0 || event.index >= state.stops.length) return;
+    final next = List<DeliveryStopPoint>.from(state.stops)
+      ..removeAt(event.index);
+    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(next)));
+  }
+
+  void _onStopDetailsUpdated(
+    DeliveryStopDetailsUpdated event,
+    Emitter<DeliveryState> emit,
+  ) {
+    if (event.index < 0 || event.index >= state.stops.length) return;
+    final next = List<DeliveryStopPoint>.from(state.stops);
+    final existing = next[event.index];
+    next[event.index] = existing.copyWith(
+      address: event.details.address.isNotEmpty
+          ? event.details.address
+          : existing.address,
+      location: event.details.location ?? existing.location,
+      details: event.details,
+    );
+    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(next)));
   }
 }

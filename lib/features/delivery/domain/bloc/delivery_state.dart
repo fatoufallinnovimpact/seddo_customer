@@ -1,7 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_model.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 
 class DeliveryState extends Equatable {
   final bool isLoadingQuote;
@@ -9,6 +11,9 @@ class DeliveryState extends Equatable {
   final NearbyDeliveryDriversResponseModel? nearbyDrivers;
   final String? quoteError;
   final String? quoteErrorCode;
+
+  /// Liste ordonnée des adresses de livraison (1..3 max : Destination 1, 2, 3)
+  final List<DeliveryStopPoint> stops;
 
   /// 'moto' (EXPRESS / ANY) | 'cargo' (EXPRESS_CAR / CAR)
   final String selectedCategory;
@@ -35,6 +40,7 @@ class DeliveryState extends Equatable {
     this.nearbyDrivers,
     this.quoteError,
     this.quoteErrorCode,
+    this.stops = const [],
     this.selectedCategory = 'moto',
     this.selectedDelay = 'ASAP',
     this.insulatedBag = false,
@@ -53,6 +59,12 @@ class DeliveryState extends Equatable {
   /// Option active du devis correspondant à la catégorie choisie
   DeliveryOptionModel? get activeOption => quote?.optionFor(selectedCategory);
 
+  int get maxStops => AppConstants.maxDeliveryStops;
+
+  bool get canAddMoreStops => stops.length < maxStops;
+
+  bool get hasMultipleStops => stops.length > 1;
+
   DeliveryState copyWith({
     bool? isLoadingQuote,
     DeliveryQuoteModel? quote,
@@ -61,6 +73,7 @@ class DeliveryState extends Equatable {
     String? quoteError,
     String? quoteErrorCode,
     bool clearQuoteError = false,
+    List<DeliveryStopPoint>? stops,
     String? selectedCategory,
     String? selectedDelay,
     bool? insulatedBag,
@@ -86,6 +99,7 @@ class DeliveryState extends Equatable {
       quoteError: clearQuoteError ? null : (quoteError ?? this.quoteError),
       quoteErrorCode:
           clearQuoteError ? null : (quoteErrorCode ?? this.quoteErrorCode),
+      stops: stops ?? this.stops,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       selectedDelay: selectedDelay ?? this.selectedDelay,
       insulatedBag: insulatedBag ?? this.insulatedBag,
@@ -114,6 +128,7 @@ class DeliveryState extends Equatable {
         nearbyDrivers,
         quoteError,
         quoteErrorCode,
+        stops,
         selectedCategory,
         selectedDelay,
         insulatedBag,

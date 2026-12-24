@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -13,18 +15,24 @@ import 'package:seddo/features/auth/data/models/user_model.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
 import 'package:seddo/features/home/data/services/user_location_storage.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
+import 'package:seddo/features/home/presentation/widgets/destination_search_bottom_sheet.dart';
 import 'package:seddo/features/ride/data/models/nearby_drivers_response_model.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
 import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
+import 'package:seddo/features/ride/domain/bloc/ride_stops_bloc.dart';
+import 'package:seddo/features/ride/domain/bloc/ride_stops_event.dart';
+import 'package:seddo/features/ride/domain/bloc/ride_stops_state.dart';
 import 'package:seddo/features/ride/presentation/pages/driver_approaching_page.dart';
 import 'package:seddo/features/ride/presentation/pages/driver_search_page.dart';
 import 'package:seddo/services/realtime_service.dart';
 import 'package:seddo/features/home/presentation/widgets/map_marker_helper.dart';
 import 'package:seddo/features/ride/presentation/widgets/orange_money_payment_sheet.dart';
 import 'package:seddo/features/ride/presentation/widgets/pickup_landmark_sheet.dart';
+import 'package:seddo/features/ride/presentation/widgets/ride_add_stop_card.dart';
+import 'package:seddo/features/ride/presentation/widgets/ride_itinerary_stops_sheet.dart';
 import 'package:seddo/features/ride/presentation/widgets/ride_map_camera_toggle_button.dart';
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
@@ -71,11 +79,14 @@ class RideBookingPage extends StatefulWidget {
 class _RideBookingPageState extends State<RideBookingPage>
     with SingleTickerProviderStateMixin {
   late final RideService _rideService;
+  late final RouteService _routeService;
+  late final RideStopsBloc _stopsBloc;
   GoogleMapController? _mapController;
 
   BitmapDescriptor? _pickupBadgeIcon;
   BitmapDescriptor? _destSquareIcon;
   BitmapDescriptor? _carMarkerIcon;
+  final Map<int, BitmapDescriptor> _stopMarkerIcons = {};
   List<NearbyCarModel> _nearbyCars = [];
 
   List<LatLng> _polylinePoints = [];
@@ -84,6 +95,7 @@ class _RideBookingPageState extends State<RideBookingPage>
   bool _isOfflinePriceError = false;
   double _distanceKm = 5.0;
   int _durationMinutes = 15;
+  int _routeRequestVersion = 0;
   String? _zoneName;
 
   RideType _selectedRideType = RideType.eco;
@@ -95,6 +107,10 @@ class _RideBookingPageState extends State<RideBookingPage>
   bool _isOrderingRide = false;
 
   late PlaceSearchResult _departure;
+  late PlaceSearchResult _lastQuotedDestination;
+  List<PlaceSearchResult> _lastRoutedStops = const [];
+
+  PlaceSearchResult get _activeDestination => _stopsBloc.state.destination;
 
   final GlobalKey _bottomSheetKey = GlobalKey();
   double _bottomSheetHeight = 440.0;
@@ -110,6 +126,12 @@ class _RideBookingPageState extends State<RideBookingPage>
     RideService.clearActiveRideData();
     RealtimeService().clearLastRideStatus();
     _departure = widget.departure;
+    _lastQuotedDestination = widget.destination;
+    _routeService = widget.routeService ?? RouteService();
+    _stopsBloc = RideStopsBloc(
+      departure: _departure,
+      destination: widget.destination,
+    );
     _sanitizeAndResolveDeparture();
 
     _sheetAnimController = AnimationController(
@@ -210,6 +232,7 @@ class _RideBookingPageState extends State<RideBookingPage>
   @override
   void dispose() {
     PaymentMethodsService().selectedCodeNotifier.removeListener(_onPaymentMethodCodeChanged);
+    _stopsBloc.close();
     _sheetAnimController.dispose();
     _mapController?.dispose();
     super.dispose();
@@ -250,6 +273,7 @@ class _RideBookingPageState extends State<RideBookingPage>
         longitude: _departure.longitude,
         category: 'pickup',
       );
+      _stopsBloc.add(RideStopsDepartureUpdated(_departure));
     }
 
     if (!UserLocationStorage.isStreetLevelAddress(_departure.mainText)) {
@@ -276,6 +300,7 @@ class _RideBookingPageState extends State<RideBookingPage>
               category: 'pickup',
             );
           });
+          _stopsBloc.add(RideStopsDepartureUpdated(_departure));
         }
       }).catchError((_) {});
     }
@@ -358,12 +383,19 @@ class _RideBookingPageState extends State<RideBookingPage>
     final pickup = await MapMarkerHelper.getDeparturePinMarker();
     final dest = await MapMarkerHelper.getDestinationPinMarker();
     final car = await MapMarkerHelper.get3DCarMarker();
+    final stopIcons = <int, BitmapDescriptor>{};
+    for (int i = 1; i <= AppConstants.maxRideStops; i++) {
+      stopIcons[i] = await MapMarkerHelper.getNumberedStopMarker(i);
+    }
 
     if (mounted) {
       setState(() {
         _pickupBadgeIcon = pickup;
         _destSquareIcon = dest;
         _carMarkerIcon = car;
+        _stopMarkerIcons
+          ..clear()
+          ..addAll(stopIcons);
       });
     }
   }
@@ -396,7 +428,9 @@ class _RideBookingPageState extends State<RideBookingPage>
     } catch (_) {}
   }
 
-  Future<void> _fetchRoute() async {
+  Future<void> _fetchRoute({bool preserveMultiStopPolyline = false}) async {
+    final requestVersion = ++_routeRequestVersion;
+    final destination = _activeDestination;
     setState(() {
       _isLoadingRoute = true;
     });
@@ -405,14 +439,14 @@ class _RideBookingPageState extends State<RideBookingPage>
     try {
       quote = await _rideService.getQuote(
         departure: _departure,
-        destination: widget.destination,
+        destination: destination,
         pickupNote: _pickupLandmark,
       );
     } catch (_) {
       quote = null;
     }
 
-    if (!mounted) return;
+    if (!mounted || requestVersion != _routeRequestVersion) return;
 
     if (quote != null) {
       // 1. Live quote received from API with exact road polyline & official pricing
@@ -466,12 +500,14 @@ class _RideBookingPageState extends State<RideBookingPage>
       final quoteZone = quote.zone;
 
       setState(() {
-        if (decodedPoints.isNotEmpty) {
-          _polylinePoints = decodedPoints;
+        if (!preserveMultiStopPolyline) {
+          if (decodedPoints.isNotEmpty) {
+            _polylinePoints = decodedPoints;
+          }
+          _traffic = quoteTraffic;
+          _distanceKm = distanceKm;
+          _durationMinutes = durationMins;
         }
-        _traffic = quoteTraffic;
-        _distanceKm = distanceKm;
-        _durationMinutes = durationMins;
         _zoneName = quoteZone;
         _ecoOption = RideOptionModel(
           type: RideType.eco,
@@ -524,9 +560,11 @@ class _RideBookingPageState extends State<RideBookingPage>
       final ecoFare = ((1500 + (_distanceKm * 250)) / 100).round() * 100;
       final confortFare = ((2200 + (_distanceKm * 325)) / 100).round() * 100;
 
-      if (!mounted) return;
+      if (!mounted || requestVersion != _routeRequestVersion) return;
       setState(() {
-        _polylinePoints = [];
+        if (!preserveMultiStopPolyline) {
+          _polylinePoints = [];
+        }
         if (isTest || isOnline) {
           _ecoOption = _ecoOption.copyWith(price: ecoFare.clamp(2000, 25000));
           _confortOption =
@@ -543,48 +581,167 @@ class _RideBookingPageState extends State<RideBookingPage>
     }
   }
 
-  void _fitCameraToBounds() {
-    if (_mapController == null) return;
+  /// Recalcule le tracé routier multi-étapes (Départ -> Arrêts 1..3 -> Destination)
+  /// en attendant le futur endpoint multi-arrêts du backend.
+  Future<void> _refreshRouteForStopsState(
+    RideStopsState stopsState, {
+    bool destinationChanged = false,
+  }) async {
+    if (!stopsState.hasStops) {
+      await _fetchRoute();
+      return;
+    }
 
-    if (_polylinePoints.isNotEmpty) {
-      double south = _departure.latitude;
-      double north = _departure.latitude;
-      double west = _departure.longitude;
-      double east = _departure.longitude;
+    final requestVersion = ++_routeRequestVersion;
+    final waypoints = stopsState.orderedWaypoints;
+    final legFutures = <Future<RouteDetails>>[];
+    for (int i = 0; i < waypoints.length - 1; i++) {
+      final from = waypoints[i];
+      final to = waypoints[i + 1];
+      legFutures.add(
+        _routeService.getRoute(
+          origin: LatLng(from.latitude, from.longitude),
+          destination: LatLng(to.latitude, to.longitude),
+        ),
+      );
+    }
 
-      for (final p in _polylinePoints) {
-        if (p.latitude < south) south = p.latitude;
-        if (p.latitude > north) north = p.latitude;
-        if (p.longitude < west) west = p.longitude;
-        if (p.longitude > east) east = p.longitude;
+    try {
+      final legs = await Future.wait(legFutures);
+      if (!mounted || requestVersion != _routeRequestVersion) return;
+
+      final combinedPoints = <LatLng>[];
+      double totalKm = 0.0;
+      int totalMinutes = 0;
+
+      for (final leg in legs) {
+        totalKm += leg.distanceKm;
+        totalMinutes += leg.durationMinutes;
+        for (int idx = 0; idx < leg.polylinePoints.length; idx++) {
+          if (idx == 0 && combinedPoints.isNotEmpty) continue;
+          combinedPoints.add(leg.polylinePoints[idx]);
+        }
       }
 
-      final bounds = LatLngBounds(
-        southwest: LatLng(south, west),
-        northeast: LatLng(north, east),
-      );
+      final now = DateTime.now();
+      final ecoArrival = now.add(Duration(minutes: totalMinutes + 4));
+      final ecoTimeStr =
+          '${ecoArrival.hour.toString().padLeft(2, '0')}:${ecoArrival.minute.toString().padLeft(2, '0')}';
 
-      _mapController?.animateCamera(
-        CameraUpdate.newLatLngBounds(bounds, 90),
-      );
-    } else {
-      final south = math.min(_departure.latitude, widget.destination.latitude);
-      final north = math.max(_departure.latitude, widget.destination.latitude);
-      final west = math.min(_departure.longitude, widget.destination.longitude);
-      final east = math.max(_departure.longitude, widget.destination.longitude);
+      setState(() {
+        if (combinedPoints.length >= 2) {
+          _polylinePoints = combinedPoints;
+        }
+        _traffic = const [];
+        _distanceKm = double.parse(totalKm.toStringAsFixed(2));
+        _durationMinutes = totalMinutes.clamp(1, 240);
+        _ecoOption = _ecoOption.copyWith(estimatedArrival: ecoTimeStr);
+      });
 
-      final bounds = LatLngBounds(
-        southwest: LatLng(south, west),
-        northeast: LatLng(north, east),
-      );
+      _fitCameraToBounds();
 
-      _mapController?.animateCamera(
-        CameraUpdate.newLatLngBounds(bounds, 90),
-      );
+      if (destinationChanged) {
+        await _fetchRoute(preserveMultiStopPolyline: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        _fitCameraToBounds();
+      }
     }
   }
 
-  Set<Marker> _buildMarkers() {
+  Future<PlaceSearchResult?> _openStopSearchSheet({
+    required String hintText,
+  }) async {
+    final result = await DestinationSearchBottomSheet.show(
+      context,
+      currentUserLocation: LatLng(_departure.latitude, _departure.longitude),
+      initialPickup: _departure.mainText,
+      currentAddressDetails: _departure.secondaryText,
+      placesService: widget.placesService,
+      rideService: _rideService,
+      isStopMode: true,
+      stopHintText: hintText,
+    );
+    return result?.destination;
+  }
+
+  Future<void> _onAddStopCardTap() async {
+    if (_stopsBloc.state.hasStops) {
+      _stopsBloc.add(const RideItinerarySheetOpened());
+      return;
+    }
+    await _onAddAnotherStop();
+  }
+
+  Future<void> _onAddStopPlusTap() async {
+    if (_stopsBloc.state.canAddMoreStops) {
+      await _onAddAnotherStop();
+    } else {
+      _stopsBloc.add(const RideItinerarySheetOpened());
+    }
+  }
+
+  Future<void> _onAddAnotherStop() async {
+    if (!_stopsBloc.state.canAddMoreStops) return;
+    final place = await _openStopSearchSheet(hintText: 'Ajouter un arrêt');
+    if (place != null && mounted) {
+      _stopsBloc.add(RideStopAdded(place));
+    }
+  }
+
+  Future<void> _onEditStop(int index) async {
+    final place = await _openStopSearchSheet(
+      hintText: 'Modifier l\'arrêt ${index + 1}',
+    );
+    if (place != null && mounted) {
+      _stopsBloc.add(RideStopReplaced(index: index, stop: place));
+    }
+  }
+
+  Future<void> _onEditDestination() async {
+    final place = await _openStopSearchSheet(
+      hintText: 'Modifier la destination',
+    );
+    if (place != null && mounted) {
+      _stopsBloc.add(RideDestinationReplaced(place));
+    }
+  }
+
+  void _fitCameraToBounds() {
+    if (_mapController == null) return;
+
+    final waypoints = _stopsBloc.state.orderedWaypoints;
+    double south = _departure.latitude;
+    double north = _departure.latitude;
+    double west = _departure.longitude;
+    double east = _departure.longitude;
+
+    for (final wp in waypoints) {
+      if (wp.latitude < south) south = wp.latitude;
+      if (wp.latitude > north) north = wp.latitude;
+      if (wp.longitude < west) west = wp.longitude;
+      if (wp.longitude > east) east = wp.longitude;
+    }
+
+    for (final p in _polylinePoints) {
+      if (p.latitude < south) south = p.latitude;
+      if (p.latitude > north) north = p.latitude;
+      if (p.longitude < west) west = p.longitude;
+      if (p.longitude > east) east = p.longitude;
+    }
+
+    final bounds = LatLngBounds(
+      southwest: LatLng(south, west),
+      northeast: LatLng(north, east),
+    );
+
+    _mapController?.animateCamera(
+      CameraUpdate.newLatLngBounds(bounds, 90),
+    );
+  }
+
+  Set<Marker> _buildMarkers(RideStopsState stopsState) {
     final markers = <Marker>{};
 
     // 1. Pickup departure location pin marker
@@ -602,14 +759,36 @@ class _RideBookingPageState extends State<RideBookingPage>
       );
     }
 
+    // 1b. Numbered intermediate stop markers (1, 2, 3)
+    for (int i = 0; i < stopsState.stops.length; i++) {
+      final stop = stopsState.stops[i];
+      final number = i + 1;
+      final icon = _stopMarkerIcons[number];
+      if (icon != null) {
+        markers.add(
+          Marker(
+            markerId: MarkerId('stop_marker_$number'),
+            position: LatLng(stop.latitude, stop.longitude),
+            icon: icon,
+            anchor: const Offset(0.5, 0.5),
+            zIndexInt: 12,
+            infoWindow: InfoWindow(
+              title: 'Arrêt $number',
+              snippet: stop.mainText,
+            ),
+          ),
+        );
+      }
+    }
+
     // 2. Destination arrival location pin marker
     if (_destSquareIcon != null) {
       markers.add(
         Marker(
           markerId: const MarkerId('dest_marker'),
           position: LatLng(
-            widget.destination.latitude,
-            widget.destination.longitude,
+            stopsState.destination.latitude,
+            stopsState.destination.longitude,
           ),
           icon: _destSquareIcon!,
           anchor: const Offset(0.5, 1.0),
@@ -851,7 +1030,7 @@ class _RideBookingPageState extends State<RideBookingPage>
         SlideRightToLeftRoute(
           page: DriverApproachingPage(
             departure: _departure,
-            destination: widget.destination,
+            destination: _activeDestination,
             rideOption: selectedOption,
             driver: driver,
             polylinePoints: effectivePoints,
@@ -867,7 +1046,7 @@ class _RideBookingPageState extends State<RideBookingPage>
         SlideRightToLeftRoute(
           page: DriverSearchPage(
             departure: _departure,
-            destination: widget.destination,
+            destination: _activeDestination,
             rideOption: selectedOption,
             polylinePoints: effectivePoints,
             traffic: effectiveTraffic,
@@ -1274,343 +1453,463 @@ class _RideBookingPageState extends State<RideBookingPage>
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureBottomSheet());
 
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // 1. Fullscreen Google Map (logo hidden under bottom sheet)
-          GoogleMap(
-            style: MapStyleService.style,
-            initialCameraPosition: CameraPosition(
-              target: LatLng(
-                _departure.latitude,
-                _departure.longitude,
-              ),
-              zoom: 14.5,
-            ),
-            padding: const EdgeInsets.only(top: 80),
-            onMapCreated: (controller) {
-              _mapController = controller;
-              MapStyleService.applyStyle(controller);
-              if (_polylinePoints.isNotEmpty) {
-                _fitCameraToBounds();
+    return BlocProvider<RideStopsBloc>.value(
+      value: _stopsBloc,
+      child: BlocConsumer<RideStopsBloc, RideStopsState>(
+        listenWhen: (previous, current) =>
+            previous.stops != current.stops ||
+            previous.destination != current.destination ||
+            previous.isItinerarySheetOpen != current.isItinerarySheetOpen,
+        listener: (context, stopsState) {
+          if (stopsState.isItinerarySheetOpen && _sheetDragOffset > 0) {
+            setState(() => _sheetDragOffset = 0.0);
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) => _measureBottomSheet());
+
+          final destinationChanged =
+              stopsState.destination != _lastQuotedDestination;
+          final stopsChanged = !listEquals(stopsState.stops, _lastRoutedStops);
+          if (destinationChanged || stopsChanged) {
+            if (destinationChanged) {
+              _lastQuotedDestination = stopsState.destination;
+            }
+            _lastRoutedStops = stopsState.stops;
+            _refreshRouteForStopsState(
+              stopsState,
+              destinationChanged: destinationChanged,
+            );
+          }
+        },
+        builder: (context, stopsState) {
+          final isItineraryOpen = stopsState.isItinerarySheetOpen;
+          final effectiveDragOffset = isItineraryOpen ? 0.0 : _sheetDragOffset;
+
+          return PopScope(
+            canPop: !isItineraryOpen,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && isItineraryOpen) {
+                _stopsBloc.add(const RideItinerarySheetClosed());
               }
             },
-            polylines: _buildPolylines(),
-            markers: _buildMarkers(),
-            buildingsEnabled: false,
-            myLocationEnabled: false,
-            myLocationButtonEnabled: false,
-            zoomControlsEnabled: false,
-            compassEnabled: false,
-            mapToolbarEnabled: false,
-          ),
+            child: Scaffold(
+                backgroundColor: AppColors.white,
+                body: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // 1. Fullscreen Google Map (logo hidden under bottom sheet)
+                    GoogleMap(
+                      style: MapStyleService.style,
+                      initialCameraPosition: CameraPosition(
+                        target: LatLng(
+                          _departure.latitude,
+                          _departure.longitude,
+                        ),
+                        zoom: 14.5,
+                      ),
+                      padding: const EdgeInsets.only(top: 80),
+                      onMapCreated: (controller) {
+                        _mapController = controller;
+                        MapStyleService.applyStyle(controller);
+                        if (_polylinePoints.isNotEmpty) {
+                          _fitCameraToBounds();
+                        }
+                      },
+                      polylines: _buildPolylines(),
+                      markers: _buildMarkers(stopsState),
+                      buildingsEnabled: false,
+                      myLocationEnabled: false,
+                      myLocationButtonEnabled: false,
+                      zoomControlsEnabled: false,
+                      compassEnabled: false,
+                      mapToolbarEnabled: false,
+                    ),
 
-          // 2. Floating Top Bar: Back Button + Destination Pill Badge
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingMd,
-                vertical: AppConstants.spacingSm,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      // Circular Back Button
-                      Container(
-                        width: AppConstants.circularButtonSize,
-                        height: AppConstants.circularButtonSize,
-                        decoration: const BoxDecoration(
-                          color: AppColors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.shadowMarker,
-                              blurRadius: 10,
-                              offset: Offset(0, 3),
+                    // 2. Floating Top Bar: Back Button + Destination Pill Badge
+                    SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppConstants.spacingMd,
+                          vertical: AppConstants.spacingSm,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                // Circular Back Button
+                                Container(
+                                  width: AppConstants.circularButtonSize,
+                                  height: AppConstants.circularButtonSize,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.shadowMarker,
+                                        blurRadius: 10,
+                                        offset: Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: IconButton(
+                                    key: const Key('ride_booking_back_button'),
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: AppColors.textPrimary,
+                                      size: 22,
+                                    ),
+                                    onPressed: () {
+                                      if (isItineraryOpen) {
+                                        _stopsBloc.add(
+                                          const RideItinerarySheetClosed(),
+                                        );
+                                      } else {
+                                        Navigator.of(context).pop();
+                                      }
+                                    },
+                                  ),
+                                ),
+
+                                const SizedBox(width: AppConstants.spacingSm),
+
+                                // Floating destination pill: "Almadies · 18:42 >"
+                                Expanded(
+                                  child: Center(
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: stopsState.hasStops
+                                          ? () => _stopsBloc.add(
+                                                const RideItinerarySheetOpened(),
+                                              )
+                                          : null,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            AppConstants.radiusPill,
+                                          ),
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: AppColors.shadowMarker,
+                                              blurRadius: 10,
+                                              offset: Offset(0, 3),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                stopsState.destination.mainText,
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            Text(
+                                              ' · ${_ecoOption.estimatedArrival} ',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            const Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 18,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
+                            if (_isLoadingRoute)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 8),
+                                child: LinearProgressIndicator(
+                                  color: AppColors.primary,
+                                  backgroundColor: AppColors.transparent,
+                                  minHeight: 2.5,
+                                ),
+                              ),
                           ],
                         ),
-                        child: IconButton(
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: AppColors.textPrimary,
-                            size: 22,
-                          ),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ),
-
-                      const SizedBox(width: AppConstants.spacingSm),
-
-                      // Floating destination pill: "Almadies · 18:42 >"
-                      Expanded(
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.white,
-                              borderRadius: BorderRadius.circular(
-                                AppConstants.radiusPill,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: AppColors.shadowMarker,
-                                  blurRadius: 10,
-                                  offset: Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    widget.destination.mainText,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                Text(
-                                  ' · ${_ecoOption.estimatedArrival} ',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_isLoadingRoute)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: LinearProgressIndicator(
-                        color: AppColors.primary,
-                        backgroundColor: AppColors.transparent,
-                        minHeight: 2.5,
                       ),
                     ),
-                ],
-              ),
-            ),
-          ),
 
-          // 3. Bouton flottant de caméra cyclique (Départ / Arrivée / Trajet complet)
-          Positioned(
-            right: 16,
-            bottom: math.max(
-              14.0,
-              (_bottomSheetHeight - _sheetDragOffset) + 14.0,
-            ),
-            child: RideMapCameraToggleButton(
-              mapControllerGetter: () => _mapController,
-              departureLocation: LatLng(
-                _departure.latitude,
-                _departure.longitude,
-              ),
-              destinationLocation: LatLng(
-                widget.destination.latitude,
-                widget.destination.longitude,
-              ),
-              polylinePoints: _polylinePoints,
-              initialMode: RideMapCameraMode.tripOverview,
-            ),
-          ),
+                    // 3. Bouton flottant de caméra cyclique (Départ / Arrivée / Trajet complet)
+                    Positioned(
+                      right: 16,
+                      bottom: math.max(
+                        14.0,
+                        (_bottomSheetHeight - effectiveDragOffset) + 14.0,
+                      ),
+                      child: RideMapCameraToggleButton(
+                        mapControllerGetter: () => _mapController,
+                        departureLocation: LatLng(
+                          _departure.latitude,
+                          _departure.longitude,
+                        ),
+                        destinationLocation: LatLng(
+                          stopsState.destination.latitude,
+                          stopsState.destination.longitude,
+                        ),
+                        polylinePoints: _polylinePoints,
+                        initialMode: RideMapCameraMode.tripOverview,
+                      ),
+                    ),
 
-          // 4. Modal Sheet avec options de course et prix (Déplaçable vers le bas et le haut)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: -_sheetDragOffset,
-            child: GestureDetector(
-              behavior: HitTestBehavior.deferToChild,
-              onTap: _sheetDragOffset > 20 ? () => _animateSheetTo(0.0) : null,
-              child: Container(
-                key: _bottomSheetKey,
-                decoration: const BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(AppConstants.radiusSheet),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.shadowCardBlack,
-                      blurRadius: 24,
-                      offset: Offset(0, -6),
+                    // 4. Modal Sheet : soit "ITINÉRAIRE" (gestion des arrêts), soit "Choisissez une course"
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: -effectiveDragOffset,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.deferToChild,
+                        onTap: !isItineraryOpen && _sheetDragOffset > 20
+                            ? () => _animateSheetTo(0.0)
+                            : null,
+                        child: Container(
+                          key: _bottomSheetKey,
+                          decoration: const BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(AppConstants.radiusSheet),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.shadowCardBlack,
+                                blurRadius: 24,
+                                offset: Offset(0, -6),
+                              ),
+                            ],
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            AppConstants.spacingMd + 4,
+                            10,
+                            AppConstants.spacingMd + 4,
+                            systemBottom + AppConstants.spacingMd,
+                          ),
+                          child: isItineraryOpen
+                              ? RideItineraryStopsSheet(
+                                  state: stopsState,
+                                  durationMinutes: _durationMinutes,
+                                  onDeleteStop: (index) => _stopsBloc.add(
+                                    RideStopRemoved(index),
+                                  ),
+                                  onEditStop: _onEditStop,
+                                  onDeleteDestination: () => _stopsBloc.add(
+                                    const RideDestinationRemoved(),
+                                  ),
+                                  onEditDestination: _onEditDestination,
+                                  onAddStop: _onAddAnotherStop,
+                                  onDone: () => _stopsBloc.add(
+                                    const RideItinerarySheetClosed(),
+                                  ),
+                                )
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    // Barre de glissement et en-tête déplaçables
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onVerticalDragUpdate: (details) =>
+                                          _onSheetDragUpdate(
+                                        details,
+                                        maxDragOffset,
+                                      ),
+                                      onVerticalDragEnd: (details) =>
+                                          _onSheetDragEnd(
+                                        details,
+                                        maxDragOffset,
+                                      ),
+                                      onTap: () {
+                                        if (_sheetDragOffset > 20) {
+                                          _animateSheetTo(0.0);
+                                        }
+                                      },
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          Center(
+                                            child: Container(
+                                              width: AppConstants
+                                                  .circularIconContainerSize,
+                                              height: 4,
+                                              decoration: BoxDecoration(
+                                                color: AppColors.dragHandle,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                  AppConstants.radiusXs,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 14),
+
+                                          // 1. En-tête tout en haut du modal (centré) : "Choisissez une course" & "Dakar et banlieue"
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  'ride.choose_ride'.tr(),
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.w800,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                    letterSpacing: -0.3,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (_sheetDragOffset > 30) ...[
+                                                const SizedBox(width: 6),
+                                                const Icon(
+                                                  Icons
+                                                      .keyboard_arrow_up_rounded,
+                                                  size: 22,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _zoneName != null &&
+                                                    _zoneName!.isNotEmpty
+                                                ? _zoneName!
+                                                : 'ride.dakar_and_suburbs'.tr(),
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+
+                                    if (_isOfflinePriceError) ...[
+                                      Container(
+                                        margin:
+                                            const EdgeInsets.only(bottom: 12),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.errorLightBg,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: AppColors.errorRed
+                                                .withValues(alpha: 0.3),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.wifi_off_rounded,
+                                              color: AppColors.errorRed,
+                                              size: 20,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                'Mode hors-ligne : la connexion Internet est requise pour calculer le tarif exact.',
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.errorRed,
+                                                ),
+                                              ),
+                                            ),
+                                            TextButton(
+                                              onPressed: _fetchRoute,
+                                              child: Text(
+                                                'Réessayer',
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.errorRed,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+
+                                    // Les 2 cartes de sélection des véhicules (Seddo Éco & Seddo Confort)
+                                    Row(
+                                      children: [
+                                        _buildVehicleCard(
+                                          isEco: true,
+                                          option: _ecoOption,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        _buildVehicleCard(
+                                          isEco: false,
+                                          option: _confortOption,
+                                        ),
+                                      ],
+                                    ),
+
+                                    const SizedBox(height: 12),
+
+                                    // Indication pour le chauffeur ("Comment vous trouver ?")
+                                    _buildDriverLandmarkTile(),
+
+                                    const SizedBox(height: 10),
+
+                                    // Carte "Ajouter un arrêt" (palette neutre gris, noir & blanc)
+                                    RideAddStopCard(
+                                      stops: stopsState.stops,
+                                      onTap: _onAddStopCardTap,
+                                      onPlusTap: _onAddStopPlusTap,
+                                    ),
+
+                                    const SizedBox(height: 14),
+
+                                    // Mode de paiement à gauche + Bouton Commander à droite
+                                    _buildPaymentAndOrderRow(),
+                                  ],
+                                ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                padding: EdgeInsets.fromLTRB(
-                  AppConstants.spacingMd + 4,
-                  10,
-                  AppConstants.spacingMd + 4,
-                  systemBottom + AppConstants.spacingMd,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Barre de glissement et en-tête déplaçables
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onVerticalDragUpdate: (details) =>
-                          _onSheetDragUpdate(details, maxDragOffset),
-                      onVerticalDragEnd: (details) =>
-                          _onSheetDragEnd(details, maxDragOffset),
-                      onTap: () {
-                        if (_sheetDragOffset > 20) {
-                          _animateSheetTo(0.0);
-                        }
-                      },
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: AppConstants.circularIconContainerSize,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: AppColors.dragHandle,
-                                borderRadius: BorderRadius.circular(
-                                  AppConstants.radiusXs,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-
-                          // 1. En-tête tout en haut du modal (centré) : "Choisissez une course" & "Dakar et banlieue"
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'ride.choose_ride'.tr(),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                              ),
-                              if (_sheetDragOffset > 30) ...[
-                                const SizedBox(width: 6),
-                                const Icon(
-                                  Icons.keyboard_arrow_up_rounded,
-                                  size: 22,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _zoneName != null && _zoneName!.isNotEmpty
-                                ? _zoneName!
-                                : 'ride.dakar_and_suburbs'.tr(),
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    if (_isOfflinePriceError) ...[
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: AppColors.errorLightBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.errorRed.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.wifi_off_rounded, color: AppColors.errorRed, size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Mode hors-ligne : la connexion Internet est requise pour calculer le tarif exact.',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.errorRed,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _fetchRoute,
-                              child: Text(
-                                'Réessayer',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.errorRed,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-
-                    // Les 2 cartes de sélection des véhicules (Seddo Éco & Seddo Confort)
-                    Row(
-                      children: [
-                        _buildVehicleCard(isEco: true, option: _ecoOption),
-                        const SizedBox(width: 12),
-                        _buildVehicleCard(isEco: false, option: _confortOption),
-                      ],
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // Indication pour le chauffeur ("Comment vous trouver ?")
-                    _buildDriverLandmarkTile(),
-
-                    const SizedBox(height: 14),
-
-                    // Mode de paiement à gauche + Bouton Commander à droite
-                    _buildPaymentAndOrderRow(),
-                ],
               ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+            );
+        },
+      ),
+    );
   }
 }
 

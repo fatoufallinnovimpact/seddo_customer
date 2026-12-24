@@ -224,8 +224,14 @@ abstract class AppConstants {
   static const double ridePaymentQuickBtnSize = 48.0;
   static const double ridePaymentQuickIconSize = 36.0;
   static const double rideOrderBtnRadius = 16.0;
+  static const int maxRideStops = 3;
+  static const int maxDeliveryStops = 3;
 
   // Shared Icon & Image Assets (Centralized)
+  static const String assetRideAddStopRouteIcon =
+      'assets/icons/ride_add_stop_route.svg';
+  static const String assetRideAddStopPlusIcon =
+      'assets/icons/ride_add_stop_plus.svg';
   static const String assetFlagIcon = 'assets/icons/flag-svgrepo-com.svg';
   static const String assetChatIcon = 'assets/icons/chat-round-svgrepo-com.svg';
   static const String assetSeddoLogoOrange =
