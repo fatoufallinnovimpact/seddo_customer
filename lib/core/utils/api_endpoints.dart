@@ -25,6 +25,11 @@ abstract class ApiEndpoints {
   // Transit v2 endpoints (bus itineraries)
   static String get transitBaseUrl => BaseUrl.transitApi;
   static String get transitFindBus => '$transitBaseUrl/api/v2/transit/find-bus';
+  static const String transitApiKey = String.fromEnvironment(
+    'TRANSIT_API_KEY',
+    defaultValue:
+        '780ea84cda675bacb67e16388fd5ab7a404b3e3f4469c5930e2b5dc117d63bec',
+  );
 
   // Rides endpoints (POST /v1/rides/quote, /v1/rides, GET /v1/rides/current)
   static String get ridesQuote => '$baseUrl/v1/rides/quote';

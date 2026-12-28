@@ -23,15 +23,16 @@ class TransitTripModel {
 
   factory TransitTripModel.fromJson(Map<String, dynamic> json) {
     return TransitTripModel(
-      id: json['id'] ?? 0,
-      tripId: json['tripId'] ?? '',
-      stopId: json['stopId'] ?? '',
-      routeId: json['routeId'] ?? '',
-      serviceId: json['serviceId'] ?? '',
-      tripHeadsign: json['tripHeadsign'] ?? '',
-      tripShortName: json['trip_short_name'] ?? '',
-      directionId: json['directionId'] ?? '',
-      shapeId: json['shapeId'] ?? '',
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      tripId: (json['tripId'] ?? '').toString(),
+      stopId: (json['stopId'] ?? '').toString(),
+      routeId: (json['routeId'] ?? '').toString(),
+      serviceId: (json['serviceId'] ?? '').toString(),
+      tripHeadsign: (json['tripHeadsign'] ?? '').toString(),
+      tripShortName:
+          (json['tripShortName'] ?? json['trip_short_name'] ?? '').toString(),
+      directionId: (json['directionId'] ?? '').toString(),
+      shapeId: (json['shapeId'] ?? '').toString(),
     );
   }
 

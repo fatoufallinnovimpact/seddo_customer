@@ -30,20 +30,24 @@ class TransitStopModel {
 
   // Méthode pour convertir un Map en TransitStopModel
   factory TransitStopModel.fromJson(Map<String, dynamic> json) {
+    double parseCoord(dynamic v) {
+      if (v is num) return v.toDouble();
+      if (v is String) return double.tryParse(v.trim()) ?? 0.0;
+      return 0.0;
+    }
+
     return TransitStopModel(
-      stopId: json['stopId'] ?? '',
-      stopCode: json['stopCode'] ?? '',
-      stopName: json['stopName'] ?? '',
-      stopDesc: json['stopDesc'] ?? '',
-      stopLat: json['stopLat']?.toDouble() ?? 0.0,
-      // Convertit en double
-      stopLon: json['stopLon']?.toDouble() ?? 0.0,
-      // Convertit en double
-      locationType: json['locationType'] ?? 0,
-      parentStation: json['parentStation'] ?? '',
-      stopTimezone: json['stopTimezone'] ?? '',
-      platformCode: json['platformCode'] ?? '',
-      transitType: json['transitType'] ?? '',
+      stopId: (json['stopId'] ?? '').toString(),
+      stopCode: (json['stopCode'] ?? '').toString(),
+      stopName: (json['stopName'] ?? '').toString(),
+      stopDesc: (json['stopDesc'] ?? '').toString(),
+      stopLat: parseCoord(json['stopLat']),
+      stopLon: parseCoord(json['stopLon']),
+      locationType: (json['locationType'] as num?)?.toInt() ?? 0,
+      parentStation: (json['parentStation'] ?? '').toString(),
+      stopTimezone: (json['stopTimezone'] ?? '').toString(),
+      platformCode: (json['platformCode'] ?? '').toString(),
+      transitType: (json['transitType'] ?? '').toString(),
       line: '',
       isMixt: false,
     );

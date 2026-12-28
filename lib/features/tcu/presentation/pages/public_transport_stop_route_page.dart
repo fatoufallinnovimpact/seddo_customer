@@ -235,7 +235,7 @@ class _PublicTransportStopRoutePageState
   }
 
   Set<Marker> _buildMarkers() {
-    return {
+    final markers = <Marker>{
       Marker(
         markerId: const MarkerId('user_location'),
         position: _currentUserPos,
@@ -266,6 +266,29 @@ class _PublicTransportStopRoutePageState
         ),
       ),
     };
+
+    // Marqueurs des arrêts intermédiaires du bus (legs[].intermediateStops) sur la carte
+    for (int i = 0; i < widget.routeOption.intermediateStops.length; i++) {
+      final stop = widget.routeOption.intermediateStops[i];
+      if (stop.latitude == 0.0 && stop.longitude == 0.0) continue;
+      final isSameAsBoarding =
+          (stop.latitude - _stopPos.latitude).abs() < 0.0001 &&
+              (stop.longitude - _stopPos.longitude).abs() < 0.0001;
+      if (isSameAsBoarding) continue;
+      markers.add(
+        Marker(
+          markerId: MarkerId('bus_intermediate_stop_${stop.id}_$i'),
+          position: stop.coordinates,
+          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+          infoWindow: InfoWindow(
+            title: stop.name,
+            snippet: widget.routeOption.lineCode,
+          ),
+        ),
+      );
+    }
+
+    return markers;
   }
 
   Set<Polyline> _buildPolylines() {
@@ -320,6 +343,23 @@ class _PublicTransportStopRoutePageState
                   PatternItem.dot,
                   PatternItem.gap(8.0),
                 ],
+        ),
+      );
+    }
+
+    // 3. Aperçu du trajet bus reliant les arrêts intermédiaires (legs[].intermediateStops)
+    if (widget.routeOption.intermediateStops.length >= 2) {
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('bus_stops_route'),
+          points: widget.routeOption.intermediateStops
+              .map((s) => s.coordinates)
+              .toList(),
+          color: widget.routeOption.typeColor.withValues(alpha: 0.8),
+          width: 5,
+          jointType: JointType.round,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
         ),
       );
     }

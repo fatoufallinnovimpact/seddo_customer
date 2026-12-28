@@ -32,48 +32,58 @@ class ItineraireLegModel {
 
   factory ItineraireLegModel.fromJson(Map<String, dynamic> json) {
     return ItineraireLegModel(
-      trip:
-          json['trip'] != null ? TransitTripModel.fromJson(json['trip']) : null,
-      route:
-          json['route'] != null ? TransitRoute.fromJson(json['route']) : null,
-      stopStart:
-          json['stopStart'] != null
-              ? TransitStopModel.fromJson(json['stopStart'])
-              : null,
-      stopEnd:
-          json['stopEnd'] != null
-              ? TransitStopModel.fromJson(json['stopEnd'])
-              : null,
-      departureStopTime:
-          json['departureStopTime'] != null
-              ? TransitStopTimeModel.fromJson(json['departureStopTime'])
-              : null,
-      destinationStopTime:
-          json['destinationStopTime'] != null
-              ? TransitStopTimeModel.fromJson(json['destinationStopTime'])
-              : null,
-      intermediateStops:
-          json['intermediateStops'] != null
-              ? (json['intermediateStops'] as List)
-                  .map(
-                    (e) => TransitResponseInterModel.fromJson({
-                      'stop': e['stop'],
-                      'stopTime': e['stopTime'],
-                    }),
-                  )
-                  .toList()
-              : [],
+      trip: json['trip'] is Map
+          ? TransitTripModel.fromJson(
+              Map<String, dynamic>.from(json['trip'] as Map),
+            )
+          : null,
+      route: json['route'] is Map
+          ? TransitRoute.fromJson(
+              Map<String, dynamic>.from(json['route'] as Map),
+            )
+          : null,
+      stopStart: json['stopStart'] is Map
+          ? TransitStopModel.fromJson(
+              Map<String, dynamic>.from(json['stopStart'] as Map),
+            )
+          : null,
+      stopEnd: json['stopEnd'] is Map
+          ? TransitStopModel.fromJson(
+              Map<String, dynamic>.from(json['stopEnd'] as Map),
+            )
+          : null,
+      departureStopTime: json['departureStopTime'] is Map
+          ? TransitStopTimeModel.fromJson(
+              Map<String, dynamic>.from(json['departureStopTime'] as Map),
+            )
+          : null,
+      destinationStopTime: json['destinationStopTime'] is Map
+          ? TransitStopTimeModel.fromJson(
+              Map<String, dynamic>.from(json['destinationStopTime'] as Map),
+            )
+          : null,
+      intermediateStops: json['intermediateStops'] is List
+          ? (json['intermediateStops'] as List)
+              .whereType<Map>()
+              .map(
+                (e) => TransitResponseInterModel.fromJson({
+                  'stop': e['stop'],
+                  'stopTime': e['stopTime'],
+                }),
+              )
+              .toList()
+          : const [],
       walkingDistanceToBoardingStop:
-          (json['walkingDistanceToBoardingStopMeters'] ??
-                  json['walkingDistanceToBoardingStop'] ??
-                  0)
+          ((json['walkingDistanceToBoardingStopMeters'] ??
+                      json['walkingDistanceToBoardingStop'] ??
+                      0) as num)
               .toDouble(),
       walkingDistanceFromAlightingStop:
-          (json['walkingDistanceFromAlightingStopMeters'] ??
-                  json['walkingDistanceFromAlightingStop'] ??
-                  0)
+          ((json['walkingDistanceFromAlightingStopMeters'] ??
+                      json['walkingDistanceFromAlightingStop'] ??
+                      0) as num)
               .toDouble(),
-      trafficDurationSeconds: json['trafficDurationSeconds'],
+      trafficDurationSeconds: (json['trafficDurationSeconds'] as num?)?.toInt(),
     );
   }
 

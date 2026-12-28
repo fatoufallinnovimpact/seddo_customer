@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
@@ -26,6 +27,7 @@ class RouteTimelinePage extends StatelessWidget {
   final void Function(List<TransitFullResponseModel>, Position?)?
       onDepartureTransitUpdated;
   final VoidCallback? onRoutesLoaded;
+  final Dio? dio;
 
   const RouteTimelinePage({
     super.key,
@@ -37,12 +39,13 @@ class RouteTimelinePage extends StatelessWidget {
     this.physics,
     this.onDepartureTransitUpdated,
     this.onRoutesLoaded,
+    this.dio,
   });
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => RouteTimelineBloc()
+      create: (context) => RouteTimelineBloc(dio: dio)
         ..add(
           RouteTimelineInitialized(
             fromPlaceDetails: fromPlaceDetails,
@@ -717,14 +720,36 @@ class _ItineraireTimeline extends StatelessWidget {
           toLon != 0 ? toLon : leg.stopEnd?.stopLon ?? leg.stopStart!.stopLon,
     );
 
-    final lineCode = leg.trip?.routeId.replaceAll('_', ' ') ??
-        leg.route?.routeShortName ??
-        'Bus';
+    final lineCode = leg.busName;
 
     final userLat =
         fromLat != 0 ? fromLat : (currentPosition?.latitude ?? 14.6937);
     final userLon =
         fromLon != 0 ? fromLon : (currentPosition?.longitude ?? -17.4914);
+
+    String formatClock(String? raw) {
+      if (raw == null || raw.trim().isEmpty) return '';
+      final parts = raw.trim().split(':');
+      return parts.length >= 2 ? '${parts[0]}:${parts[1]}' : raw.trim();
+    }
+
+    final intermediateStopModels = <TcuStop>[];
+    for (int idx = 0; idx < leg.intermediateStops.length; idx++) {
+      final stop = leg.intermediateStops[idx].stop;
+      if (stop == null) continue;
+      if (stop.stopLat == 0.0 && stop.stopLon == 0.0) continue;
+      intermediateStopModels.add(
+        TcuStop(
+          id: stop.stopId.isNotEmpty ? stop.stopId : 'inter_stop_$idx',
+          name: stop.stopName.isNotEmpty ? stop.stopName : 'Arrêt ${idx + 1}',
+          walkingDistanceMeters: 0,
+          walkingDurationMinutes: 0,
+          nextArrivalMinutes: 0,
+          latitude: stop.stopLat,
+          longitude: stop.stopLon,
+        ),
+      );
+    }
 
     final routeOption = TcuRouteOption(
       id: 'route_${DateTime.now().millisecondsSinceEpoch}',
@@ -748,6 +773,12 @@ class _ItineraireTimeline extends StatelessWidget {
         LatLng(userLat, userLon),
         LatLng(stopLat, stopLon),
       ],
+      departureTime: formatClock(leg.departureStopTime?.departureTime),
+      arrivalTime: formatClock(
+        leg.destinationStopTime?.arrivalTime ??
+            leg.destinationStopTime?.departureTime,
+      ),
+      intermediateStops: intermediateStopModels,
     );
 
     Navigator.of(context).push(
@@ -1056,9 +1087,7 @@ class _BusCardState extends State<_BusCard> {
                           children: [
                             _InfoRow(
                               label: 'Ligne de bus :',
-                              value:
-                                  leg.trip?.routeId.replaceAll('_', ' ') ??
-                                  '--',
+                              value: leg.busName,
                               bold: true,
                             ),
                             const SizedBox(height: 6),
@@ -1069,6 +1098,18 @@ class _BusCardState extends State<_BusCard> {
                               ),
                               bold: true,
                             ),
+                            if ((leg.destinationStopTime?.arrivalTime ?? '')
+                                .trim()
+                                .isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              _InfoRow(
+                                label: 'Heure d\'arrivée:',
+                                value: _formatTime(
+                                  leg.destinationStopTime?.arrivalTime,
+                                ),
+                                bold: true,
+                              ),
+                            ],
                             if (leg.trafficDurationSeconds != null) ...[
                               const SizedBox(height: 6),
                               _InfoRow(

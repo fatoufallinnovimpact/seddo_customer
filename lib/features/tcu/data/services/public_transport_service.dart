@@ -74,6 +74,7 @@ class PublicTransportService {
         options: Options(
           headers: {
             'accept': '*/*',
+            'X-API-Key': ApiEndpoints.transitApiKey,
             'Content-Type': 'application/json',
           },
           sendTimeout: const Duration(seconds: 10),
@@ -149,6 +150,8 @@ class PublicTransportService {
       final stopEnd = (firstLeg['stopEnd'] as Map<String, dynamic>?) ?? {};
       final departureStopTime =
           (firstLeg['departureStopTime'] as Map<String, dynamic>?) ?? {};
+      final destinationStopTime =
+          (firstLeg['destinationStopTime'] as Map<String, dynamic>?) ?? {};
       final intermediateStops = (firstLeg['intermediateStops'] as List?) ?? [];
 
       // Transit type determination: AFTU, DDD, BRT, TER
@@ -263,13 +266,31 @@ class PublicTransportService {
         longitude: endLon,
       );
 
-      // Real intermediate stops list
+      // Real intermediate stops list (names + coordinates for map)
       final stopsList = <String>[];
-      for (final s in intermediateStops) {
-        if (s is Map<String, dynamic> && s['stop'] is Map<String, dynamic>) {
-          final name = (s['stop']['stopName'] ?? '').toString().trim();
+      final intermediateStopPoints = <TcuStop>[];
+      for (int idx = 0; idx < intermediateStops.length; idx++) {
+        final s = intermediateStops[idx];
+        if (s is Map && s['stop'] is Map) {
+          final stopMap = Map<String, dynamic>.from(s['stop'] as Map);
+          final name = (stopMap['stopName'] ?? '').toString().trim();
+          final sLat = (stopMap['stopLat'] as num?)?.toDouble() ?? 0.0;
+          final sLon = (stopMap['stopLon'] as num?)?.toDouble() ?? 0.0;
           if (name.isNotEmpty && !stopsList.contains(name)) {
             stopsList.add(name);
+          }
+          if (sLat != 0.0 || sLon != 0.0) {
+            intermediateStopPoints.add(
+              TcuStop(
+                id: (stopMap['stopId'] ?? 'inter_${i}_$idx').toString(),
+                name: name.isNotEmpty ? name : 'Arrêt ${idx + 1}',
+                walkingDistanceMeters: 0,
+                walkingDurationMinutes: 0,
+                nextArrivalMinutes: 0,
+                latitude: sLat,
+                longitude: sLon,
+              ),
+            );
           }
         }
       }
@@ -277,6 +298,22 @@ class PublicTransportService {
         stopsList.add(depStop.name);
         stopsList.add(arrStop.name);
       }
+
+      // Format HH:mm from HH:mm:ss
+      String formatClock(String raw) {
+        final trimmed = raw.trim();
+        if (trimmed.isEmpty) return '';
+        final parts = trimmed.split(':');
+        return parts.length >= 2 ? '${parts[0]}:${parts[1]}' : trimmed;
+      }
+
+      final formattedDepTime = formatClock(depTimeStr);
+      final formattedArrTime = formatClock(
+        (destinationStopTime['arrivalTime'] ??
+                destinationStopTime['departureTime'] ??
+                '')
+            .toString(),
+      );
 
       // Real street-aligned walking path to the boarding stop (along streets, not through buildings)
       final walkingPath = <LatLng>[
@@ -300,6 +337,9 @@ class PublicTransportService {
           imagePath: imagePath,
           userOriginCoordinates: LatLng(departureLat, departureLon),
           walkingPathToStop: walkingPath,
+          departureTime: formattedDepTime,
+          arrivalTime: formattedArrTime,
+          intermediateStops: intermediateStopPoints,
         ),
       );
     }

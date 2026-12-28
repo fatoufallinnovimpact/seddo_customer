@@ -6,6 +6,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:seddo/core/utils/api_endpoints.dart';
 import 'package:seddo/core/utils/api_error_localizer.dart';
 
 import '../../../data/models/transit/ItineraireLegModel.dart';
@@ -17,18 +18,27 @@ part 'route_timeline_event.dart';
 part 'route_timeline_state.dart';
 
 class RouteTimelineBloc extends Bloc<RouteTimelineEvent, RouteTimelineState> {
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: "https://transit.innov.sn/api/v2/",
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 40),
-      headers: {"accept": "*/*", "Content-Type": "application/json"},
-    ),
-  );
+  final Dio _dio;
+  final bool _hasCustomDio;
 
   StreamSubscription<Position>? positionStreamSubscription;
 
-  RouteTimelineBloc() : super(const RouteTimelineState()) {
+  RouteTimelineBloc({Dio? dio})
+      : _hasCustomDio = dio != null,
+        _dio = dio ??
+            Dio(
+              BaseOptions(
+                baseUrl: "${ApiEndpoints.transitBaseUrl}/api/v2/",
+                connectTimeout: const Duration(seconds: 15),
+                receiveTimeout: const Duration(seconds: 40),
+                headers: {
+                  "accept": "*/*",
+                  "X-API-Key": ApiEndpoints.transitApiKey,
+                  "Content-Type": "application/json",
+                },
+              ),
+            ),
+        super(const RouteTimelineState()) {
     on<RouteTimelineInitialized>(_onInitialized);
     on<RouteTimelineDepartureDataRequested>(_onDepartureDataRequested);
     on<RouteTimelineCurrentPositionUpdated>(_onCurrentPositionUpdated);
@@ -255,7 +265,7 @@ class RouteTimelineBloc extends Bloc<RouteTimelineEvent, RouteTimelineState> {
     required String date,
     required String time,
   }) async {
-    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (Platform.environment.containsKey('FLUTTER_TEST') && !_hasCustomDio) {
       return [
         ItineraireModel(
           legs: [],
@@ -280,15 +290,26 @@ class RouteTimelineBloc extends Bloc<RouteTimelineEvent, RouteTimelineState> {
         "orderByFrom": true,
       };
 
-      debugPrint('[Transit API] POST transit/find-bus: $body');
-      final response = await _dio.post("transit/find-bus", data: body);
+      debugPrint('[Transit API] POST ${ApiEndpoints.transitFindBus}: $body');
+      final response = await _dio.post(
+        ApiEndpoints.transitFindBus,
+        data: body,
+        options: Options(
+          headers: {
+            "accept": "*/*",
+            "X-API-Key": ApiEndpoints.transitApiKey,
+            "Content-Type": "application/json",
+          },
+        ),
+      );
       debugPrint(
         '[Transit API] Status: ${response.statusCode}, count: ${(response.data as List?)?.length}',
       );
 
       if (response.data != null && response.data is List) {
         return (response.data as List)
-            .map((e) => ItineraireModel.fromJson(e as Map<String, dynamic>))
+            .whereType<Map>()
+            .map((e) => ItineraireModel.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
       return null;

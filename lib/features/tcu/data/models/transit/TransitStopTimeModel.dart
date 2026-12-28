@@ -27,17 +27,23 @@ class TransitStopTimeModel {
 
   factory TransitStopTimeModel.fromJson(Map<String, dynamic> json) {
     return TransitStopTimeModel(
-      id: json['id'] ?? 0,
-      tripId: json['tripId'] ?? '',
-      arrivalTime: json['arrivalTime'] ?? '',
-      departureTime: json['departureTime'] ?? '',
-      stopId: json['stopId'] ?? '',
-      stopSequence: json['stop_sequence'] ?? '',
-      stopHeadsign: json['stopHeadsign'] ?? '',
-      pickupType: json['pickup_type'] ?? '',
-      dropOffType: json['drop_off_type'] ?? '',
-      shapeDistTraveled: json['shape_dist_traveled'] ?? '',
-      timepoint: json['timepoint'] ?? '',
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      tripId: (json['tripId'] ?? '').toString(),
+      arrivalTime: (json['arrivalTime'] ?? '').toString(),
+      departureTime: (json['departureTime'] ?? '').toString(),
+      stopId: (json['stopId'] ?? '').toString(),
+      stopSequence:
+          (json['stopSequence'] ?? json['stop_sequence'] ?? '').toString(),
+      stopHeadsign: (json['stopHeadsign'] ?? '').toString(),
+      pickupType: (json['pickupType'] ?? json['pickup_type'] ?? '').toString(),
+      dropOffType:
+          (json['dropOffType'] ?? json['drop_off_type'] ?? '').toString(),
+      shapeDistTraveled: (json['shapeDistTraveledKm'] ??
+              json['shapeDistTraveled'] ??
+              json['shape_dist_traveled'] ??
+              '')
+          .toString(),
+      timepoint: (json['timepoint'] ?? '').toString(),
     );
   }
 

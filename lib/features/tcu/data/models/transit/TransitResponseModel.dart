@@ -129,15 +129,16 @@ class TransitResponseInterModel {
 
   factory TransitResponseInterModel.fromJson(Map<String, dynamic> json) {
     return TransitResponseInterModel(
-      stopTime:
-          json['stopTime'] != null
-              ? TransitStopTimeModel.fromJson(json['stopTime'])
-              : null,
-
-      stop:
-          json['stopTime'] != null
-              ? TransitStopModel.fromJson(json['stop'])
-              : null,
+      stopTime: json['stopTime'] is Map
+          ? TransitStopTimeModel.fromJson(
+              Map<String, dynamic>.from(json['stopTime'] as Map),
+            )
+          : null,
+      stop: json['stop'] is Map
+          ? TransitStopModel.fromJson(
+              Map<String, dynamic>.from(json['stop'] as Map),
+            )
+          : null,
     );
   }
 

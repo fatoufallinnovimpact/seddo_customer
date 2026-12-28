@@ -1,8 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:seddo/core/utils/api_endpoints.dart';
 import 'package:seddo/features/tcu/data/models/tcu_route_model.dart';
+import 'package:seddo/features/tcu/data/models/transit/PlaceModel.dart';
 import 'package:seddo/features/tcu/data/services/public_transport_service.dart';
+import 'package:seddo/features/tcu/domain/bloc/route_timeline/route_timeline_bloc.dart';
+import 'package:seddo/features/tcu/presentation/pages/RouteTimelinePage.dart';
 
 void main() {
   group('Transit v2 Bus Itinerary API & Parsing Tests', () {
@@ -397,6 +401,286 @@ void main() {
       expect(brtRoute.lineCode, 'B1');
       expect(brtRoute.departureStop.name, 'Station Voie Réservée BRT');
       expect(brtRoute.departureStop.walkingDistanceMeters, 250);
+      expect(aftuRoute.departureTime, '18:33');
+      expect(aftuRoute.arrivalTime, '18:36');
+      expect(aftuRoute.intermediateStops.length, 2);
+    });
+
+    test(
+        'PublicTransportService and RouteTimelineBloc send X-API-Key header and parse route:null payload cleanly',
+        () async {
+      final capturedHeaders = <Map<String, dynamic>>[];
+      final capturedUrls = <String>[];
+
+      final realBossPayload = [
+        {
+          "legs": [
+            {
+              "trip": {
+                "id": 710101,
+                "tripId": "AFTU_67_thiawlene_37",
+                "routeId": "AFTU_67",
+                "serviceId": "FULL",
+                "tripHeadsign": "",
+                "tripShortName": "67",
+                "directionId": "0",
+                "shapeId": "AFTU_67_thiawlene",
+              },
+              "route": null,
+              "stopStart": {
+                "stopId": "A_1452",
+                "stopCode": "",
+                "stopName": "Mermoz, dépôt DDD",
+                "stopLat": 14.705929,
+                "stopLon": -17.478551,
+                "locationType": 0,
+                "transitType": "AFTU",
+              },
+              "stopEnd": {
+                "stopId": "A_927",
+                "stopCode": "",
+                "stopName": "Bataillon du Train",
+                "stopLat": 14.713010,
+                "stopLon": -17.481370,
+                "locationType": 0,
+                "transitType": "AFTU",
+              },
+              "departureStopTime": {
+                "arrivalTime": "18:33:11",
+                "departureTime": "18:33:11",
+                "stopId": "A_1452",
+                "stopSequence": 63,
+                "shapeDistTraveledKm": 28.937,
+              },
+              "destinationStopTime": {
+                "arrivalTime": "18:36:07",
+                "departureTime": "18:36:07",
+                "stopId": "A_927",
+                "stopSequence": 65,
+                "shapeDistTraveledKm": 29.867,
+              },
+              "intermediateStops": [
+                {
+                  "stop": {
+                    "stopId": "A_1452",
+                    "stopName": "Mermoz, dépôt DDD",
+                    "stopLat": 14.705929,
+                    "stopLon": -17.478551,
+                    "transitType": "AFTU",
+                  },
+                  "stopTime": {
+                    "departureTime": "18:33:11",
+                    "stopSequence": 63,
+                  },
+                },
+                {
+                  "stop": {
+                    "stopId": "A_1000",
+                    "stopName": "Cité Keur Gorgui",
+                    "stopLat": 14.709500,
+                    "stopLon": -17.479900,
+                    "transitType": "AFTU",
+                  },
+                  "stopTime": {
+                    "departureTime": "18:34:30",
+                    "stopSequence": 64,
+                  },
+                },
+                {
+                  "stop": {
+                    "stopId": "A_927",
+                    "stopName": "Bataillon du Train",
+                    "stopLat": 14.713010,
+                    "stopLon": -17.481370,
+                    "transitType": "AFTU",
+                  },
+                  "stopTime": {
+                    "arrivalTime": "18:36:07",
+                    "stopSequence": 65,
+                  },
+                },
+              ],
+              "walkingDistanceToBoardingStopMeters": 1933.35,
+              "walkingDistanceFromAlightingStopMeters": 599.24,
+              "trafficDurationSeconds": 176,
+            }
+          ],
+          "totalLegs": 1,
+          "totalTrafficDurationSeconds": 176,
+          "score": 1787.0,
+          "label": "Direct",
+          "direct": true,
+        }
+      ];
+
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            capturedUrls.add(options.uri.toString());
+            capturedHeaders.add(Map<String, dynamic>.from(options.headers));
+            return handler.resolve(
+              Response(
+                requestOptions: options,
+                data: realBossPayload,
+                statusCode: 200,
+              ),
+            );
+          },
+        ),
+      );
+
+      // 1. PublicTransportService
+      final service = PublicTransportService(dio: dio);
+      await service.getRouteOptions(
+        departureLat: 14.6937949,
+        departureLon: -17.4914255,
+        destinationLat: 14.7115399,
+        destinationLon: -17.47601,
+        date: DateTime(2026, 12, 28),
+        time: const TimeOfDay(hour: 18, minute: 32),
+      );
+
+      expect(capturedUrls.first, ApiEndpoints.transitFindBus);
+      expect(capturedHeaders.first['X-API-Key'], ApiEndpoints.transitApiKey);
+
+      // 2. RouteTimelineBloc
+      final bloc = RouteTimelineBloc(dio: dio);
+      bloc.add(
+        RouteTimelineInitialized(
+          fromPlaceDetails: PlaceModel(
+            name: 'Fann Hock',
+            address: 'Fann Hock',
+            latitude: 14.6937949,
+            longitude: -17.4914255,
+          ),
+          toPlaceDetails: PlaceModel(
+            name: 'Liberté 6',
+            address: 'Liberté 6',
+            latitude: 14.7115399,
+            longitude: -17.47601,
+          ),
+          date: '20261228',
+          time: '18:32:00',
+        ),
+      );
+
+      await bloc.stream.firstWhere(
+        (s) => s.status == RouteTimelineStatus.success && !s.departureLoader,
+      );
+
+      expect(capturedUrls.last, ApiEndpoints.transitFindBus);
+      expect(capturedHeaders.last['X-API-Key'], ApiEndpoints.transitApiKey);
+      expect(bloc.state.itineraires.length, 1);
+
+      final leg = bloc.state.itineraires.first.legs.first;
+      expect(leg.busName, 'AFTU 67');
+      expect(leg.stopStart?.stopName, 'Mermoz, dépôt DDD');
+      expect(leg.stopEnd?.stopName, 'Bataillon du Train');
+      expect(leg.departureStopTime?.departureTime, '18:33:11');
+      expect(leg.destinationStopTime?.arrivalTime, '18:36:07');
+      expect(leg.intermediateStops.length, 3);
+      expect(leg.walkingDistanceToBoardingStop, closeTo(1933.35, 0.1));
+
+      await bloc.close();
+    });
+
+    testWidgets(
+        'RouteTimelinePage renders routeId, boarding/alighting stops, departure & arrival times, and walking distance',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            return handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: [
+                  {
+                    "legs": [
+                      {
+                        "trip": {
+                          "id": 710101,
+                          "tripId": "AFTU_67_thiawlene_37",
+                          "routeId": "AFTU_67",
+                          "tripShortName": "67",
+                        },
+                        "route": null,
+                        "stopStart": {
+                          "stopId": "A_1452",
+                          "stopName": "Mermoz, dépôt DDD",
+                          "stopLat": 14.705929,
+                          "stopLon": -17.478551,
+                          "transitType": "AFTU",
+                        },
+                        "stopEnd": {
+                          "stopId": "A_927",
+                          "stopName": "Bataillon du Train",
+                          "stopLat": 14.713010,
+                          "stopLon": -17.481370,
+                          "transitType": "AFTU",
+                        },
+                        "departureStopTime": {
+                          "departureTime": "18:33:11",
+                          "stopSequence": 63,
+                        },
+                        "destinationStopTime": {
+                          "arrivalTime": "18:36:07",
+                          "stopSequence": 65,
+                        },
+                        "intermediateStops": [],
+                        "walkingDistanceToBoardingStopMeters": 1933.35,
+                        "walkingDistanceFromAlightingStopMeters": 599.24,
+                        "trafficDurationSeconds": 176,
+                      }
+                    ],
+                    "totalLegs": 1,
+                    "totalTrafficDurationSeconds": 176,
+                    "direct": true,
+                  }
+                ],
+              ),
+            );
+          },
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RouteTimelinePage(
+              dio: dio,
+              fromPlaceDetails: PlaceModel(
+                name: 'Fann Hock',
+                address: 'Fann Hock',
+                latitude: 14.6937949,
+                longitude: -17.4914255,
+              ),
+              toPlaceDetails: PlaceModel(
+                name: 'Liberté 6',
+                address: 'Liberté 6',
+                latitude: 14.7115399,
+                longitude: -17.47601,
+              ),
+              date: '20261228',
+              time: '18:32:00',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('AFTU 67'), findsWidgets);
+      expect(find.text('Mermoz, dépôt DDD'), findsOneWidget);
+      expect(find.text('Bataillon du Train'), findsOneWidget);
+      expect(find.text('18:33'), findsOneWidget);
+      expect(find.text('18:36'), findsOneWidget);
+      expect(find.textContaining('1.9 km'), findsOneWidget);
     });
   });
 }

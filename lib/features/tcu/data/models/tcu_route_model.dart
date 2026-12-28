@@ -148,6 +148,9 @@ class TcuRouteOption {
   final String imagePath;
   final LatLng userOriginCoordinates;
   final List<LatLng> walkingPathToStop;
+  final String departureTime;
+  final String arrivalTime;
+  final List<TcuStop> intermediateStops;
 
   const TcuRouteOption({
     required this.id,
@@ -163,6 +166,9 @@ class TcuRouteOption {
     required this.imagePath,
     required this.userOriginCoordinates,
     required this.walkingPathToStop,
+    this.departureTime = '',
+    this.arrivalTime = '',
+    this.intermediateStops = const [],
   });
 
   Color get typeColor => type.dotColor;
