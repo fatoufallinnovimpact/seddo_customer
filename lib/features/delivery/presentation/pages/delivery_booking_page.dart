@@ -1037,9 +1037,6 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
         return;
       }
 
-      final now = DateTime.now();
-      final isRecentReroute =
-          now.difference(_lastLiveRouteUpdateTime).inSeconds < 8;
       final isOlderVersion =
           event.version > 0 && event.version < _liveRouteVersion;
 
@@ -1055,9 +1052,7 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
         } else if (event.etaMinutes != null && event.etaMinutes! > 0) {
           _liveEtaMinutes = event.etaMinutes;
         }
-        if (event.remainingPoints.length >= 2 &&
-            !isRecentReroute &&
-            !isOlderVersion) {
+        if (event.remainingPoints.length >= 2 && !isOlderVersion) {
           _liveRoutePoints = List<LatLng>.from(event.remainingPoints);
           _hasBackendLiveRoute = true;
           if (event.traffic.isNotEmpty) {
@@ -1089,8 +1084,9 @@ class _DeliveryBookingPageState extends State<DeliveryBookingPage>
     _wsRouteSub = realtime.rideRouteStream.listen((event) {
       if (!mounted || !_matchesOrderId(event.rideId, orderId)) return;
       if (event.points.length >= 2) {
-        _liveRouteVersion =
-            event.version > 0 ? event.version : (_liveRouteVersion + 1);
+        if (event.version > _liveRouteVersion) {
+          _liveRouteVersion = event.version;
+        }
         _lastLiveRouteUpdateTime = DateTime.now();
         _deliveryBloc.add(
           DeliveryRealtimeRouteReceived(

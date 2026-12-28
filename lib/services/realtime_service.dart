@@ -21,6 +21,34 @@ enum RealtimeConnectionStatus {
   error,
 }
 
+/// Normalise n'importe quel payload Socket.IO (`String` JSON, `List` d'arguments,
+/// `Map<dynamic, dynamic>`, `Map<String, dynamic>`) en `Map<String, dynamic>?`.
+Map<String, dynamic>? _unwrapSocketMap(dynamic raw) {
+  dynamic effective = raw;
+  if (effective is String) {
+    try {
+      effective = jsonDecode(effective);
+    } catch (_) {
+      return null;
+    }
+  }
+  if (effective is List) {
+    if (effective.isEmpty) return null;
+    effective = effective.first;
+    if (effective is String) {
+      try {
+        effective = jsonDecode(effective);
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+  if (effective is Map) {
+    return Map<String, dynamic>.from(effective);
+  }
+  return null;
+}
+
 /// Événement temps réel de statut de course (ride.status)
 class RealtimeRideStatusEvent {
   final String rideId;
@@ -599,18 +627,19 @@ class RealtimeRideEtaEvent {
     this.raw = const {},
   });
 
-  factory RealtimeRideEtaEvent.fromJson(dynamic json) {
-    if (json is! Map<String, dynamic>) {
+  factory RealtimeRideEtaEvent.fromJson(dynamic raw) {
+    final json = _unwrapSocketMap(raw);
+    if (json == null) {
       return const RealtimeRideEtaEvent(
         durationSeconds: 0,
         etaMinutes: 0,
       );
     }
 
-    final rideObj = json['ride'] is Map<String, dynamic>
-        ? json['ride'] as Map<String, dynamic>
-        : (json['data'] is Map<String, dynamic>
-            ? json['data'] as Map<String, dynamic>
+    final rideObj = json['ride'] is Map
+        ? Map<String, dynamic>.from(json['ride'] as Map)
+        : (json['data'] is Map
+            ? Map<String, dynamic>.from(json['data'] as Map)
             : json);
 
     final durS = (rideObj['etaS'] ??
@@ -686,24 +715,25 @@ class RealtimeRideRouteEvent {
     this.raw = const {},
   });
 
-  factory RealtimeRideRouteEvent.fromJson(dynamic json) {
-    if (json is! Map<String, dynamic>) {
+  factory RealtimeRideRouteEvent.fromJson(dynamic raw) {
+    final json = _unwrapSocketMap(raw);
+    if (json == null) {
       return const RealtimeRideRouteEvent(
         polyline: '',
         points: [],
       );
     }
 
-    final rideObj = json['ride'] is Map<String, dynamic>
-        ? json['ride'] as Map<String, dynamic>
-        : (json['data'] is Map<String, dynamic>
-            ? json['data'] as Map<String, dynamic>
+    final rideObj = json['ride'] is Map
+        ? Map<String, dynamic>.from(json['ride'] as Map)
+        : (json['data'] is Map
+            ? Map<String, dynamic>.from(json['data'] as Map)
             : json);
 
-    final routeObj = rideObj['route'] is Map<String, dynamic>
-        ? rideObj['route'] as Map<String, dynamic>
-        : (json['route'] is Map<String, dynamic>
-            ? json['route'] as Map<String, dynamic>
+    final routeObj = rideObj['route'] is Map
+        ? Map<String, dynamic>.from(rideObj['route'] as Map)
+        : (json['route'] is Map
+            ? Map<String, dynamic>.from(json['route'] as Map)
             : rideObj);
 
     final poly = (routeObj['polyline'] ??
@@ -822,8 +852,9 @@ class RealtimePaymentStatusEvent {
     this.raw = const {},
   });
 
-  factory RealtimePaymentStatusEvent.fromJson(dynamic json) {
-    if (json is! Map<String, dynamic>) {
+  factory RealtimePaymentStatusEvent.fromJson(dynamic raw) {
+    final json = _unwrapSocketMap(raw);
+    if (json == null) {
       return const RealtimePaymentStatusEvent(status: '');
     }
 
@@ -867,6 +898,10 @@ class RealtimeService {
   io.Socket? _socket;
   RealtimeConnectionStatus _connectionStatus = RealtimeConnectionStatus.disconnected;
   String? _currentActiveRideId;
+  bool _hasConnectedOnce = false;
+  DateTime? _connectStartedAt;
+  String? _connectedToken;
+  final Set<String> _registeredSocketEvents = <String>{};
 
   // Filtres d'intégrité (PDF pages 3-4-5) :
   // - Ignorer événement si version antérieure
@@ -959,15 +994,6 @@ class RealtimeService {
       return;
     }
 
-    // Si le socket est déjà connecté ou en cours de connexion, on le réutilise sans le détruire
-    if (_socket != null && (_socket!.connected || _connectionStatus == RealtimeConnectionStatus.connecting)) {
-      debugPrint('[RealtimeService] ⚡ Socket déjà connecté ou en cours, réutilisation');
-      if (_currentActiveRideId != null && _currentActiveRideId!.isNotEmpty) {
-        joinRide(_currentActiveRideId!);
-      }
-      return;
-    }
-
     final token = customToken ?? await AuthRepository().getAccessToken();
     if (token == null || token.isEmpty) {
       debugPrint('[RealtimeService] ⚠️ Aucun token disponible pour connecter le WebSocket');
@@ -975,13 +1001,31 @@ class RealtimeService {
       return;
     }
 
+    final sameToken = _connectedToken == null || _connectedToken == token;
+    final isActivelyConnecting =
+        _connectionStatus == RealtimeConnectionStatus.connecting &&
+            _connectStartedAt != null &&
+            DateTime.now().difference(_connectStartedAt!).inSeconds < 8;
+
+    // Si le socket est déjà connecté ou en cours de connexion récente avec le même token, on le réutilise
+    if (_socket != null && sameToken && (_socket!.connected || isActivelyConnecting)) {
+      debugPrint('[RealtimeService] ⚡ Socket déjà connecté ou en cours, réutilisation');
+      if (_socket!.connected && _currentActiveRideId != null && _currentActiveRideId!.isNotEmpty) {
+        joinRide(_currentActiveRideId!);
+      }
+      return;
+    }
+
     final baseUrl = customUrl ?? BaseUrl.current;
+    _connectedToken = token;
+    _connectStartedAt = DateTime.now();
     _setConnectionStatus(RealtimeConnectionStatus.connecting);
 
     debugPrint('[RealtimeService] 🔌 Connexion Socket.IO à $baseUrl (path: /v1/realtime)');
 
     try {
       _socket?.dispose();
+      _registeredSocketEvents.clear();
 
       // Configuration Socket.IO robuste et tolérante aux pannes
       _socket = io.io(
@@ -1022,7 +1066,34 @@ class RealtimeService {
       _socket?.dispose();
       _socket = null;
     } catch (_) {}
+    _registeredSocketEvents.clear();
+    _joinedRoomIds.clear();
+    _lastKnownVersions.clear();
+    _lastLocationTimestamps.clear();
+    _currentActiveRideId = null;
+    _lastRideStatusEvent = null;
+    _hasConnectedOnce = false;
+    _connectStartedAt = null;
+    _connectedToken = null;
     _setConnectionStatus(RealtimeConnectionStatus.disconnected);
+  }
+
+  void _emitJoinForRoom(String rideId) {
+    if (_socket == null || !_socket!.connected || rideId.isEmpty) return;
+    debugPrint('[RealtimeService] 🚪 Rejoindre canal ride:$rideId');
+    _socket?.emit('join', 'ride:$rideId');
+    _socket?.emit('join', {'room': 'ride:$rideId', 'rideId': rideId});
+    _socket?.emit('join', {'room': rideId, 'rideId': rideId});
+    _socket?.emit('join', 'delivery:$rideId');
+    _socket?.emit('join', {'room': 'delivery:$rideId', 'deliveryId': rideId});
+    _socket?.emit('join_ride', {'rideId': rideId});
+    _socket?.emit('joinRide', {'rideId': rideId});
+    _socket?.emit('ride:join', {'rideId': rideId});
+    _socket?.emit('delivery:join', {'deliveryId': rideId, 'rideId': rideId});
+    _socket?.emit('subscribe', {'channel': 'ride:$rideId', 'rideId': rideId});
+    _socket?.emit('subscribe', 'ride:$rideId');
+    _socket?.emit('subscribe', 'delivery:$rideId');
+    _socket?.emit('subscribe', rideId);
   }
 
   /// Rejoint le canal d'une course ou livraison spécifique (ride:{id} / delivery:{id})
@@ -1030,30 +1101,10 @@ class RealtimeService {
     if (rideId.isEmpty) return;
     _currentActiveRideId = rideId;
     _joinedRoomIds.add(rideId);
-    if (!isConnected && !isConnecting) {
-      connect();
-    }
-    void emitJoin() {
-      debugPrint('[RealtimeService] 🚪 Rejoindre canal ride:$rideId');
-      _socket?.emit('join', 'ride:$rideId');
-      _socket?.emit('join', {'room': 'ride:$rideId', 'rideId': rideId});
-      _socket?.emit('join', {'room': rideId, 'rideId': rideId});
-      _socket?.emit('join', 'delivery:$rideId');
-      _socket?.emit('join', {'room': 'delivery:$rideId', 'deliveryId': rideId});
-      _socket?.emit('join_ride', {'rideId': rideId});
-      _socket?.emit('joinRide', {'rideId': rideId});
-      _socket?.emit('ride:join', {'rideId': rideId});
-      _socket?.emit('delivery:join', {'deliveryId': rideId, 'rideId': rideId});
-      _socket?.emit('subscribe', {'channel': 'ride:$rideId', 'rideId': rideId});
-      _socket?.emit('subscribe', 'ride:$rideId');
-      _socket?.emit('subscribe', 'delivery:$rideId');
-      _socket?.emit('subscribe', rideId);
-    }
-
     if (_socket != null && _socket!.connected) {
-      emitJoin();
-    } else {
-      _socket?.once('connect', (_) => emitJoin());
+      _emitJoinForRoom(rideId);
+    } else if (!isConnecting) {
+      connect();
     }
   }
 
@@ -1118,17 +1169,23 @@ class RealtimeService {
 
     // Statuts de connexion
     s.onConnect((_) {
-      debugPrint('[RealtimeService] ✅ Connecté au WebSocket Seddo');
+      final isReconnection = _hasConnectedOnce;
+      _hasConnectedOnce = true;
+      debugPrint(
+        isReconnection
+            ? '[RealtimeService] 🔄 Reconnecté au WebSocket Seddo (onConnect)'
+            : '[RealtimeService] ✅ Connecté au WebSocket Seddo',
+      );
       _setConnectionStatus(RealtimeConnectionStatus.connected);
 
       // Re-rejoindre toutes les rooms actives (courses & livraisons)
       for (final roomId in List<String>.from(_joinedRoomIds)) {
-        joinRide(roomId);
+        _emitJoinForRoom(roomId);
       }
       if (_currentActiveRideId != null &&
           _currentActiveRideId!.isNotEmpty &&
           !_joinedRoomIds.contains(_currentActiveRideId)) {
-        joinRide(_currentActiveRideId!);
+        _emitJoinForRoom(_currentActiveRideId!);
       }
 
       // Re-demander les chauffeurs aux alentours si une position était suivie
@@ -1137,6 +1194,12 @@ class RealtimeService {
           lat: _lastRequestedNearbyPos!.latitude,
           lng: _lastRequestedNearbyPos!.longitude,
         );
+      }
+
+      // En Socket.IO v3/v4, onConnect se déclenche à chaque reconnexion :
+      // notifier immédiatement les écrans actifs pour resynchroniser sans délai
+      if (isReconnection) {
+        _reconnectController.add(null);
       }
     });
 
@@ -1160,12 +1223,12 @@ class RealtimeService {
       _setConnectionStatus(RealtimeConnectionStatus.connected);
 
       for (final roomId in List<String>.from(_joinedRoomIds)) {
-        joinRide(roomId);
+        _emitJoinForRoom(roomId);
       }
       if (_currentActiveRideId != null &&
           _currentActiveRideId!.isNotEmpty &&
           !_joinedRoomIds.contains(_currentActiveRideId)) {
-        joinRide(_currentActiveRideId!);
+        _emitJoinForRoom(_currentActiveRideId!);
       }
       // Notifie les pages de resynchroniser l'état par REST
       _reconnectController.add(null);
@@ -1175,7 +1238,14 @@ class RealtimeService {
       _setConnectionStatus(RealtimeConnectionStatus.reconnecting);
     });
 
-    // Écouteur universel catch-all onAny
+    // Helper d'enregistrement évitant tout double-dispatch avec onAny
+    void onEvent(String eventName, void Function(dynamic) handler) {
+      _registeredSocketEvents.add(eventName);
+      s.on(eventName, handler);
+    }
+
+    // Écouteur universel catch-all onAny : logue tout, mais ne traite que les événements
+    // non déjà pris en charge par un écouteur explicite (zéro double-traitement).
     s.onAny((event, data) {
       final evName = event.toString();
       final lowerEv = evName.toLowerCase();
@@ -1186,236 +1256,246 @@ class RealtimeService {
       } else {
         debugPrint('[RealtimeService] ⚡ Reçu onAny: $evName data=$data');
       }
+      if (_registeredSocketEvents.contains(evName)) {
+        return;
+      }
       _handleAnyEvent(evName, data);
     });
 
     // 1. Statut de la course (ride.status / ride:status, accepted, arrived, etc.)
-    s.on('ride.status', (data) => _handleRideStatus(data));
-    s.on('ride:status', (data) => _handleRideStatus(data));
-    s.on('ride_status', (data) => _handleRideStatus(data));
-    s.on('ride.status_changed', (data) => _dispatchRideStatusFromEvent('ride.status_changed', data));
-    s.on('ride:status_changed', (data) => _dispatchRideStatusFromEvent('ride:status_changed', data));
-    s.on('delivery.status_changed', (data) => _dispatchRideStatusFromEvent('delivery.status_changed', data));
-    s.on('delivery:status_changed', (data) => _dispatchRideStatusFromEvent('delivery:status_changed', data));
-    s.on('ride.driver_cancelled', (data) => _dispatchRideStatusFromEvent('ride.driver_cancelled', data));
-    s.on('delivery.driver_cancelled', (data) => _dispatchRideStatusFromEvent('delivery.driver_cancelled', data));
-    s.on('ride.reassigned', (data) => _dispatchRideStatusFromEvent('ride.reassigned', data));
-    s.on('ride.requeued', (data) => _dispatchRideStatusFromEvent('ride.requeued', data));
-    s.on('driver.unassigned', (data) => _dispatchRideStatusFromEvent('driver.unassigned', data));
-    s.on('delivery.reassigned', (data) => _dispatchRideStatusFromEvent('delivery.reassigned', data));
-    s.on('delivery.requeued', (data) => _dispatchRideStatusFromEvent('delivery.requeued', data));
-    s.on('status', (data) => _handleRideStatus(data));
-    s.on('ride:accepted', (data) => _dispatchRideStatusFromEvent('ride:accepted', data));
-    s.on('ride.accepted', (data) => _dispatchRideStatusFromEvent('ride.accepted', data));
-    s.on('ride_accepted', (data) => _dispatchRideStatusFromEvent('ride_accepted', data));
-    s.on('driver:accepted', (data) => _dispatchRideStatusFromEvent('driver:accepted', data));
-    s.on('driver.accepted', (data) => _dispatchRideStatusFromEvent('driver.accepted', data));
-    s.on('driver_accepted', (data) => _dispatchRideStatusFromEvent('driver_accepted', data));
-    s.on('driver:assigned', (data) => _dispatchRideStatusFromEvent('driver:assigned', data));
-    s.on('driver.assigned', (data) => _dispatchRideStatusFromEvent('driver.assigned', data));
-    s.on('driver_assigned', (data) => _dispatchRideStatusFromEvent('driver_assigned', data));
-    s.on('ride:assigned', (data) => _dispatchRideStatusFromEvent('ride:assigned', data));
-    s.on('ride.assigned', (data) => _dispatchRideStatusFromEvent('ride.assigned', data));
-    s.on('ride_assigned', (data) => _dispatchRideStatusFromEvent('ride_assigned', data));
-    s.on('driver:arrived', (data) => _dispatchRideStatusFromEvent('driver:arrived', data));
-    s.on('driver.arrived', (data) => _dispatchRideStatusFromEvent('driver.arrived', data));
-    s.on('driver_arrived', (data) => _dispatchRideStatusFromEvent('driver_arrived', data));
-    s.on('ride:arrived', (data) => _dispatchRideStatusFromEvent('ride:arrived', data));
-    s.on('ride.arrived', (data) => _dispatchRideStatusFromEvent('ride.arrived', data));
-    s.on('ride_arrived', (data) => _dispatchRideStatusFromEvent('ride_arrived', data));
-    s.on('driver:at_pickup', (data) => _dispatchRideStatusFromEvent('driver:at_pickup', data));
-    s.on('driver.at_pickup', (data) => _dispatchRideStatusFromEvent('driver.at_pickup', data));
-    s.on('driver_at_pickup', (data) => _dispatchRideStatusFromEvent('driver_at_pickup', data));
-    s.on('driver:reached', (data) => _dispatchRideStatusFromEvent('driver:reached', data));
-    s.on('driver.reached', (data) => _dispatchRideStatusFromEvent('driver.reached', data));
-    s.on('driver_reached', (data) => _dispatchRideStatusFromEvent('driver_reached', data));
-    s.on('ride:at_pickup', (data) => _dispatchRideStatusFromEvent('ride:at_pickup', data));
-    s.on('ride.at_pickup', (data) => _dispatchRideStatusFromEvent('ride.at_pickup', data));
-    s.on('ride_at_pickup', (data) => _dispatchRideStatusFromEvent('ride_at_pickup', data));
-    s.on('ride:in_progress', (data) => _dispatchRideStatusFromEvent('ride:in_progress', data));
-    s.on('ride.in_progress', (data) => _dispatchRideStatusFromEvent('ride.in_progress', data));
-    s.on('ride_in_progress', (data) => _dispatchRideStatusFromEvent('ride_in_progress', data));
-    s.on('ride:started', (data) => _dispatchRideStatusFromEvent('ride:started', data));
-    s.on('ride.started', (data) => _dispatchRideStatusFromEvent('ride.started', data));
-    s.on('ride_started', (data) => _dispatchRideStatusFromEvent('ride_started', data));
-    s.on('ride:start', (data) => _dispatchRideStatusFromEvent('ride:start', data));
-    s.on('ride.start', (data) => _dispatchRideStatusFromEvent('ride.start', data));
-    s.on('ride_start', (data) => _dispatchRideStatusFromEvent('ride_start', data));
-    s.on('trip:started', (data) => _dispatchRideStatusFromEvent('trip:started', data));
-    s.on('trip.started', (data) => _dispatchRideStatusFromEvent('trip.started', data));
-    s.on('trip_started', (data) => _dispatchRideStatusFromEvent('trip_started', data));
-    s.on('trip:start', (data) => _dispatchRideStatusFromEvent('trip:start', data));
-    s.on('trip.start', (data) => _dispatchRideStatusFromEvent('trip.start', data));
-    s.on('trip_start', (data) => _dispatchRideStatusFromEvent('trip_start', data));
-    s.on('trip:in_progress', (data) => _dispatchRideStatusFromEvent('trip:in_progress', data));
-    s.on('trip.in_progress', (data) => _dispatchRideStatusFromEvent('trip.in_progress', data));
-    s.on('trip_in_progress', (data) => _dispatchRideStatusFromEvent('trip_in_progress', data));
-    s.on('trip:arrived', (data) => _dispatchRideStatusFromEvent('trip:arrived', data));
-    s.on('trip.arrived', (data) => _dispatchRideStatusFromEvent('trip.arrived', data));
-    s.on('trip_arrived', (data) => _dispatchRideStatusFromEvent('trip_arrived', data));
-    s.on('trip:accepted', (data) => _dispatchRideStatusFromEvent('trip:accepted', data));
-    s.on('trip.accepted', (data) => _dispatchRideStatusFromEvent('trip.accepted', data));
-    s.on('trip_accepted', (data) => _dispatchRideStatusFromEvent('trip_accepted', data));
-    s.on('driver:start', (data) => _dispatchRideStatusFromEvent('driver:start', data));
-    s.on('driver.start', (data) => _dispatchRideStatusFromEvent('driver.start', data));
-    s.on('driver_start', (data) => _dispatchRideStatusFromEvent('driver_start', data));
-    s.on('driver:started', (data) => _dispatchRideStatusFromEvent('driver:started', data));
-    s.on('driver.started', (data) => _dispatchRideStatusFromEvent('driver.started', data));
-    s.on('driver_started', (data) => _dispatchRideStatusFromEvent('driver_started', data));
-    s.on('arrived', (data) => _dispatchRideStatusFromEvent('arrived', data));
-    s.on('accepted', (data) => _dispatchRideStatusFromEvent('accepted', data));
-    s.on('started', (data) => _dispatchRideStatusFromEvent('started', data));
-    s.on('completed', (data) => _dispatchRideStatusFromEvent('completed', data));
-    s.on('trip:completed', (data) => _dispatchRideStatusFromEvent('trip:completed', data));
-    s.on('trip.completed', (data) => _dispatchRideStatusFromEvent('trip.completed', data));
-    s.on('trip_completed', (data) => _dispatchRideStatusFromEvent('trip_completed', data));
-    s.on('ride:completed', (data) => _dispatchRideStatusFromEvent('ride:completed', data));
-    s.on('ride.completed', (data) => _dispatchRideStatusFromEvent('ride.completed', data));
-    s.on('ride:cancelled', (data) => _dispatchRideStatusFromEvent('ride:cancelled', data));
-    s.on('ride.cancelled', (data) => _dispatchRideStatusFromEvent('ride.cancelled', data));
-    s.on('ride_cancelled', (data) => _dispatchRideStatusFromEvent('ride_cancelled', data));
-    s.on('ride:cancel', (data) => _dispatchRideStatusFromEvent('ride:cancel', data));
-    s.on('ride.cancel', (data) => _dispatchRideStatusFromEvent('ride.cancel', data));
-    s.on('driver:cancelled', (data) => _dispatchRideStatusFromEvent('driver:cancelled', data));
-    s.on('driver.cancelled', (data) => _dispatchRideStatusFromEvent('driver.cancelled', data));
-    s.on('driver_cancelled', (data) => _dispatchRideStatusFromEvent('driver_cancelled', data));
-    s.on('driver:cancel', (data) => _dispatchRideStatusFromEvent('driver:cancel', data));
-    s.on('driver.cancel', (data) => _dispatchRideStatusFromEvent('driver.cancel', data));
-    s.on('driver:rejected', (data) => _dispatchRideStatusFromEvent('driver:rejected', data));
-    s.on('driver.rejected', (data) => _dispatchRideStatusFromEvent('driver.rejected', data));
-    s.on('driver:declined', (data) => _dispatchRideStatusFromEvent('driver:declined', data));
-    s.on('driver.declined', (data) => _dispatchRideStatusFromEvent('driver.declined', data));
-    s.on('ride:rejected', (data) => _dispatchRideStatusFromEvent('ride:rejected', data));
-    s.on('ride.rejected', (data) => _dispatchRideStatusFromEvent('ride.rejected', data));
-    s.on('ride:no_driver', (data) => _dispatchRideStatusFromEvent('ride:no_driver', data));
-    s.on('ride.no_driver', (data) => _dispatchRideStatusFromEvent('ride.no_driver', data));
-    s.on('ride_no_driver', (data) => _dispatchRideStatusFromEvent('ride_no_driver', data));
-    s.on('ride:expired', (data) => _dispatchRideStatusFromEvent('ride:expired', data));
-    s.on('ride.expired', (data) => _dispatchRideStatusFromEvent('ride.expired', data));
-    s.on('ride:timeout', (data) => _dispatchRideStatusFromEvent('ride:timeout', data));
-    s.on('ride.timeout', (data) => _dispatchRideStatusFromEvent('ride.timeout', data));
-    s.on('delivery.status', (data) => _handleRideStatus(data));
-    s.on('delivery:status', (data) => _handleRideStatus(data));
-    s.on('delivery.updated', (data) => _handleRideUpdate(data));
-    s.on('delivery:updated', (data) => _handleRideUpdate(data));
-    s.on('delivery.no_driver', (data) => _dispatchRideStatusFromEvent('delivery.no_driver', data));
-    s.on('delivery:no_driver', (data) => _dispatchRideStatusFromEvent('delivery:no_driver', data));
-    s.on('delivery.no_courier', (data) => _dispatchRideStatusFromEvent('delivery.no_courier', data));
-    s.on('delivery:no_courier', (data) => _dispatchRideStatusFromEvent('delivery:no_courier', data));
-    s.on('delivery.cancelled', (data) => _dispatchRideStatusFromEvent('delivery.cancelled', data));
-    s.on('delivery:cancelled', (data) => _dispatchRideStatusFromEvent('delivery:cancelled', data));
-    s.on('delivery.accepted', (data) => _dispatchRideStatusFromEvent('delivery.accepted', data));
-    s.on('delivery:accepted', (data) => _dispatchRideStatusFromEvent('delivery:accepted', data));
-    s.on('delivery.arrived', (data) => _dispatchRideStatusFromEvent('delivery.arrived', data));
-    s.on('delivery:arrived', (data) => _dispatchRideStatusFromEvent('delivery:arrived', data));
-    s.on('delivery.in_progress', (data) => _dispatchRideStatusFromEvent('delivery.in_progress', data));
-    s.on('delivery:in_progress', (data) => _dispatchRideStatusFromEvent('delivery:in_progress', data));
-    s.on('delivery.completed', (data) => _dispatchRideStatusFromEvent('delivery.completed', data));
-    s.on('delivery:completed', (data) => _dispatchRideStatusFromEvent('delivery:completed', data));
-    s.on('no_driver', (data) => _dispatchRideStatusFromEvent('no_driver', data));
-    s.on('no_courier', (data) => _dispatchRideStatusFromEvent('no_courier', data));
+    onEvent('ride.status', (data) => _handleRideStatus(data));
+    onEvent('ride:status', (data) => _handleRideStatus(data));
+    onEvent('ride_status', (data) => _handleRideStatus(data));
+    onEvent('ride.status_changed', (data) => _dispatchRideStatusFromEvent('ride.status_changed', data));
+    onEvent('ride:status_changed', (data) => _dispatchRideStatusFromEvent('ride:status_changed', data));
+    onEvent('delivery.status_changed', (data) => _dispatchRideStatusFromEvent('delivery.status_changed', data));
+    onEvent('delivery:status_changed', (data) => _dispatchRideStatusFromEvent('delivery:status_changed', data));
+    onEvent('ride.driver_cancelled', (data) => _dispatchRideStatusFromEvent('ride.driver_cancelled', data));
+    onEvent('delivery.driver_cancelled', (data) => _dispatchRideStatusFromEvent('delivery.driver_cancelled', data));
+    onEvent('ride.reassigned', (data) => _dispatchRideStatusFromEvent('ride.reassigned', data));
+    onEvent('ride.requeued', (data) => _dispatchRideStatusFromEvent('ride.requeued', data));
+    onEvent('driver.unassigned', (data) => _dispatchRideStatusFromEvent('driver.unassigned', data));
+    onEvent('delivery.reassigned', (data) => _dispatchRideStatusFromEvent('delivery.reassigned', data));
+    onEvent('delivery.requeued', (data) => _dispatchRideStatusFromEvent('delivery.requeued', data));
+    onEvent('status', (data) => _handleRideStatus(data));
+    onEvent('ride:accepted', (data) => _dispatchRideStatusFromEvent('ride:accepted', data));
+    onEvent('ride.accepted', (data) => _dispatchRideStatusFromEvent('ride.accepted', data));
+    onEvent('ride_accepted', (data) => _dispatchRideStatusFromEvent('ride_accepted', data));
+    onEvent('driver:accepted', (data) => _dispatchRideStatusFromEvent('driver:accepted', data));
+    onEvent('driver.accepted', (data) => _dispatchRideStatusFromEvent('driver.accepted', data));
+    onEvent('driver_accepted', (data) => _dispatchRideStatusFromEvent('driver_accepted', data));
+    onEvent('driver:assigned', (data) => _dispatchRideStatusFromEvent('driver:assigned', data));
+    onEvent('driver.assigned', (data) => _dispatchRideStatusFromEvent('driver.assigned', data));
+    onEvent('driver_assigned', (data) => _dispatchRideStatusFromEvent('driver_assigned', data));
+    onEvent('ride:assigned', (data) => _dispatchRideStatusFromEvent('ride:assigned', data));
+    onEvent('ride.assigned', (data) => _dispatchRideStatusFromEvent('ride.assigned', data));
+    onEvent('ride_assigned', (data) => _dispatchRideStatusFromEvent('ride_assigned', data));
+    onEvent('driver:arrived', (data) => _dispatchRideStatusFromEvent('driver:arrived', data));
+    onEvent('driver.arrived', (data) => _dispatchRideStatusFromEvent('driver.arrived', data));
+    onEvent('driver_arrived', (data) => _dispatchRideStatusFromEvent('driver_arrived', data));
+    onEvent('ride:arrived', (data) => _dispatchRideStatusFromEvent('ride:arrived', data));
+    onEvent('ride.arrived', (data) => _dispatchRideStatusFromEvent('ride.arrived', data));
+    onEvent('ride_arrived', (data) => _dispatchRideStatusFromEvent('ride_arrived', data));
+    onEvent('driver:at_pickup', (data) => _dispatchRideStatusFromEvent('driver:at_pickup', data));
+    onEvent('driver.at_pickup', (data) => _dispatchRideStatusFromEvent('driver.at_pickup', data));
+    onEvent('driver_at_pickup', (data) => _dispatchRideStatusFromEvent('driver_at_pickup', data));
+    onEvent('driver:reached', (data) => _dispatchRideStatusFromEvent('driver:reached', data));
+    onEvent('driver.reached', (data) => _dispatchRideStatusFromEvent('driver.reached', data));
+    onEvent('driver_reached', (data) => _dispatchRideStatusFromEvent('driver_reached', data));
+    onEvent('ride:at_pickup', (data) => _dispatchRideStatusFromEvent('ride:at_pickup', data));
+    onEvent('ride.at_pickup', (data) => _dispatchRideStatusFromEvent('ride.at_pickup', data));
+    onEvent('ride_at_pickup', (data) => _dispatchRideStatusFromEvent('ride_at_pickup', data));
+    onEvent('ride:in_progress', (data) => _dispatchRideStatusFromEvent('ride:in_progress', data));
+    onEvent('ride.in_progress', (data) => _dispatchRideStatusFromEvent('ride.in_progress', data));
+    onEvent('ride_in_progress', (data) => _dispatchRideStatusFromEvent('ride_in_progress', data));
+    onEvent('ride:started', (data) => _dispatchRideStatusFromEvent('ride:started', data));
+    onEvent('ride.started', (data) => _dispatchRideStatusFromEvent('ride.started', data));
+    onEvent('ride_started', (data) => _dispatchRideStatusFromEvent('ride_started', data));
+    onEvent('ride:start', (data) => _dispatchRideStatusFromEvent('ride:start', data));
+    onEvent('ride.start', (data) => _dispatchRideStatusFromEvent('ride.start', data));
+    onEvent('ride_start', (data) => _dispatchRideStatusFromEvent('ride_start', data));
+    onEvent('trip:started', (data) => _dispatchRideStatusFromEvent('trip:started', data));
+    onEvent('trip.started', (data) => _dispatchRideStatusFromEvent('trip.started', data));
+    onEvent('trip_started', (data) => _dispatchRideStatusFromEvent('trip_started', data));
+    onEvent('trip:start', (data) => _dispatchRideStatusFromEvent('trip:start', data));
+    onEvent('trip.start', (data) => _dispatchRideStatusFromEvent('trip.start', data));
+    onEvent('trip_start', (data) => _dispatchRideStatusFromEvent('trip_start', data));
+    onEvent('trip:in_progress', (data) => _dispatchRideStatusFromEvent('trip:in_progress', data));
+    onEvent('trip.in_progress', (data) => _dispatchRideStatusFromEvent('trip.in_progress', data));
+    onEvent('trip_in_progress', (data) => _dispatchRideStatusFromEvent('trip_in_progress', data));
+    onEvent('trip:arrived', (data) => _dispatchRideStatusFromEvent('trip:arrived', data));
+    onEvent('trip.arrived', (data) => _dispatchRideStatusFromEvent('trip.arrived', data));
+    onEvent('trip_arrived', (data) => _dispatchRideStatusFromEvent('trip_arrived', data));
+    onEvent('trip:accepted', (data) => _dispatchRideStatusFromEvent('trip:accepted', data));
+    onEvent('trip.accepted', (data) => _dispatchRideStatusFromEvent('trip.accepted', data));
+    onEvent('trip_accepted', (data) => _dispatchRideStatusFromEvent('trip_accepted', data));
+    onEvent('driver:start', (data) => _dispatchRideStatusFromEvent('driver:start', data));
+    onEvent('driver.start', (data) => _dispatchRideStatusFromEvent('driver.start', data));
+    onEvent('driver_start', (data) => _dispatchRideStatusFromEvent('driver_start', data));
+    onEvent('driver:started', (data) => _dispatchRideStatusFromEvent('driver:started', data));
+    onEvent('driver.started', (data) => _dispatchRideStatusFromEvent('driver.started', data));
+    onEvent('driver_started', (data) => _dispatchRideStatusFromEvent('driver_started', data));
+    onEvent('arrived', (data) => _dispatchRideStatusFromEvent('arrived', data));
+    onEvent('accepted', (data) => _dispatchRideStatusFromEvent('accepted', data));
+    onEvent('started', (data) => _dispatchRideStatusFromEvent('started', data));
+    onEvent('completed', (data) => _dispatchRideStatusFromEvent('completed', data));
+    onEvent('trip:completed', (data) => _dispatchRideStatusFromEvent('trip:completed', data));
+    onEvent('trip.completed', (data) => _dispatchRideStatusFromEvent('trip.completed', data));
+    onEvent('trip_completed', (data) => _dispatchRideStatusFromEvent('trip_completed', data));
+    onEvent('ride:completed', (data) => _dispatchRideStatusFromEvent('ride:completed', data));
+    onEvent('ride.completed', (data) => _dispatchRideStatusFromEvent('ride.completed', data));
+    onEvent('ride:cancelled', (data) => _dispatchRideStatusFromEvent('ride:cancelled', data));
+    onEvent('ride.cancelled', (data) => _dispatchRideStatusFromEvent('ride.cancelled', data));
+    onEvent('ride_cancelled', (data) => _dispatchRideStatusFromEvent('ride_cancelled', data));
+    onEvent('ride:cancel', (data) => _dispatchRideStatusFromEvent('ride:cancel', data));
+    onEvent('ride.cancel', (data) => _dispatchRideStatusFromEvent('ride.cancel', data));
+    onEvent('driver:cancelled', (data) => _dispatchRideStatusFromEvent('driver:cancelled', data));
+    onEvent('driver.cancelled', (data) => _dispatchRideStatusFromEvent('driver.cancelled', data));
+    onEvent('driver_cancelled', (data) => _dispatchRideStatusFromEvent('driver_cancelled', data));
+    onEvent('driver:cancel', (data) => _dispatchRideStatusFromEvent('driver:cancel', data));
+    onEvent('driver.cancel', (data) => _dispatchRideStatusFromEvent('driver.cancel', data));
+    onEvent('driver:rejected', (data) => _dispatchRideStatusFromEvent('driver:rejected', data));
+    onEvent('driver.rejected', (data) => _dispatchRideStatusFromEvent('driver.rejected', data));
+    onEvent('driver:declined', (data) => _dispatchRideStatusFromEvent('driver:declined', data));
+    onEvent('driver.declined', (data) => _dispatchRideStatusFromEvent('driver.declined', data));
+    onEvent('ride:rejected', (data) => _dispatchRideStatusFromEvent('ride:rejected', data));
+    onEvent('ride.rejected', (data) => _dispatchRideStatusFromEvent('ride.rejected', data));
+    onEvent('ride:no_driver', (data) => _dispatchRideStatusFromEvent('ride:no_driver', data));
+    onEvent('ride.no_driver', (data) => _dispatchRideStatusFromEvent('ride.no_driver', data));
+    onEvent('ride_no_driver', (data) => _dispatchRideStatusFromEvent('ride_no_driver', data));
+    onEvent('ride:expired', (data) => _dispatchRideStatusFromEvent('ride:expired', data));
+    onEvent('ride.expired', (data) => _dispatchRideStatusFromEvent('ride.expired', data));
+    onEvent('ride:timeout', (data) => _dispatchRideStatusFromEvent('ride:timeout', data));
+    onEvent('ride.timeout', (data) => _dispatchRideStatusFromEvent('ride.timeout', data));
+    onEvent('delivery.status', (data) => _handleRideStatus(data));
+    onEvent('delivery:status', (data) => _handleRideStatus(data));
+    onEvent('delivery.no_driver', (data) => _dispatchRideStatusFromEvent('delivery.no_driver', data));
+    onEvent('delivery:no_driver', (data) => _dispatchRideStatusFromEvent('delivery:no_driver', data));
+    onEvent('delivery.no_courier', (data) => _dispatchRideStatusFromEvent('delivery.no_courier', data));
+    onEvent('delivery:no_courier', (data) => _dispatchRideStatusFromEvent('delivery:no_courier', data));
+    onEvent('delivery.cancelled', (data) => _dispatchRideStatusFromEvent('delivery.cancelled', data));
+    onEvent('delivery:cancelled', (data) => _dispatchRideStatusFromEvent('delivery:cancelled', data));
+    onEvent('delivery.accepted', (data) => _dispatchRideStatusFromEvent('delivery.accepted', data));
+    onEvent('delivery:accepted', (data) => _dispatchRideStatusFromEvent('delivery:accepted', data));
+    onEvent('delivery.arrived', (data) => _dispatchRideStatusFromEvent('delivery.arrived', data));
+    onEvent('delivery:arrived', (data) => _dispatchRideStatusFromEvent('delivery:arrived', data));
+    onEvent('delivery.in_progress', (data) => _dispatchRideStatusFromEvent('delivery.in_progress', data));
+    onEvent('delivery:in_progress', (data) => _dispatchRideStatusFromEvent('delivery:in_progress', data));
+    onEvent('delivery.completed', (data) => _dispatchRideStatusFromEvent('delivery.completed', data));
+    onEvent('delivery:completed', (data) => _dispatchRideStatusFromEvent('delivery:completed', data));
+    onEvent('no_driver', (data) => _dispatchRideStatusFromEvent('no_driver', data));
+    onEvent('no_courier', (data) => _dispatchRideStatusFromEvent('no_courier', data));
 
     // 2. Position en direct du chauffeur (driver.location / telemetry / tracking)
-    s.on('driver.location', (data) => _handleDriverLocation(data));
-    s.on('driver:location', (data) => _handleDriverLocation(data));
-    s.on('driver_location', (data) => _handleDriverLocation(data));
-    s.on('driver.position', (data) => _handleDriverLocation(data));
-    s.on('driver:position', (data) => _handleDriverLocation(data));
-    s.on('driver_position', (data) => _handleDriverLocation(data));
-    s.on('location', (data) => _handleDriverLocation(data));
-    s.on('position', (data) => _handleDriverLocation(data));
-    s.on('telemetry', (data) => _handleDriverLocation(data));
-    s.on('ride.vehicle.location', (data) => _handleDriverLocation(data));
-    s.on('ride:vehicle:location', (data) => _handleDriverLocation(data));
-    s.on('ride.telemetry', (data) => _handleDriverLocation(data));
-    s.on('ride:telemetry', (data) => _handleDriverLocation(data));
-    s.on('ride.location', (data) => _handleDriverLocation(data));
-    s.on('ride:location', (data) => _handleDriverLocation(data));
-    s.on('vehicle.location', (data) => _handleDriverLocation(data));
-    s.on('vehicle:location', (data) => _handleDriverLocation(data));
-    s.on('tracking', (data) => _handleDriverLocation(data));
-    s.on('ride.tracking', (data) => _handleDriverLocation(data));
-    s.on('ride:tracking', (data) => _handleDriverLocation(data));
-    s.on('trip.location', (data) => _handleDriverLocation(data));
-    s.on('trip:location', (data) => _handleDriverLocation(data));
-    s.on('delivery.location', (data) => _handleDriverLocation(data));
-    s.on('delivery:location', (data) => _handleDriverLocation(data));
-    s.on('delivery_location', (data) => _handleDriverLocation(data));
-    s.on('delivery.position', (data) => _handleDriverLocation(data));
-    s.on('delivery:position', (data) => _handleDriverLocation(data));
-    s.on('courier.location', (data) => _handleDriverLocation(data));
-    s.on('courier:location', (data) => _handleDriverLocation(data));
-    s.on('courier_location', (data) => _handleDriverLocation(data));
-    s.on('courier.position', (data) => _handleDriverLocation(data));
-    s.on('courier:position', (data) => _handleDriverLocation(data));
+    onEvent('driver.location', (data) => _handleDriverLocation(data));
+    onEvent('driver:location', (data) => _handleDriverLocation(data));
+    onEvent('driver_location', (data) => _handleDriverLocation(data));
+    onEvent('driver.position', (data) => _handleDriverLocation(data));
+    onEvent('driver:position', (data) => _handleDriverLocation(data));
+    onEvent('driver_position', (data) => _handleDriverLocation(data));
+    onEvent('location', (data) => _handleDriverLocation(data));
+    onEvent('position', (data) => _handleDriverLocation(data));
+    onEvent('telemetry', (data) => _handleDriverLocation(data));
+    onEvent('ride.vehicle.location', (data) => _handleDriverLocation(data));
+    onEvent('ride:vehicle:location', (data) => _handleDriverLocation(data));
+    onEvent('ride.telemetry', (data) => _handleDriverLocation(data));
+    onEvent('ride:telemetry', (data) => _handleDriverLocation(data));
+    onEvent('ride.location', (data) => _handleDriverLocation(data));
+    onEvent('ride:location', (data) => _handleDriverLocation(data));
+    onEvent('vehicle.location', (data) => _handleDriverLocation(data));
+    onEvent('vehicle:location', (data) => _handleDriverLocation(data));
+    onEvent('tracking', (data) => _handleDriverLocation(data));
+    onEvent('ride.tracking', (data) => _handleDriverLocation(data));
+    onEvent('ride:tracking', (data) => _handleDriverLocation(data));
+    onEvent('trip.location', (data) => _handleDriverLocation(data));
+    onEvent('trip:location', (data) => _handleDriverLocation(data));
+    onEvent('delivery.location', (data) => _handleDriverLocation(data));
+    onEvent('delivery:location', (data) => _handleDriverLocation(data));
+    onEvent('delivery_location', (data) => _handleDriverLocation(data));
+    onEvent('delivery.position', (data) => _handleDriverLocation(data));
+    onEvent('delivery:position', (data) => _handleDriverLocation(data));
+    onEvent('courier.location', (data) => _handleDriverLocation(data));
+    onEvent('courier:location', (data) => _handleDriverLocation(data));
+    onEvent('courier_location', (data) => _handleDriverLocation(data));
+    onEvent('courier.position', (data) => _handleDriverLocation(data));
+    onEvent('courier:position', (data) => _handleDriverLocation(data));
 
     // 3. Temps d'arrivée estimé (ride.eta / ride:eta / delivery.eta)
-    s.on('ride.eta', (data) => _handleRideEta(data));
-    s.on('ride:eta', (data) => _handleRideEta(data));
-    s.on('delivery.eta', (data) => _handleRideEta(data));
-    s.on('delivery:eta', (data) => _handleRideEta(data));
-    s.on('courier.eta', (data) => _handleRideEta(data));
-    s.on('eta', (data) => _handleRideEta(data));
+    onEvent('ride.eta', (data) => _handleRideEta(data));
+    onEvent('ride:eta', (data) => _handleRideEta(data));
+    onEvent('delivery.eta', (data) => _handleRideEta(data));
+    onEvent('delivery:eta', (data) => _handleRideEta(data));
+    onEvent('courier.eta', (data) => _handleRideEta(data));
+    onEvent('eta', (data) => _handleRideEta(data));
 
     // 4. Mise à jour de course globale (ride.update, delivery.update, etc.)
-    s.on('ride.update', (data) => _handleRideUpdate(data));
-    s.on('ride:update', (data) => _handleRideUpdate(data));
-    s.on('ride_update', (data) => _handleRideUpdate(data));
-    s.on('ride.updated', (data) => _handleRideUpdate(data));
-    s.on('ride:updated', (data) => _handleRideUpdate(data));
-    s.on('ride_updated', (data) => _handleRideUpdate(data));
-    s.on('ride', (data) => _handleRideUpdate(data));
-    s.on('delivery.update', (data) => _handleRideUpdate(data));
-    s.on('delivery:update', (data) => _handleRideUpdate(data));
-    s.on('delivery.updated', (data) => _handleRideUpdate(data));
-    s.on('delivery:updated', (data) => _handleRideUpdate(data));
+    onEvent('ride.update', (data) => _handleRideUpdate(data));
+    onEvent('ride:update', (data) => _handleRideUpdate(data));
+    onEvent('ride_update', (data) => _handleRideUpdate(data));
+    onEvent('ride.updated', (data) => _handleRideUpdate(data));
+    onEvent('ride:updated', (data) => _handleRideUpdate(data));
+    onEvent('ride_updated', (data) => _handleRideUpdate(data));
+    onEvent('ride', (data) => _handleRideUpdate(data));
+    onEvent('delivery.update', (data) => _handleRideUpdate(data));
+    onEvent('delivery:update', (data) => _handleRideUpdate(data));
+    onEvent('delivery.updated', (data) => _handleRideUpdate(data));
+    onEvent('delivery:updated', (data) => _handleRideUpdate(data));
 
     // 5. Nouvel itinéraire / Rerouting direct (ride.route.updated, delivery.route, etc.)
-    s.on('ride.route.updated', (data) => _handleRideRoute(data));
-    s.on('ride:route:updated', (data) => _handleRideRoute(data));
-    s.on('ride.route_updated', (data) => _handleRideRoute(data));
-    s.on('ride.route', (data) => _handleRideRoute(data));
-    s.on('ride:route', (data) => _handleRideRoute(data));
-    s.on('ride.reroute', (data) => _handleRideRoute(data));
-    s.on('ride:reroute', (data) => _handleRideRoute(data));
-    s.on('delivery.route.updated', (data) => _handleRideRoute(data));
-    s.on('delivery:route:updated', (data) => _handleRideRoute(data));
-    s.on('delivery.route', (data) => _handleRideRoute(data));
-    s.on('delivery:route', (data) => _handleRideRoute(data));
-    s.on('delivery.reroute', (data) => _handleRideRoute(data));
-    s.on('route.updated', (data) => _handleRideRoute(data));
-    s.on('route:updated', (data) => _handleRideRoute(data));
-    s.on('route_updated', (data) => _handleRideRoute(data));
-    s.on('route.update', (data) => _handleRideRoute(data));
-    s.on('route:update', (data) => _handleRideRoute(data));
-    s.on('route_update', (data) => _handleRideRoute(data));
-    s.on('route.reroute', (data) => _handleRideRoute(data));
+    onEvent('ride.route.updated', (data) => _handleRideRoute(data));
+    onEvent('ride:route:updated', (data) => _handleRideRoute(data));
+    onEvent('ride.route_updated', (data) => _handleRideRoute(data));
+    onEvent('ride.route', (data) => _handleRideRoute(data));
+    onEvent('ride:route', (data) => _handleRideRoute(data));
+    onEvent('ride.reroute', (data) => _handleRideRoute(data));
+    onEvent('ride:reroute', (data) => _handleRideRoute(data));
+    onEvent('delivery.route.updated', (data) => _handleRideRoute(data));
+    onEvent('delivery:route:updated', (data) => _handleRideRoute(data));
+    onEvent('delivery.route', (data) => _handleRideRoute(data));
+    onEvent('delivery:route', (data) => _handleRideRoute(data));
+    onEvent('delivery.reroute', (data) => _handleRideRoute(data));
+    onEvent('route.updated', (data) => _handleRideRoute(data));
+    onEvent('route:updated', (data) => _handleRideRoute(data));
+    onEvent('route_updated', (data) => _handleRideRoute(data));
+    onEvent('route.update', (data) => _handleRideRoute(data));
+    onEvent('route:update', (data) => _handleRideRoute(data));
+    onEvent('route_update', (data) => _handleRideRoute(data));
+    onEvent('route.reroute', (data) => _handleRideRoute(data));
 
     // 6. Paiement (payment.status, payment.success, payment.confirmed, etc.)
-    s.on('payment.status', (data) => _handlePaymentStatus(data));
-    s.on('payment:status', (data) => _handlePaymentStatus(data));
-    s.on('payment.success', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
-    s.on('payment:success', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
-    s.on('payment.confirmed', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
-    s.on('payment:confirmed', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
-    s.on('payment.paid', (data) => _handlePaymentStatus(data, defaultStatus: 'PAID'));
-    s.on('payment:paid', (data) => _handlePaymentStatus(data, defaultStatus: 'PAID'));
+    onEvent('payment.status', (data) => _handlePaymentStatus(data));
+    onEvent('payment:status', (data) => _handlePaymentStatus(data));
+    onEvent('payment.success', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
+    onEvent('payment:success', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
+    onEvent('payment.confirmed', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
+    onEvent('payment:confirmed', (data) => _handlePaymentStatus(data, defaultStatus: 'SUCCESS'));
+    onEvent('payment.paid', (data) => _handlePaymentStatus(data, defaultStatus: 'PAID'));
+    onEvent('payment:paid', (data) => _handlePaymentStatus(data, defaultStatus: 'PAID'));
 
     // 7. Chauffeurs proches sur l'accueil et recherche (nearby.drivers / drivers:nearby)
-    s.on('nearby.drivers', (data) => _handleNearbyDrivers(data));
-    s.on('nearby:drivers', (data) => _handleNearbyDrivers(data));
-    s.on('drivers:nearby', (data) => _handleNearbyDrivers(data));
-    s.on('drivers.nearby', (data) => _handleNearbyDrivers(data));
-    s.on('nearby_drivers', (data) => _handleNearbyDrivers(data));
-    s.on('nearby', (data) => _handleNearbyDrivers(data));
-    s.on('drivers', (data) => _handleNearbyDrivers(data));
-    s.on('drivers:locations', (data) => _handleNearbyDrivers(data));
-    s.on('driver:locations', (data) => _handleNearbyDrivers(data));
+    onEvent('nearby.drivers', (data) => _handleNearbyDrivers(data));
+    onEvent('nearby:drivers', (data) => _handleNearbyDrivers(data));
+    onEvent('drivers:nearby', (data) => _handleNearbyDrivers(data));
+    onEvent('drivers.nearby', (data) => _handleNearbyDrivers(data));
+    onEvent('nearby_drivers', (data) => _handleNearbyDrivers(data));
+    onEvent('nearby', (data) => _handleNearbyDrivers(data));
+    onEvent('drivers', (data) => _handleNearbyDrivers(data));
+    onEvent('drivers:locations', (data) => _handleNearbyDrivers(data));
+    onEvent('driver:locations', (data) => _handleNearbyDrivers(data));
 
-    // 8. Messages de chat (ride.message / chat.message / chat:message)
-    s.on('ride.message', (data) => _handleChatMessage(data));
-    s.on('chat.message', (data) => _handleChatMessage(data));
-    s.on('chat:message', (data) => _handleChatMessage(data));
+    // 8. Messages de chat (toutes les variantes backend)
+    onEvent('ride.message', (data) => _handleChatMessage(data));
+    onEvent('ride:message', (data) => _handleChatMessage(data));
+    onEvent('ride.message.created', (data) => _handleChatMessage(data));
+    onEvent('ride.message_created', (data) => _handleChatMessage(data));
+    onEvent('delivery.message', (data) => _handleChatMessage(data));
+    onEvent('delivery:message', (data) => _handleChatMessage(data));
+    onEvent('chat.message', (data) => _handleChatMessage(data));
+    onEvent('chat:message', (data) => _handleChatMessage(data));
+    onEvent('chat.new_message', (data) => _handleChatMessage(data));
+    onEvent('message.created', (data) => _handleChatMessage(data));
+    onEvent('message.new', (data) => _handleChatMessage(data));
+    onEvent('new_message', (data) => _handleChatMessage(data));
   }
 
   void _handleAnyEvent(String event, dynamic data) {
@@ -1686,13 +1766,13 @@ class RealtimeService {
   /// Traite une mise à jour globale de la course (ride.update, ride:update, ride:updated, ride_update, etc.)
   /// Extrait et propage en priorité l'itinéraire/rerouting, l'ETA, la position chauffeur et le statut.
   void _handleRideUpdate(dynamic data) {
-    if (data is! Map) return;
+    final map = _unwrapSocketMap(data);
+    if (map == null) return;
     try {
-      final map = Map<String, dynamic>.from(data);
-      final rideObj = map['ride'] is Map<String, dynamic>
-          ? map['ride'] as Map<String, dynamic>
-          : (map['data'] is Map<String, dynamic>
-              ? map['data'] as Map<String, dynamic>
+      final rideObj = map['ride'] is Map
+          ? Map<String, dynamic>.from(map['ride'] as Map)
+          : (map['data'] is Map
+              ? Map<String, dynamic>.from(map['data'] as Map)
               : map);
 
       // 1. Changement d'itinéraire / Rerouting / Nouvelle polyline
@@ -1797,23 +1877,44 @@ class RealtimeService {
   void _handleNearbyDrivers(dynamic data) {
     try {
       final List<NearbyCarModel> cars = [];
-      if (data is List) {
-        for (final item in data) {
-          cars.add(NearbyCarModel.fromJson(item));
+      dynamic effective = data;
+      if (effective is String) {
+        try {
+          effective = jsonDecode(effective);
+        } catch (_) {}
+      }
+      if (effective is List) {
+        if (effective.length == 1 && effective.first is Map &&
+            ((effective.first as Map).containsKey('cars') ||
+                (effective.first as Map).containsKey('drivers') ||
+                (effective.first as Map).containsKey('categories') ||
+                (effective.first as Map).containsKey('vehicles') ||
+                (effective.first as Map).containsKey('data'))) {
+          effective = effective.first;
         }
-      } else if (data is Map<String, dynamic>) {
-        final effectiveData = (data['data'] is Map<String, dynamic>)
-            ? data['data'] as Map<String, dynamic>
-            : data;
+      }
+      if (effective is List) {
+        for (final item in effective) {
+          if (item is Map) {
+            cars.add(NearbyCarModel.fromJson(Map<String, dynamic>.from(item)));
+          }
+        }
+      } else if (effective is Map) {
+        final map = Map<String, dynamic>.from(effective);
+        final effectiveData = (map['data'] is Map)
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : map;
         final rawList = effectiveData['cars'] ??
             effectiveData['drivers'] ??
             effectiveData['nearbyDrivers'] ??
             effectiveData['vehicles'] ??
             effectiveData['nearby'] ??
-            (data['data'] is List ? data['data'] : null);
+            (map['data'] is List ? map['data'] : null);
         if (rawList is List) {
           for (final item in rawList) {
-            cars.add(NearbyCarModel.fromJson(item));
+            if (item is Map) {
+              cars.add(NearbyCarModel.fromJson(Map<String, dynamic>.from(item)));
+            }
           }
         } else if (effectiveData['categories'] is List) {
           final res = NearbyDriversResponseModel.fromJson(effectiveData);
@@ -1832,9 +1933,13 @@ class RealtimeService {
 
   void _handleChatMessage(dynamic data) {
     try {
-      if (data is Map<String, dynamic>) {
-        final msg = ChatMessageModel.fromJson(data);
-        _chatMessageController.add(msg);
+      final map = _unwrapSocketMap(data);
+      if (map != null) {
+        final msg = ChatMessageModel.fromJson(map);
+        if (msg.text.trim().isNotEmpty) {
+          debugPrint('[RealtimeService] 💬 Message chat reçu en temps réel: ${msg.id}');
+          _chatMessageController.add(msg);
+        }
       }
     } catch (e) {
       debugPrint('[RealtimeService] ⚠️ Erreur parsing chat message: $e');

@@ -23,6 +23,7 @@ class ActiveRideOfflineStorage {
     required String status,
     required PlaceSearchResult departure,
     required PlaceSearchResult destination,
+    List<PlaceSearchResult> stops = const [],
     required DriverModel driver,
     required RideOptionModel rideOption,
     required String departureCode,
@@ -55,6 +56,20 @@ class ActiveRideOfflineStorage {
           'lat': destination.latitude,
           'lng': destination.longitude,
         },
+        if (stops.isNotEmpty)
+          'stops': [
+            for (int i = 0; i < stops.length; i++)
+              {
+                'id': stops[i].id,
+                'order': i + 1,
+                'mainText': stops[i].mainText,
+                'address': stops[i].fullAddress.isNotEmpty
+                    ? stops[i].fullAddress
+                    : stops[i].mainText,
+                'lat': stops[i].latitude,
+                'lng': stops[i].longitude,
+              },
+          ],
         'driver': {
           'id': driver.id,
           'name': driver.name,

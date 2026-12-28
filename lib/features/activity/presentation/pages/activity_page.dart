@@ -78,6 +78,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
   final ScrollController _scrollController = ScrollController();
   BitmapDescriptor? _originMarkerIcon;
   BitmapDescriptor? _destMarkerIcon;
+  final Map<int, BitmapDescriptor> _stopMarkerIcons = {};
   bool _isOpeningReceipt = false;
 
   @override
@@ -90,10 +91,17 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
   Future<void> _loadCustomMarkers() async {
     final origin = await MapMarkerHelper.getDeparturePinMarker();
     final dest = await MapMarkerHelper.getDestinationPinMarker();
+    final stopIcons = <int, BitmapDescriptor>{};
+    for (int i = 1; i <= AppConstants.maxRideStops; i++) {
+      stopIcons[i] = await MapMarkerHelper.getNumberedStopMarker(i);
+    }
     if (mounted) {
       setState(() {
         _originMarkerIcon = origin;
         _destMarkerIcon = dest;
+        _stopMarkerIcons
+          ..clear()
+          ..addAll(stopIcons);
       });
     }
   }
@@ -144,6 +152,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
             rideId: ride.id,
             departure: ride.departure,
             destination: ride.destination,
+            stops: ride.stops,
             driver: ride.driver,
             rideOption: ride.toRideOptionModel(),
             priceText: ride.priceText,
@@ -209,6 +218,7 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                   latitude: 14.6720,
                   longitude: -17.4360,
                 ),
+            stops: refund.effectiveStops,
             driver: ride?.driver,
             rideOption: ride?.toRideOptionModel(),
             priceText: refund.amountText.replaceAll('+', ''),
@@ -690,8 +700,22 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                         buildingsEnabled: false,
                         onMapCreated: (controller) {
                           MapStyleService.applyStyle(controller);
-                          if (ride.polylinePoints.isNotEmpty) {
-                            _fitPreviewBounds(controller, ride.polylinePoints);
+                          final boundPoints = <LatLng>[
+                            ...ride.polylinePoints,
+                            LatLng(
+                              ride.departure.latitude,
+                              ride.departure.longitude,
+                            ),
+                            for (final stop in ride.stops)
+                              if (stop.latitude != 0.0 || stop.longitude != 0.0)
+                                LatLng(stop.latitude, stop.longitude),
+                            LatLng(
+                              ride.destination.latitude,
+                              ride.destination.longitude,
+                            ),
+                          ];
+                          if (boundPoints.length >= 2) {
+                            _fitPreviewBounds(controller, boundPoints);
                           }
                         },
                         polylines: _buildRecentPreviewPolylines(ride),
@@ -708,6 +732,20 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                                 ),
                             anchor: const Offset(0.5, 1.0),
                           ),
+                          for (int i = 0; i < ride.stops.length; i++)
+                            if (ride.stops[i].latitude != 0.0 ||
+                                ride.stops[i].longitude != 0.0)
+                              Marker(
+                                markerId: MarkerId('preview_stop_${i + 1}'),
+                                position: LatLng(
+                                  ride.stops[i].latitude,
+                                  ride.stops[i].longitude,
+                                ),
+                                icon: _stopMarkerIcons[i + 1] ??
+                                    BitmapDescriptor.defaultMarker,
+                                anchor: const Offset(0.5, 0.5),
+                                zIndexInt: 12,
+                              ),
                           Marker(
                             markerId: const MarkerId('preview_destination'),
                             position: LatLng(
@@ -838,56 +876,65 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: AppConstants.spacingXs),
-                          // Route summary: Departure (silhouette) -> Destination (flag)
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.hail_rounded,
-                                size: AppConstants.iconSizeSm,
-                                color: AppColors.textPrimary,
-                              ),
-                              const SizedBox(width: AppConstants.spacingXxs),
-                              Flexible(
-                                child: Text(
-                                  ride.departure.mainText,
-                                  style: GoogleFonts.inter(
-                                    fontSize: AppConstants.fontXs,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
+                          // Route summary: Departure (silhouette) -> [Stops 1..3] -> Destination (flag)
+                          if (ride.stops.isEmpty)
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.hail_rounded,
+                                  size: AppConstants.iconSizeSm,
+                                  color: AppColors.textPrimary,
+                                ),
+                                const SizedBox(width: AppConstants.spacingXxs),
+                                Flexible(
+                                  child: Text(
+                                    ride.departure.mainText,
+                                    style: GoogleFonts.inter(
+                                      fontSize: AppConstants.fontXs,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              const SizedBox(width: AppConstants.spacingXs),
-                              const Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 11,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppConstants.spacingXs),
-                              SvgPicture.asset(
-                                AppConstants.assetFlagIcon,
-                                width: AppConstants.iconSizeSm,
-                                height: AppConstants.iconSizeSm,
-                                colorFilter: const ColorFilter.mode(
-                                  AppColors.primary,
-                                  BlendMode.srcIn,
+                                const SizedBox(width: AppConstants.spacingXs),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 11,
+                                  color: AppColors.textSecondary,
                                 ),
-                              ),
-                              const SizedBox(width: AppConstants.spacingXxs),
-                              Flexible(
-                                child: Text(
-                                  ride.destination.mainText,
-                                  style: GoogleFonts.inter(
-                                    fontSize: AppConstants.fontXs,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.slateDark,
+                                const SizedBox(width: AppConstants.spacingXs),
+                                SvgPicture.asset(
+                                  AppConstants.assetFlagIcon,
+                                  width: AppConstants.iconSizeSm,
+                                  height: AppConstants.iconSizeSm,
+                                  colorFilter: const ColorFilter.mode(
+                                    AppColors.primary,
+                                    BlendMode.srcIn,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                            ],
-                          ),
+                                const SizedBox(width: AppConstants.spacingXxs),
+                                Flexible(
+                                  child: Text(
+                                    ride.destination.mainText,
+                                    style: GoogleFonts.inter(
+                                      fontSize: AppConstants.fontXs,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.slateDark,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            _buildCompactStopsItinerary(
+                              key: Key('activity_recent_stops_${ride.id}'),
+                              departureText: ride.departure.mainText,
+                              stops: ride.stops,
+                              destinationText: ride.destination.mainText,
+                              stopKeyPrefix: 'activity_recent_stop',
+                            ),
                           const SizedBox(height: AppConstants.spacingXs),
                           Row(
                             children: [
@@ -1003,6 +1050,114 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Itinéraire compact affichant Départ -> Arrêts numérotés (1..3) -> Arrivée
+  /// lorsque la course (onglet Courses ou Remboursements) comporte des arrêts.
+  Widget _buildCompactStopsItinerary({
+    Key? key,
+    required String departureText,
+    required List<PlaceSearchResult> stops,
+    required String destinationText,
+    required String stopKeyPrefix,
+  }) {
+    return Column(
+      key: key,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.hail_rounded,
+              size: 13,
+              color: AppColors.textPrimary,
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                departureText,
+                style: GoogleFonts.inter(
+                  fontSize: AppConstants.fontXs,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        for (int i = 0; i < stops.length; i++) ...[
+          const SizedBox(height: 3),
+          Row(
+            key: Key('${stopKeyPrefix}_$i'),
+            children: [
+              Container(
+                width: 15,
+                height: 15,
+                decoration: const BoxDecoration(
+                  color: AppColors.slateCharcoal,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${i + 1}',
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.white,
+                    height: 1.0,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  stops[i].mainText.isNotEmpty
+                      ? stops[i].mainText
+                      : stops[i].fullAddress,
+                  style: GoogleFonts.inter(
+                    fontSize: AppConstants.fontXs,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.slateDark,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 3),
+        Row(
+          children: [
+            SvgPicture.asset(
+              AppConstants.assetFlagIcon,
+              width: 13,
+              height: 13,
+              colorFilter: const ColorFilter.mode(
+                AppColors.primary,
+                BlendMode.srcIn,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                destinationText,
+                style: GoogleFonts.inter(
+                  fontSize: AppConstants.fontXs,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.slateDark,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1155,6 +1310,16 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                    ],
+                    if (ride.stops.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      _buildCompactStopsItinerary(
+                        key: Key('activity_past_ride_stops_${ride.id}'),
+                        departureText: ride.departure.mainText,
+                        stops: ride.stops,
+                        destinationText: ride.destination.mainText,
+                        stopKeyPrefix: 'activity_past_stop_${ride.id}',
                       ),
                     ],
                     const SizedBox(height: AppConstants.spacingXxs),
@@ -1553,6 +1718,21 @@ class _ActivityPageViewState extends State<_ActivityPageView> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (refund.effectiveStops.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              _buildCompactStopsItinerary(
+                                key: Key('activity_refund_stops_${refund.id}'),
+                                departureText:
+                                    refund.associatedRide?.departure.mainText ??
+                                        'Départ',
+                                stops: refund.effectiveStops,
+                                destinationText: refund
+                                        .associatedRide?.destination.mainText ??
+                                    refund.title,
+                                stopKeyPrefix:
+                                    'activity_refund_stop_${refund.id}',
+                              ),
+                            ],
                             const SizedBox(height: 5),
                             Row(
                               children: [

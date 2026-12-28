@@ -51,6 +51,7 @@ import 'package:seddo/features/ride/presentation/widgets/ride_sos_bottom_sheet.d
 import 'package:seddo/features/ride/presentation/widgets/ride_share_modal.dart';
 import 'package:seddo/features/ride/data/services/ride_live_update_service_impl.dart';
 import 'package:seddo/features/ride/domain/models/ride_live_update_data.dart';
+import 'package:seddo/features/ride/presentation/utils/active_ride_navigation_helper.dart';
 
 /// Écran de suivi du trajet en cours avec chauffeur :
 /// - Floating top bar with back button, center status, and red safety siren button
@@ -65,6 +66,7 @@ import 'package:seddo/features/ride/domain/models/ride_live_update_data.dart';
 class ActiveRidePage extends StatefulWidget {
   final PlaceSearchResult departure;
   final PlaceSearchResult destination;
+  final List<PlaceSearchResult> stops;
   final RideOptionModel rideOption;
   final DriverModel driver;
   final List<LatLng> polylinePoints;
@@ -79,6 +81,7 @@ class ActiveRidePage extends StatefulWidget {
     super.key,
     required this.departure,
     required this.destination,
+    this.stops = const [],
     required this.rideOption,
     required this.driver,
     this.polylinePoints = const [],
@@ -98,10 +101,58 @@ class _ActiveRidePageState extends State<ActiveRidePage>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   late final RideService _rideService;
   late DriverModel _currentDriver;
+
+  List<PlaceSearchResult> _stops = [];
+
+  List<PlaceSearchResult> get _effectiveStops {
+    if (_stops.isNotEmpty) return _stops;
+    if (widget.stops.isNotEmpty) return widget.stops;
+    return ActiveRideNavigationHelper.extractStopsFromRideJson(
+      RideService.lastCreatedRideData,
+    );
+  }
+
+  bool _sameStopList(List<PlaceSearchResult> a, List<PlaceSearchResult> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].fullAddress != b[i].fullAddress ||
+          a[i].mainText != b[i].mainText ||
+          a[i].latitude != b[i].latitude ||
+          a[i].longitude != b[i].longitude) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _mergeStopsFromPayload(Map<String, dynamic>? payload) {
+    final extracted =
+        ActiveRideNavigationHelper.extractStopsFromRideJson(payload);
+    if (extracted.isEmpty || _sameStopList(_stops, extracted)) return;
+    if (mounted) {
+      setState(() {
+        _stops = extracted;
+      });
+      _persistLocalState();
+    } else {
+      _stops = extracted;
+    }
+  }
+
+  Future<void> _fetchCurrentRideStops() async {
+    try {
+      final currentRes = await _rideService.getCurrentRide();
+      if (!mounted || currentRes == null) return;
+      _mergeStopsFromPayload(currentRes);
+    } catch (e) {
+      debugPrint('[ActiveRidePage] ⚠️ Erreur getCurrentRide (stops): $e');
+    }
+  }
   GoogleMapController? _mapController;
   BitmapDescriptor? _carMarkerIcon;
   BitmapDescriptor? _pickupBadgeIcon;
   BitmapDescriptor? _destBadgeIcon;
+  final Map<int, BitmapDescriptor> _stopMarkerIcons = {};
 
   bool _isCancelledHandling = false;
 
@@ -358,6 +409,32 @@ class _ActiveRidePageState extends State<ActiveRidePage>
     WidgetsBinding.instance.addObserver(this);
     _rideService = widget.rideService ?? RideService();
     _currentDriver = widget.driver;
+    final initialRideId = widget.rideId ?? RideService.lastCreatedRideId ?? '';
+    if (widget.stops.isNotEmpty) {
+      _stops = List<PlaceSearchResult>.from(widget.stops);
+    } else {
+      final initialStops = ActiveRideNavigationHelper.extractStopsFromRideJson(
+        RideService.lastCreatedRideData,
+      );
+      if (initialStops.isNotEmpty) {
+        _stops = initialStops;
+      } else {
+        final wsStops = ActiveRideNavigationHelper.extractStopsFromRideJson(
+          RealtimeService().lastRideStatusEvent?.raw,
+        );
+        if (wsStops.isNotEmpty) {
+          _stops = wsStops;
+        } else if (initialRideId.isNotEmpty) {
+          final cachedDetailStops =
+              ActiveRideNavigationHelper.extractStopsFromRideJson(
+            RideService.getCachedRideDetails(initialRideId),
+          );
+          if (cachedDetailStops.isNotEmpty) {
+            _stops = cachedDetailStops;
+          }
+        }
+      }
+    }
     _isOffline = widget.isOffline;
     _paymentMethod = widget.paymentMethod;
     _paymentPhone = widget.paymentPhone;
@@ -481,8 +558,9 @@ class _ActiveRidePageState extends State<ActiveRidePage>
           event.rideId.endsWith(curRideId) ||
           curRideId.endsWith(event.rideId);
       if (matchesRide) {
-        // Si l'événement statut ou mise à jour de course inclut un nouvel itinéraire
+        // Si l'événement statut ou mise à jour de course inclut un nouvel itinéraire ou des arrêts
         final raw = event.raw;
+        _mergeStopsFromPayload(raw);
         final rideObj = raw['ride'] is Map<String, dynamic>
             ? raw['ride'] as Map<String, dynamic>
             : (raw['data'] is Map<String, dynamic>
@@ -712,6 +790,9 @@ class _ActiveRidePageState extends State<ActiveRidePage>
 
       // Synchronisation initiale et resynchronisation dès reconnexion
       _fetchRideDetails(effectiveRideId);
+      if (_stops.isEmpty) {
+        _fetchCurrentRideStops();
+      }
 
       _realtimeReconnectSub = RealtimeService().onReconnect.listen((_) {
         if (mounted) {
@@ -745,6 +826,8 @@ class _ActiveRidePageState extends State<ActiveRidePage>
   /// Applique les données retournées par GET /v1/rides/{id}
   void _applyRideDetails(Map<String, dynamic> data) {
     if (!mounted || _isOffline) return;
+
+    _mergeStopsFromPayload(data);
 
     final rideObj = data['ride'] is Map<String, dynamic>
         ? data['ride'] as Map<String, dynamic>
@@ -929,7 +1012,14 @@ class _ActiveRidePageState extends State<ActiveRidePage>
       }
     }
 
-    if (lat != null && lng != null && lat != 0.0 && lng != 0.0) {
+    // Ne jamais écraser un suivi GPS WebSocket actif avec une position REST potentiellement en cache
+    final hasRecentRealtimeGps = _hasReceivedRealGps &&
+        DateTime.now().difference(_lastDriverLocationTime).inSeconds < 15;
+    if (!hasRecentRealtimeGps &&
+        lat != null &&
+        lng != null &&
+        lat != 0.0 &&
+        lng != 0.0) {
       _lastDriverLocationTime = DateTime.now();
       if (_isPositionUpdating) {
         setState(() {
@@ -948,6 +1038,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
       status: 'IN_PROGRESS',
       departure: widget.departure,
       destination: widget.destination,
+      stops: _effectiveStops,
       driver: widget.driver,
       rideOption: widget.rideOption,
       departureCode: '4821',
@@ -1019,6 +1110,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
     try {
       final res = await _rideService.getCurrentRide();
       if (!mounted) return;
+      _mergeStopsFromPayload(res);
       final ride = res?['ride'] as Map<String, dynamic>?;
       if (ride != null) {
         final status = (ride['status'] as String? ?? '').toUpperCase();
@@ -1686,12 +1778,19 @@ class _ActiveRidePageState extends State<ActiveRidePage>
     final car = await MapMarkerHelper.get3DCarMarker(color: carColor);
     final pickup = await MapMarkerHelper.getDeparturePinMarker();
     final dest = await MapMarkerHelper.getDestinationPinMarker();
+    final stopIcons = <int, BitmapDescriptor>{};
+    for (int i = 1; i <= AppConstants.maxRideStops; i++) {
+      stopIcons[i] = await MapMarkerHelper.getNumberedStopMarker(i);
+    }
 
     if (mounted) {
       setState(() {
         _carMarkerIcon = car;
         _pickupBadgeIcon = pickup;
         _destBadgeIcon = dest;
+        _stopMarkerIcons
+          ..clear()
+          ..addAll(stopIcons);
       });
     }
   }
@@ -1945,6 +2044,7 @@ class _ActiveRidePageState extends State<ActiveRidePage>
         page: DriverChatPage(
           driver: widget.driver,
           rideId: widget.rideId,
+          leaveRoomOnDispose: false,
         ),
       ),
     );
@@ -2169,6 +2269,29 @@ class _ActiveRidePageState extends State<ActiveRidePage>
       );
     }
 
+    // 1b. Numbered intermediate stop markers (1, 2, 3)
+    final stops = _effectiveStops;
+    for (int i = 0; i < stops.length; i++) {
+      final stop = stops[i];
+      final number = i + 1;
+      final icon = _stopMarkerIcons[number];
+      if (icon != null) {
+        markers.add(
+          Marker(
+            markerId: MarkerId('active_ride_stop_marker_$number'),
+            position: LatLng(stop.latitude, stop.longitude),
+            icon: icon,
+            anchor: const Offset(0.5, 0.5),
+            zIndexInt: 12,
+            infoWindow: InfoWindow(
+              title: 'Arrêt $number',
+              snippet: stop.mainText,
+            ),
+          ),
+        );
+      }
+    }
+
     // 2. Destination arrival location pin
     if (_destBadgeIcon != null) {
       markers.add(
@@ -2212,10 +2335,43 @@ class _ActiveRidePageState extends State<ActiveRidePage>
     final basePts = _remainingPoints.length >= 2
         ? _remainingPoints
         : _effectiveRoute;
-    if (_hasBackendRemainingPoints && basePts.length >= 2) {
-      final roadHead = basePts.first;
-      if (_haversineMeters(_currentCarPosition, roadHead) < 80.0) {
-        return roadHead;
+    if (basePts.length >= 2) {
+      if (_hasBackendRemainingPoints) {
+        final roadHead = basePts.first;
+        if (_haversineMeters(_currentCarPosition, roadHead) < 80.0) {
+          return roadHead;
+        }
+      }
+      // Projection orthogonale sur le segment routier le plus proche si dérive GPS < 80m
+      LatLng bestPoint = basePts.first;
+      double bestDistM = _haversineMeters(_currentCarPosition, bestPoint);
+      for (int i = 0; i < basePts.length - 1; i++) {
+        final a = basePts[i];
+        final b = basePts[i + 1];
+        final abLat = b.latitude - a.latitude;
+        final abLng = b.longitude - a.longitude;
+        final abLenSq = abLat * abLat + abLng * abLng;
+        final LatLng candidate;
+        if (abLenSq <= 1e-12) {
+          candidate = a;
+        } else {
+          final t = (((_currentCarPosition.latitude - a.latitude) * abLat) +
+                  ((_currentCarPosition.longitude - a.longitude) * abLng)) /
+              abLenSq;
+          final clampedT = t.clamp(0.0, 1.0);
+          candidate = LatLng(
+            a.latitude + abLat * clampedT,
+            a.longitude + abLng * clampedT,
+          );
+        }
+        final d = _haversineMeters(_currentCarPosition, candidate);
+        if (d < bestDistM) {
+          bestDistM = d;
+          bestPoint = candidate;
+        }
+      }
+      if (bestDistM < 80.0) {
+        return bestPoint;
       }
     }
     return _currentCarPosition;
@@ -3043,6 +3199,97 @@ class _ActiveRidePageState extends State<ActiveRidePage>
                               endIndent: 16,
                               color: AppColors.slateLightBg,
                             ),
+
+                            // Arrêts intermédiaires (1..3) entre Prise en charge et Destination
+                            for (int i = 0; i < _effectiveStops.length; i++) ...[
+                              InkWell(
+                                key: Key('active_ride_details_stop_$i'),
+                                onTap: () => _focusOnLocation(
+                                  LatLng(
+                                    _effectiveStops[i].latitude,
+                                    _effectiveStops[i].longitude,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 14,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 36,
+                                        height: 36,
+                                        child: Center(
+                                          child: Container(
+                                            width: 28,
+                                            height: 28,
+                                            decoration: const BoxDecoration(
+                                              color: AppColors.slateCharcoal,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              '${i + 1}',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Arrêt ${i + 1}',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.neutralCoolGrey,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _effectiveStops[i]
+                                                      .mainText
+                                                      .isNotEmpty
+                                                  ? _effectiveStops[i].mainText
+                                                  : _effectiveStops[i]
+                                                      .fullAddress,
+                                              style: GoogleFonts.inter(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.darkMarker,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: AppColors.neutralIconGrey,
+                                        size: 20,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const Divider(
+                                height: 1,
+                                thickness: 0.8,
+                                indent: 62,
+                                endIndent: 16,
+                                color: AppColors.slateLightBg,
+                              ),
+                            ],
 
                             // Point d'arrivée (même icône flag que dans livraison)
                             InkWell(

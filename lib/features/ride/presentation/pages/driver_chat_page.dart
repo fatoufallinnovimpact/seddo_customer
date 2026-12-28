@@ -25,14 +25,15 @@ class DriverChatPage extends StatefulWidget {
     required this.driver,
     this.rideId,
     this.rideService,
-    this.leaveRoomOnDispose = true,
+    this.leaveRoomOnDispose = false,
   });
 
   @override
   State<DriverChatPage> createState() => _DriverChatPageState();
 }
 
-class _DriverChatPageState extends State<DriverChatPage> {
+class _DriverChatPageState extends State<DriverChatPage>
+    with WidgetsBindingObserver {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final List<ChatMessageModel> _messages = [];
@@ -45,6 +46,15 @@ class _DriverChatPageState extends State<DriverChatPage> {
   String get _effectiveRideId =>
       widget.rideId ?? RideService.lastCreatedRideId ?? 'current';
 
+  bool _matchesCurrentRide(String? incomingRideId) {
+    if (incomingRideId == null || incomingRideId.isEmpty) return true;
+    final current = _effectiveRideId;
+    if (current.isEmpty || current == 'current') return true;
+    return incomingRideId == current ||
+        incomingRideId.endsWith(current) ||
+        current.endsWith(incomingRideId);
+  }
+
   static const List<String> _quickReplies = [
     'chat.quick_at_gate',
     'chat.quick_coming_1min',
@@ -56,6 +66,7 @@ class _DriverChatPageState extends State<DriverChatPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _rideService = widget.rideService ?? RideService();
 
     final bool isTest =
@@ -70,22 +81,37 @@ class _DriverChatPageState extends State<DriverChatPage> {
       RealtimeService().joinRide(_effectiveRideId);
 
       _realtimeChatSub = RealtimeService().chatMessageStream.listen((msg) {
-        if (!mounted) return;
-        final exists = _messages.any((m) =>
-            m.id == msg.id ||
-            (m.text == msg.text && m.sender == msg.sender));
-        if (!exists) {
+        if (!mounted || !_matchesCurrentRide(msg.rideId)) return;
+        // 1. Déjà présent avec le même ID serveur
+        if (_messages.any((m) => m.id == msg.id)) return;
+
+        // 2. Remplacer un éventuel message optimiste local ('msg_...') confirmé par le serveur
+        final optimisticIdx = _messages.indexWhere(
+          (m) =>
+              m.id.startsWith('msg_') &&
+              m.text == msg.text &&
+              m.sender == msg.sender,
+        );
+        if (optimisticIdx != -1) {
           setState(() {
-            _messages.add(msg);
+            _messages[optimisticIdx] = msg;
             _messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
           });
-          _scrollToBottom();
+          return;
         }
+
+        // 3. Nouveau message temps réel (y compris si le chauffeur renvoie le même texte ex: "Ok")
+        setState(() {
+          _messages.add(msg);
+          _messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+        });
+        _scrollToBottom();
       });
 
-      // Resynchronisation dès reconnexion
+      // Resynchronisation dès reconnexion WebSocket
       _realtimeReconnectSub = RealtimeService().onReconnect.listen((_) {
         if (mounted) {
+          RealtimeService().joinRide(_effectiveRideId);
           _fetchMessages();
         }
       });
@@ -95,6 +121,7 @@ class _DriverChatPageState extends State<DriverChatPage> {
     if (!isTest) {
       _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
         if (!RealtimeService().isConnected) {
+          RealtimeService().connect();
           _fetchMessages();
         }
       });
@@ -102,7 +129,20 @@ class _DriverChatPageState extends State<DriverChatPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        _effectiveRideId.isNotEmpty) {
+      RealtimeService().connect();
+      RealtimeService().joinRide(_effectiveRideId);
+      _fetchMessages();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _realtimeChatSub?.cancel();
     _realtimeReconnectSub?.cancel();
     if (widget.leaveRoomOnDispose && _effectiveRideId.isNotEmpty) {

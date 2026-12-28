@@ -428,9 +428,11 @@ class _RideBookingPageState extends State<RideBookingPage>
     } catch (_) {}
   }
 
-  Future<void> _fetchRoute({bool preserveMultiStopPolyline = false}) async {
+  Future<void> _fetchRoute() async {
     final requestVersion = ++_routeRequestVersion;
-    final destination = _activeDestination;
+    final stopsState = _stopsBloc.state;
+    final destination = stopsState.destination;
+    final stops = stopsState.stops;
     setState(() {
       _isLoadingRoute = true;
     });
@@ -441,6 +443,7 @@ class _RideBookingPageState extends State<RideBookingPage>
         departure: _departure,
         destination: destination,
         pickupNote: _pickupLandmark,
+        stops: stops,
       );
     } catch (_) {
       quote = null;
@@ -449,7 +452,7 @@ class _RideBookingPageState extends State<RideBookingPage>
     if (!mounted || requestVersion != _routeRequestVersion) return;
 
     if (quote != null) {
-      // 1. Live quote received from API with exact road polyline & official pricing
+      // 1. Live quote received from API with exact road polyline (including stops) & official pricing
       final decodedPoints = quote.decodedPolyline;
       final distanceKm = quote.distanceKm;
       final durationMins = quote.durationMinutes;
@@ -500,14 +503,12 @@ class _RideBookingPageState extends State<RideBookingPage>
       final quoteZone = quote.zone;
 
       setState(() {
-        if (!preserveMultiStopPolyline) {
-          if (decodedPoints.isNotEmpty) {
-            _polylinePoints = decodedPoints;
-          }
-          _traffic = quoteTraffic;
-          _distanceKm = distanceKm;
-          _durationMinutes = durationMins;
+        if (decodedPoints.isNotEmpty) {
+          _polylinePoints = decodedPoints;
         }
+        _traffic = quoteTraffic;
+        _distanceKm = distanceKm;
+        _durationMinutes = durationMins;
         _zoneName = quoteZone;
         _ecoOption = RideOptionModel(
           type: RideType.eco,
@@ -537,13 +538,14 @@ class _RideBookingPageState extends State<RideBookingPage>
           distanceM: quoteDistanceM,
           durationS: quoteDurationS,
         );
+        _isOfflinePriceError = false;
         _isLoadingRoute = false;
       });
 
       debugPrint(
-          '[RideBookingPage] 💰 VRAI PRIX API APPLIQUÉ pour Seddo Eco: $ecoPrice FCFA (quoteId: $ecoQuoteId)');
+          '[RideBookingPage] 💰 VRAI PRIX API APPLIQUÉ (stops=${stops.length}) pour Seddo Eco: $ecoPrice FCFA (quoteId: $ecoQuoteId)');
       debugPrint(
-          '[RideBookingPage] 💰 VRAI PRIX API APPLIQUÉ pour Seddo Confort: $confortPrice FCFA (quoteId: $confortQuoteId, depuis API: ${apiConfort != null})');
+          '[RideBookingPage] 💰 VRAI PRIX API APPLIQUÉ (stops=${stops.length}) pour Seddo Confort: $confortPrice FCFA (quoteId: $confortQuoteId, depuis API: ${apiConfort != null})');
 
       _fitCameraToBounds();
       return;
@@ -562,7 +564,7 @@ class _RideBookingPageState extends State<RideBookingPage>
 
       if (!mounted || requestVersion != _routeRequestVersion) return;
       setState(() {
-        if (!preserveMultiStopPolyline) {
+        if (!stopsState.hasStops) {
           _polylinePoints = [];
         }
         if (isTest || isOnline) {
@@ -577,22 +579,20 @@ class _RideBookingPageState extends State<RideBookingPage>
         _isLoadingRoute = false;
       });
 
-      _fitCameraToBounds();
+      if (stopsState.hasStops && !isTest) {
+        await _computeFallbackMultiStopPolyline(stopsState, requestVersion);
+      } else {
+        _fitCameraToBounds();
+      }
     }
   }
 
-  /// Recalcule le tracé routier multi-étapes (Départ -> Arrêts 1..3 -> Destination)
-  /// en attendant le futur endpoint multi-arrêts du backend.
-  Future<void> _refreshRouteForStopsState(
-    RideStopsState stopsState, {
-    bool destinationChanged = false,
-  }) async {
-    if (!stopsState.hasStops) {
-      await _fetchRoute();
-      return;
-    }
-
-    final requestVersion = ++_routeRequestVersion;
+  /// Tracé de secours multi-étapes uniquement si le devis API POST /v1/rides/quote
+  /// n'a pas pu répondre (hors-ligne / erreur réseau).
+  Future<void> _computeFallbackMultiStopPolyline(
+    RideStopsState stopsState,
+    int requestVersion,
+  ) async {
     final waypoints = stopsState.orderedWaypoints;
     final legFutures = <Future<RouteDetails>>[];
     for (int i = 0; i < waypoints.length - 1; i++) {
@@ -623,11 +623,6 @@ class _RideBookingPageState extends State<RideBookingPage>
         }
       }
 
-      final now = DateTime.now();
-      final ecoArrival = now.add(Duration(minutes: totalMinutes + 4));
-      final ecoTimeStr =
-          '${ecoArrival.hour.toString().padLeft(2, '0')}:${ecoArrival.minute.toString().padLeft(2, '0')}';
-
       setState(() {
         if (combinedPoints.length >= 2) {
           _polylinePoints = combinedPoints;
@@ -635,19 +630,21 @@ class _RideBookingPageState extends State<RideBookingPage>
         _traffic = const [];
         _distanceKm = double.parse(totalKm.toStringAsFixed(2));
         _durationMinutes = totalMinutes.clamp(1, 240);
-        _ecoOption = _ecoOption.copyWith(estimatedArrival: ecoTimeStr);
       });
+    } catch (_) {}
 
+    if (mounted) {
       _fitCameraToBounds();
-
-      if (destinationChanged) {
-        await _fetchRoute(preserveMultiStopPolyline: true);
-      }
-    } catch (_) {
-      if (mounted) {
-        _fitCameraToBounds();
-      }
     }
+  }
+
+  /// Relance POST /v1/rides/quote avec la liste à jour des arrêts (`stops`)
+  /// pour obtenir le prix ferme, la nouvelle quoteId, le trafic et le tracé officiel.
+  Future<void> _refreshRouteForStopsState(
+    RideStopsState stopsState, {
+    bool destinationChanged = false,
+  }) async {
+    await _fetchRoute();
   }
 
   Future<PlaceSearchResult?> _openStopSearchSheet({
@@ -1031,6 +1028,7 @@ class _RideBookingPageState extends State<RideBookingPage>
           page: DriverApproachingPage(
             departure: _departure,
             destination: _activeDestination,
+            stops: _stopsBloc.state.stops,
             rideOption: selectedOption,
             driver: driver,
             polylinePoints: effectivePoints,
@@ -1047,6 +1045,7 @@ class _RideBookingPageState extends State<RideBookingPage>
           page: DriverSearchPage(
             departure: _departure,
             destination: _activeDestination,
+            stops: _stopsBloc.state.stops,
             rideOption: selectedOption,
             polylinePoints: effectivePoints,
             traffic: effectiveTraffic,

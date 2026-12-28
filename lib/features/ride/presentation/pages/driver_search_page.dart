@@ -44,6 +44,7 @@ import 'package:seddo/services/route_service.dart';
 class DriverSearchPage extends StatefulWidget {
   final PlaceSearchResult departure;
   final PlaceSearchResult destination;
+  final List<PlaceSearchResult> stops;
   final RideOptionModel rideOption;
   final List<LatLng> polylinePoints;
   final List<TrafficSegmentModel> traffic;
@@ -58,6 +59,7 @@ class DriverSearchPage extends StatefulWidget {
     super.key,
     required this.departure,
     required this.destination,
+    this.stops = const [],
     required this.rideOption,
     this.polylinePoints = const [],
     this.traffic = const [],
@@ -844,6 +846,7 @@ class _DriverSearchPageState extends State<DriverSearchPage>
         page: DriverApproachingPage(
           departure: widget.departure,
           destination: widget.destination,
+          stops: widget.stops,
           rideOption: widget.rideOption,
           driver: driver,
           polylinePoints: tripPolyline ?? widget.polylinePoints,

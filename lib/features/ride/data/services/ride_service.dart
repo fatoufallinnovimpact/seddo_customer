@@ -62,11 +62,13 @@ class RideService {
   RideService({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
   /// POST /v1/rides/quote
-  /// Request a quote for category pricing and real road polyline from the backend.
+  /// Request a quote for category pricing and real road polyline from the backend,
+  /// including optional intermediate stops (up to 3).
   Future<RideQuoteModel?> getQuote({
     required PlaceSearchResult departure,
     required PlaceSearchResult destination,
     String? pickupNote,
+    List<PlaceSearchResult> stops = const [],
   }) async {
     try {
       final pickupAddress = departure.fullAddress.isNotEmpty
@@ -76,7 +78,20 @@ class RideService {
           ? destination.fullAddress
           : (destination.mainText.isNotEmpty ? destination.mainText : 'Arrivée');
 
-      final body = {
+      final serializedStops = stops
+          .take(3)
+          .map(
+            (s) => {
+              'lat': s.latitude,
+              'lng': s.longitude,
+              'address': s.fullAddress.isNotEmpty
+                  ? s.fullAddress
+                  : (s.mainText.isNotEmpty ? s.mainText : 'Arrêt'),
+            },
+          )
+          .toList();
+
+      final body = <String, dynamic>{
         'pickup': {
           'lat': departure.latitude,
           'lng': departure.longitude,
@@ -89,9 +104,11 @@ class RideService {
         },
         if (pickupNote != null && pickupNote.trim().isNotEmpty)
           'pickupNote': pickupNote.trim(),
+        if (serializedStops.isNotEmpty) 'stops': serializedStops,
       };
 
-      debugPrint('[RideQuote] 🚀 POST ${ApiEndpoints.ridesQuote}');
+      debugPrint(
+          '[RideQuote] 🚀 POST ${ApiEndpoints.ridesQuote} (stops=${serializedStops.length})');
 
       final response = await _dio.post(
         ApiEndpoints.ridesQuote,
@@ -814,6 +831,15 @@ class RideService {
         final data = response.data is String
             ? jsonDecode(response.data as String) as Map<String, dynamic>
             : response.data as Map<String, dynamic>;
+        final rideObj = data['ride'];
+        if (rideObj is Map) {
+          final rideMap = Map<String, dynamic>.from(rideObj);
+          final rideId = rideMap['id']?.toString();
+          if (rideId != null && rideId.isNotEmpty) {
+            lastCreatedRideId = rideId;
+          }
+          lastCreatedRideData = data;
+        }
         debugPrint('[RideService] ✅ Current ride reçu: ${data['ride'] != null ? 'Course active ID ${data['ride']['id']}' : 'Aucune course en cours (ride: null)'}');
         return data;
       }

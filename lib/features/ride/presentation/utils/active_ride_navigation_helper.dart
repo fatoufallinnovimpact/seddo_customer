@@ -13,6 +13,156 @@ import 'package:seddo/services/route_service.dart';
 /// Helper to reconstruct the active ride screen (DriverSearchPage,
 /// DriverApproachingPage, or ActiveRidePage) from raw ride data.
 class ActiveRideNavigationHelper {
+  static double? _parseDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value.trim());
+    return null;
+  }
+
+  static int? _parseInt(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim());
+    return null;
+  }
+
+  /// Extrait la liste ordonnée des arrêts intermédiaires (`stops`) depuis un JSON
+  /// de course backend (`GET /v1/rides/current`, `GET /v1/rides/{id}`, `POST /v1/rides`, WebSocket).
+  static List<PlaceSearchResult> extractStopsFromRideJson(
+    Map<String, dynamic>? ride,
+  ) {
+    if (ride == null || ride.isEmpty) return const [];
+    final rideObj = ride['ride'] is Map
+        ? Map<String, dynamic>.from(ride['ride'] as Map)
+        : (ride['data'] is Map
+            ? Map<String, dynamic>.from(ride['data'] as Map)
+            : ride);
+    final quoteObj = rideObj['quote'] is Map
+        ? Map<String, dynamic>.from(rideObj['quote'] as Map)
+        : (ride['quote'] is Map
+            ? Map<String, dynamic>.from(ride['quote'] as Map)
+            : null);
+    final routeObj = rideObj['route'] is Map
+        ? Map<String, dynamic>.from(rideObj['route'] as Map)
+        : (ride['route'] is Map
+            ? Map<String, dynamic>.from(ride['route'] as Map)
+            : null);
+
+    List<dynamic>? rawList;
+    final candidates = <dynamic>[
+      rideObj['stops'],
+      ride['stops'],
+      quoteObj?['stops'],
+      routeObj?['stops'],
+      rideObj['rideStops'],
+      ride['rideStops'],
+      rideObj['intermediateStops'],
+      ride['intermediateStops'],
+      rideObj['waypoints'],
+      ride['waypoints'],
+    ];
+    for (final candidate in candidates) {
+      if (candidate is List && candidate.isNotEmpty) {
+        rawList = candidate;
+        break;
+      }
+    }
+    if (rawList == null || rawList.isEmpty) return const [];
+
+    final indexed = <({int sortKey, int originalIndex, PlaceSearchResult place})>[];
+    for (int i = 0; i < rawList.length; i++) {
+      final item = rawList[i];
+      if (item is String) {
+        final addr = item.trim();
+        if (addr.isEmpty) continue;
+        final main = addr.contains(',') ? addr.split(',').first.trim() : addr;
+        indexed.add((
+          sortKey: i,
+          originalIndex: i,
+          place: PlaceSearchResult(
+            id: 'stop_$i',
+            mainText: main.isNotEmpty ? main : 'Arrêt ${i + 1}',
+            secondaryText: addr,
+            fullAddress: addr,
+            latitude: 0.0,
+            longitude: 0.0,
+          ),
+        ));
+        continue;
+      }
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final nestedLoc = map['location'] is Map
+          ? Map<String, dynamic>.from(map['location'] as Map)
+          : (map['coords'] is Map
+              ? Map<String, dynamic>.from(map['coords'] as Map)
+              : (map['point'] is Map
+                  ? Map<String, dynamic>.from(map['point'] as Map)
+                  : null));
+      final address = (map['address'] ??
+              map['formattedAddress'] ??
+              map['fullAddress'] ??
+              map['label'] ??
+              map['name'] ??
+              map['mainText'] ??
+              map['placeName'] ??
+              map['title'] ??
+              map['description'] ??
+              map['street'] ??
+              nestedLoc?['address'] ??
+              '')
+          .toString()
+          .trim();
+      final lat = _parseDouble(map['lat']) ??
+          _parseDouble(map['latitude']) ??
+          _parseDouble(nestedLoc?['lat']) ??
+          _parseDouble(nestedLoc?['latitude']) ??
+          0.0;
+      final lng = _parseDouble(map['lng']) ??
+          _parseDouble(map['longitude']) ??
+          _parseDouble(map['lon']) ??
+          _parseDouble(nestedLoc?['lng']) ??
+          _parseDouble(nestedLoc?['longitude']) ??
+          _parseDouble(nestedLoc?['lon']) ??
+          0.0;
+      if (address.isEmpty && lat == 0.0 && lng == 0.0) continue;
+      final explicitMain = (map['mainText'] ?? map['name'] ?? map['title'] ?? '')
+          .toString()
+          .trim();
+      final main = explicitMain.isNotEmpty
+          ? explicitMain
+          : (address.contains(',')
+              ? address.split(',').first.trim()
+              : (address.isNotEmpty ? address : 'Arrêt ${i + 1}'));
+      final orderVal = _parseInt(
+            map['order'] ??
+                map['stopOrder'] ??
+                map['index'] ??
+                map['sequence'] ??
+                map['position'],
+          ) ??
+          i;
+      indexed.add((
+        sortKey: orderVal,
+        originalIndex: i,
+        place: PlaceSearchResult(
+          id: (map['id'] ?? 'stop_$i').toString(),
+          mainText: main.isNotEmpty ? main : 'Arrêt ${i + 1}',
+          secondaryText: address,
+          fullAddress: address.isNotEmpty ? address : main,
+          latitude: lat,
+          longitude: lng,
+        ),
+      ));
+    }
+    indexed.sort((a, b) {
+      final cmp = a.sortKey.compareTo(b.sortKey);
+      return cmp != 0 ? cmp : a.originalIndex.compareTo(b.originalIndex);
+    });
+    return indexed.map((e) => e.place).toList();
+  }
+
   /// Resolves the corresponding active ride screen according to the current ride status.
   /// Returns null if the ride is completed, cancelled or not active.
   static Widget? resolveActiveRidePage(
@@ -129,10 +279,13 @@ class ActiveRideNavigationHelper {
       tripPolyline = RouteService.decodePolyline(plannedPolylineStr);
     }
 
+    final stops = extractStopsFromRideJson(ride);
+
     if (status == 'SEARCHING' || status == 'PAYMENT_PENDING') {
       return DriverSearchPage(
         departure: departure,
         destination: destination,
+        stops: stops,
         rideOption: rideOption,
         polylinePoints: tripPolyline,
         traffic: plannedTraffic,
@@ -161,6 +314,7 @@ class ActiveRideNavigationHelper {
       return ActiveRidePage(
         departure: departure,
         destination: destination,
+        stops: stops,
         rideOption: rideOption,
         driver: driver,
         polylinePoints: tripPolyline,
@@ -173,6 +327,7 @@ class ActiveRideNavigationHelper {
     return DriverApproachingPage(
       departure: departure,
       destination: destination,
+      stops: stops,
       rideOption: rideOption,
       driver: driver,
       departureCode: departureCode,

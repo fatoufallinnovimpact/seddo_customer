@@ -1,11 +1,19 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
 import 'package:seddo/features/home/presentation/widgets/destination_search_bottom_sheet.dart';
+import 'package:seddo/features/ride/data/models/driver_model.dart';
+import 'package:seddo/features/ride/data/models/ride_option_model.dart';
+import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/ride/domain/bloc/ride_stops_bloc.dart';
 import 'package:seddo/features/ride/domain/bloc/ride_stops_event.dart';
 import 'package:seddo/features/ride/domain/bloc/ride_stops_state.dart';
+import 'package:seddo/features/ride/presentation/pages/active_ride_page.dart';
+import 'package:seddo/features/ride/presentation/pages/driver_approaching_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_booking_page.dart';
+import 'package:seddo/features/ride/presentation/utils/active_ride_navigation_helper.dart';
 import 'package:seddo/features/ride/presentation/widgets/ride_add_stop_card.dart';
 import 'package:seddo/features/ride/presentation/widgets/ride_itinerary_stops_sheet.dart';
 import '../../test_helpers/test_localization_helper.dart';
@@ -306,6 +314,424 @@ void main() {
 
       expect(addStopY, greaterThan(landmarkY));
       expect(orderBtnY, greaterThan(addStopY));
+    });
+  });
+
+  group('POST /v1/rides/quote Stops Serialization Tests', () {
+    test('sends exact stops array in POST /v1/rides/quote and parses response',
+        () async {
+      Map<String, dynamic>? capturedBody;
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            capturedBody = Map<String, dynamic>.from(options.data as Map);
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'distanceM': 8200,
+                  'durationS': 1320,
+                  'polyline': '',
+                  'zone': 'Dakar et banlieue',
+                  'stops': [
+                    {
+                      'lat': 14.7250,
+                      'lng': -17.4620,
+                      'address': 'Rue LIB-41, 120, Dakar, Sénégal',
+                    },
+                  ],
+                  'options': [
+                    {
+                      'quoteId': 'quote-with-stops-1',
+                      'category': 'ECO',
+                      'name': 'Seddo Eco',
+                      'seats': 4,
+                      'price': 4200,
+                      'currency': 'XOF',
+                    },
+                  ],
+                },
+              ),
+            );
+          },
+        ),
+      );
+
+      final service = RideService(dio: dio);
+      final quote = await service.getQuote(
+        departure: departure,
+        destination: destination,
+        pickupNote: 'En face de la pharmacie',
+        stops: [stop1, stop2, stop3, stop4], // must cap at 3
+      );
+
+      expect(capturedBody, isNotNull);
+      expect(capturedBody!['pickupNote'], 'En face de la pharmacie');
+      final sentStops = capturedBody!['stops'] as List;
+      expect(sentStops.length, 3);
+      expect(sentStops.first, {
+        'lat': stop1.latitude,
+        'lng': stop1.longitude,
+        'address': stop1.fullAddress,
+      });
+
+      expect(quote, isNotNull);
+      expect(quote!.ecoOption?.quoteId, 'quote-with-stops-1');
+      expect(quote.ecoOption?.price, 4200);
+      expect(quote.stops.length, 1);
+      expect(quote.stops.first.address, 'Rue LIB-41, 120, Dakar, Sénégal');
+
+      // When stops is empty, 'stops' key is omitted
+      capturedBody = null;
+      await service.getQuote(
+        departure: departure,
+        destination: destination,
+      );
+      expect(capturedBody!.containsKey('stops'), isFalse);
+    });
+  });
+
+  group('Active Ride & Approaching Details Stops Tests', () {
+    const testDriver = DriverModel(
+      id: 'drv-stops-1',
+      name: 'Moussa Diop',
+      rating: 4.9,
+      totalRides: 85,
+      carModel: 'Toyota Corolla',
+      carColor: 'Gris',
+      licensePlate: 'DK-4521-AB',
+      phone: '+221771234567',
+      rideType: RideType.eco,
+      currentLocation: LatLng(14.7160, -17.4670),
+      etaMinutes: 4,
+      distanceKm: 1.5,
+    );
+
+    const testOption = RideOptionModel(
+      type: RideType.eco,
+      title: 'Seddo Eco',
+      subtitle: '4 min',
+      capacity: 4,
+      price: 3500,
+      estimatedArrival: '16:15',
+      pickupDuration: '4 min',
+    );
+
+    test('ActiveRideNavigationHelper extracts stops and forwards to ActiveRidePage', () {
+      final page = ActiveRideNavigationHelper.resolveActiveRidePage({
+        'id': 'ride-99',
+        'status': 'IN_PROGRESS',
+        'pickup': {'lat': 14.7167, 'lng': -17.4677, 'address': 'Point E, Dakar'},
+        'dropoff': {'lat': 14.7449, 'lng': -17.5107, 'address': 'Almadies, Dakar'},
+        'stops': [
+          {'lat': 14.7250, 'lng': -17.4620, 'address': 'Rue LIB-41, 120, Dakar'},
+          {'lat': 14.7310, 'lng': -17.4800, 'address': 'Mermoz, Dakar'},
+        ],
+      });
+
+      expect(page, isA<ActiveRidePage>());
+      final activePage = page as ActiveRidePage;
+      expect(activePage.stops.length, 2);
+      expect(activePage.stops[0].mainText, 'Rue LIB-41');
+      expect(activePage.stops[1].mainText, 'Mermoz');
+    });
+
+    testWidgets(
+        'DriverApproachingPage Details modal displays stops between Prise en charge and Destination',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: DriverApproachingPage(
+            departure: departure,
+            destination: destination,
+            stops: [stop1, stop2],
+            rideOption: testOption,
+            driver: testDriver,
+            autoStartSimulation: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      // Open Details modal
+      await tester.tap(find.text('Détails'));
+      await tester.pumpAndSettle();
+
+      final pickupFinder = find.textContaining('Prise en charge à');
+      final stop1Finder = find.byKey(const Key('approaching_details_stop_0'));
+      final stop2Finder = find.byKey(const Key('approaching_details_stop_1'));
+      final destFinder = find.text('Destination');
+
+      expect(pickupFinder, findsOneWidget);
+      expect(stop1Finder, findsOneWidget);
+      expect(stop2Finder, findsOneWidget);
+      expect(destFinder, findsOneWidget);
+      expect(find.text('Arrêt 1'), findsOneWidget);
+      expect(find.text('Arrêt 2'), findsOneWidget);
+
+      final pickupY = tester.getTopLeft(pickupFinder).dy;
+      final stop1Y = tester.getTopLeft(stop1Finder).dy;
+      final stop2Y = tester.getTopLeft(stop2Finder).dy;
+      final destY = tester.getTopLeft(destFinder).dy;
+
+      expect(stop1Y, greaterThan(pickupY));
+      expect(stop2Y, greaterThan(stop1Y));
+      expect(destY, greaterThan(stop2Y));
+    });
+
+    testWidgets(
+        'ActiveRidePage Details card displays stops between Prise en charge and Destination',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: ActiveRidePage(
+            departure: departure,
+            destination: destination,
+            stops: [stop1, stop2],
+            rideOption: testOption,
+            driver: testDriver,
+            autoStartSimulation: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      final pickupFinder = find.textContaining('Prise en charge à');
+      final stop1Finder = find.byKey(const Key('active_ride_details_stop_0'));
+      final stop2Finder = find.byKey(const Key('active_ride_details_stop_1'));
+      final destFinder = find.text('Destination');
+
+      expect(pickupFinder, findsOneWidget);
+      expect(stop1Finder, findsOneWidget);
+      expect(stop2Finder, findsOneWidget);
+      expect(destFinder, findsOneWidget);
+      expect(find.text('Arrêt 1'), findsOneWidget);
+      expect(find.text('Arrêt 2'), findsOneWidget);
+
+      final pickupY = tester.getTopLeft(pickupFinder).dy;
+      final stop1Y = tester.getTopLeft(stop1Finder).dy;
+      final stop2Y = tester.getTopLeft(stop2Finder).dy;
+      final destY = tester.getTopLeft(destFinder).dy;
+
+      expect(stop1Y, greaterThan(pickupY));
+      expect(stop2Y, greaterThan(stop1Y));
+      expect(destY, greaterThan(stop2Y));
+    });
+
+    test(
+        'extractStopsFromRideJson handles string coordinates, ordering & nested stops',
+        () {
+      final stops = ActiveRideNavigationHelper.extractStopsFromRideJson({
+        'ride': {
+          'id': 'ride-str-coords',
+          'stops': [
+            {
+              'order': 2,
+              'lat': '14.6960',
+              'lng': '-17.4560',
+              'address': 'Point E, Dakar',
+            },
+            {
+              'order': 1,
+              'location': {'lat': 14.7250, 'lng': -17.4620},
+              'formattedAddress': 'Rue LIB-41, Dakar',
+            },
+          ],
+        },
+      });
+
+      expect(stops.length, 2);
+      expect(stops[0].mainText, 'Rue LIB-41');
+      expect(stops[0].latitude, closeTo(14.7250, 0.0001));
+      expect(stops[1].mainText, 'Point E');
+      expect(stops[1].latitude, closeTo(14.6960, 0.0001));
+    });
+
+    testWidgets(
+        'DriverApproachingPage hydrates stops from GET /v1/rides/current when widget.stops is empty',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+      RideService.clearActiveRideData();
+
+      final mockDio = Dio();
+      mockDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path.endsWith('/v1/rides/current')) {
+              return handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'ride': {
+                      'id': 'ride-hydrate-approaching',
+                      'status': 'ACCEPTED',
+                      'stops': [
+                        {
+                          'order': 1,
+                          'lat': '14.7250',
+                          'lng': '-17.4620',
+                          'address': 'Pharmacie Point E, Dakar',
+                        },
+                      ],
+                    },
+                  },
+                ),
+              );
+            }
+            return handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'id': 'ride-hydrate-approaching',
+                  'status': 'ACCEPTED',
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final mockRideService = RideService(dio: mockDio);
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: DriverApproachingPage(
+            departure: departure,
+            destination: destination,
+            rideOption: testOption,
+            driver: testDriver,
+            rideId: 'ride-hydrate-approaching',
+            rideService: mockRideService,
+            autoStartSimulation: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('approaching_btn_details')));
+      await tester.pumpAndSettle();
+
+      final pickupFinder = find.textContaining('Prise en charge à');
+      final stop1Finder = find.byKey(const Key('approaching_details_stop_0'));
+      final destFinder = find.text('Destination');
+
+      expect(pickupFinder, findsOneWidget);
+      expect(stop1Finder, findsOneWidget);
+      expect(find.text('Pharmacie Point E'), findsOneWidget);
+      expect(destFinder, findsOneWidget);
+
+      expect(
+        tester.getTopLeft(stop1Finder).dy,
+        greaterThan(tester.getTopLeft(pickupFinder).dy),
+      );
+      expect(
+        tester.getTopLeft(destFinder).dy,
+        greaterThan(tester.getTopLeft(stop1Finder).dy),
+      );
+    });
+
+    testWidgets(
+        'ActiveRidePage hydrates stops from GET /v1/rides/current when widget.stops is empty',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+      RideService.clearActiveRideData();
+
+      final mockDio = Dio();
+      mockDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path.endsWith('/v1/rides/current')) {
+              return handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'ride': {
+                      'id': 'ride-hydrate-active',
+                      'status': 'IN_PROGRESS',
+                      'stops': [
+                        {
+                          'order': 1,
+                          'lat': 14.7250,
+                          'lng': -17.4620,
+                          'address': 'Pharmacie Point E, Dakar',
+                        },
+                      ],
+                    },
+                  },
+                ),
+              );
+            }
+            return handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'id': 'ride-hydrate-active',
+                  'status': 'IN_PROGRESS',
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final mockRideService = RideService(dio: mockDio);
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: ActiveRidePage(
+            departure: departure,
+            destination: destination,
+            rideOption: testOption,
+            driver: testDriver,
+            rideId: 'ride-hydrate-active',
+            rideService: mockRideService,
+            autoStartSimulation: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      final pickupFinder = find.textContaining('Prise en charge à');
+      final stop1Finder = find.byKey(const Key('active_ride_details_stop_0'));
+      final destFinder = find.text('Destination');
+
+      expect(pickupFinder, findsOneWidget);
+      expect(stop1Finder, findsOneWidget);
+      expect(find.text('Pharmacie Point E'), findsOneWidget);
+      expect(destFinder, findsOneWidget);
+
+      expect(
+        tester.getTopLeft(stop1Finder).dy,
+        greaterThan(tester.getTopLeft(pickupFinder).dy),
+      );
+      expect(
+        tester.getTopLeft(destFinder).dy,
+        greaterThan(tester.getTopLeft(stop1Finder).dy),
+      );
     });
   });
 }

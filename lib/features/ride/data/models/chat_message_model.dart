@@ -8,6 +8,7 @@ class ChatMessageModel {
   final String text;
   final DateTime timestamp;
   final bool isRead;
+  final String? rideId;
 
   const ChatMessageModel({
     required this.id,
@@ -15,11 +16,26 @@ class ChatMessageModel {
     required this.text,
     required this.timestamp,
     this.isRead = true,
+    this.rideId,
   });
 
-  /// Parse backend JSON according to OpenAPI spec (GET /v1/rides/{id}/messages)
-  /// Handles { "body": "...", "sender": "customer|driver", "createdAt": "..." }
-  factory ChatMessageModel.fromJson(Map<String, dynamic> json) {
+  /// Parse backend JSON according to OpenAPI spec (GET /v1/rides/{id}/messages & WS ride.message)
+  /// Handles flat or enveloped payloads:
+  /// { "body": "...", "sender": "customer|driver", "createdAt": "..." }
+  /// or { "rideId": "...", "message": { ... } } / { "data": { ... } }
+  factory ChatMessageModel.fromJson(Map<String, dynamic> rawJson) {
+    final nestedMessage = rawJson['message'] is Map
+        ? Map<String, dynamic>.from(rawJson['message'] as Map)
+        : (rawJson['data'] is Map
+            ? Map<String, dynamic>.from(rawJson['data'] as Map)
+            : null);
+    final json = nestedMessage ?? rawJson;
+    final rideId = (json['rideId'] ??
+            json['deliveryId'] ??
+            rawJson['rideId'] ??
+            rawJson['deliveryId'])
+        ?.toString();
+
     String senderStr = '';
     if (json['sender'] is Map) {
       final sMap = json['sender'] as Map;
@@ -30,6 +46,9 @@ class ChatMessageModel {
               json['senderRole'] ??
               json['from'] ??
               json['role'] ??
+              rawJson['sender'] ??
+              rawJson['senderType'] ??
+              rawJson['senderRole'] ??
               '')
           .toString();
     }
@@ -50,7 +69,9 @@ class ChatMessageModel {
       final rawTime = json['createdAt'] ??
           json['timestamp'] ??
           json['sentAt'] ??
-          json['date'];
+          json['date'] ??
+          rawJson['createdAt'] ??
+          rawJson['timestamp'];
       if (rawTime is String) {
         parsedTime = DateTime.tryParse(rawTime) ?? DateTime.now();
       } else if (rawTime is int) {
@@ -62,15 +83,27 @@ class ChatMessageModel {
       parsedTime = DateTime.now();
     }
 
+    final rawText = json['body'] ??
+        json['text'] ??
+        json['content'] ??
+        (json['message'] is String ? json['message'] : null) ??
+        rawJson['body'] ??
+        rawJson['text'] ??
+        rawJson['content'] ??
+        '';
+
     return ChatMessageModel(
       id: (json['id'] ??
               json['_id'] ??
+              rawJson['id'] ??
+              rawJson['_id'] ??
               'msg_${DateTime.now().millisecondsSinceEpoch}')
           .toString(),
       sender: sender,
-      text: (json['body'] ?? json['text'] ?? json['message'] ?? '').toString(),
+      text: rawText.toString(),
       timestamp: parsedTime,
       isRead: json['isRead'] ?? json['read'] ?? true,
+      rideId: rideId,
     );
   }
 
@@ -82,6 +115,7 @@ class ChatMessageModel {
       'sender': sender == ChatSender.customer ? 'customer' : 'driver',
       'createdAt': timestamp.toIso8601String(),
       'isRead': isRead,
+      if (rideId != null) 'rideId': rideId,
     };
   }
 
@@ -91,6 +125,7 @@ class ChatMessageModel {
     String? text,
     DateTime? timestamp,
     bool? isRead,
+    String? rideId,
   }) {
     return ChatMessageModel(
       id: id ?? this.id,
@@ -98,6 +133,7 @@ class ChatMessageModel {
       text: text ?? this.text,
       timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
+      rideId: rideId ?? this.rideId,
     );
   }
 

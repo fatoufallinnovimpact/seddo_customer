@@ -471,5 +471,86 @@ void main() {
 
       expect(find.text('Arrivé'), findsWidgets);
     });
+
+    testWidgets(
+        'snaps approaching car marker and halo onto approach road polyline when GPS drifts sideways',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+
+      // Polyline droite Nord-Sud le long de longitude -17.4600
+      // (14.7000, -17.4600) -> (14.7010, -17.4600) -> (14.7020, -17.4600)
+      final mockService = MockRideService(
+        mockRideDetails: {
+          'id': 'ride_snap_road',
+          'status': 'ACCEPTED',
+          'etaMinutes': 1,
+          'driver': {
+            'id': 'driver_snap',
+            'firstName': 'Sidy',
+            'lastName': 'B.',
+            'location': {'lat': 14.7005, 'lng': -17.4598},
+          },
+        },
+      );
+
+      await tester.pumpWidget(
+        wrapWithTestLocalization(
+          child: DriverApproachingPage(
+            departure: departure,
+            destination: destination,
+            rideOption: rideOption,
+            driver: driver,
+            rideId: 'ride_snap_road',
+            rideService: mockService,
+            autoStartSimulation: false,
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Émettre une position GPS décalée latéralement (~22m à l'Est sur un bâtiment)
+      // avec remainingPoints sur l'axe de la route (-17.4600)
+      RealtimeService().emitMockEvent('driver.location', {
+        'rideId': 'ride_snap_road',
+        'lat': 14.7005,
+        'lng': -17.4598,
+        'heading': 90.0,
+        'remainingPoints': [
+          {'lat': 14.7005, 'lng': -17.4600},
+          {'lat': 14.7015, 'lng': -17.4600},
+          {'lat': 14.7020, 'lng': -17.4600},
+        ],
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final mapWidget = tester.widget<GoogleMap>(find.byType(GoogleMap).first);
+      final carHalo = mapWidget.circles
+          .firstWhere((c) => c.circleId.value == 'car_halo');
+
+      // Le halo (et donc le marqueur voiture) doit être calé sur la route (-17.4600),
+      // et non décalé sur le bâtiment (-17.4598).
+      expect(carHalo.center.latitude, closeTo(14.7005, 0.00005));
+      expect(carHalo.center.longitude, closeTo(-17.4600, 0.00005));
+
+      // Un événement GPS brut sans remainingPoints décalé de ~20m doit aussi rester projeté sur la route
+      RealtimeService().emitMockEvent('driver.location', {
+        'rideId': 'ride_snap_road',
+        'lat': 14.7010,
+        'lng': -17.4598,
+        'heading': 110.0,
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final updatedMap = tester.widget<GoogleMap>(find.byType(GoogleMap).first);
+      final updatedHalo = updatedMap.circles
+          .firstWhere((c) => c.circleId.value == 'car_halo');
+      expect(updatedHalo.center.latitude, closeTo(14.7010, 0.00005));
+      expect(updatedHalo.center.longitude, closeTo(-17.4600, 0.00005));
+    });
   });
 }

@@ -29,6 +29,7 @@ import 'package:seddo/features/ride/presentation/pages/driver_chat_page.dart';
 import 'package:seddo/features/ride/presentation/pages/in_app_call_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_booking_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_cancelled_page.dart';
+import 'package:seddo/features/ride/presentation/utils/active_ride_navigation_helper.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_rating_page.dart';
 import 'package:seddo/features/ride/presentation/pages/shared_ride_tracking_page.dart';
 import 'package:seddo/features/ride/presentation/widgets/cancel_ride_reason_sheet.dart';
@@ -61,6 +62,7 @@ import 'package:share_plus/share_plus.dart';
 class DriverApproachingPage extends StatefulWidget {
   final PlaceSearchResult departure;
   final PlaceSearchResult destination;
+  final List<PlaceSearchResult> stops;
   final RideOptionModel rideOption;
   final DriverModel driver;
   final List<LatLng> polylinePoints;
@@ -75,6 +77,7 @@ class DriverApproachingPage extends StatefulWidget {
     super.key,
     required this.departure,
     required this.destination,
+    this.stops = const [],
     required this.rideOption,
     required this.driver,
     this.polylinePoints = const [],
@@ -103,6 +106,54 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
   late LatLng _driverInitialPosition;
   late LatLng _currentCarPosition;
   double _currentCarHeading = 0.0;
+
+  List<PlaceSearchResult> _stops = [];
+
+  List<PlaceSearchResult> get _effectiveStops {
+    if (_stops.isNotEmpty) return _stops;
+    if (widget.stops.isNotEmpty) return widget.stops;
+    return ActiveRideNavigationHelper.extractStopsFromRideJson(
+      RideService.lastCreatedRideData,
+    );
+  }
+
+  bool _sameStopList(List<PlaceSearchResult> a, List<PlaceSearchResult> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].fullAddress != b[i].fullAddress ||
+          a[i].mainText != b[i].mainText ||
+          a[i].latitude != b[i].latitude ||
+          a[i].longitude != b[i].longitude) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _mergeStopsFromPayload(Map<String, dynamic>? payload) {
+    final extracted =
+        ActiveRideNavigationHelper.extractStopsFromRideJson(payload);
+    if (extracted.isEmpty || _sameStopList(_stops, extracted)) return;
+    if (mounted) {
+      setState(() {
+        _stops = extracted;
+      });
+      _detailsModalSetState?.call(() {});
+      _persistLocalState();
+    } else {
+      _stops = extracted;
+    }
+  }
+
+  Future<void> _fetchCurrentRideStops() async {
+    try {
+      final currentRes = await _rideService.getCurrentRide();
+      if (!mounted || currentRes == null) return;
+      _mergeStopsFromPayload(currentRes);
+    } catch (e) {
+      debugPrint('[DriverApproachingPage] ⚠️ Erreur getCurrentRide (stops): $e');
+    }
+  }
   int _remainingEtaMinutes = 4;
   bool _driverArrived = false;
   bool _followCar = true;
@@ -137,6 +188,9 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
   RideLiveUpdateBloc? _liveUpdateBloc;
 
   DateTime _lastDriverLocationTime = DateTime.now();
+  bool _hasReceivedRealtimeGps = false;
+  bool _hasBackendRemainingPoints = false;
+  bool _useExactRemainingHead = false;
   int _approachRouteVersion = 0;
   DateTime _lastRouteUpdateTime = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastLiveUpdateSync = DateTime.fromMillisecondsSinceEpoch(0);
@@ -158,6 +212,32 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     WidgetsBinding.instance.addObserver(this);
 
     _currentDriver = widget.driver;
+    final initialRideId = widget.rideId ?? RideService.lastCreatedRideId ?? '';
+    if (widget.stops.isNotEmpty) {
+      _stops = List<PlaceSearchResult>.from(widget.stops);
+    } else {
+      final initialStops = ActiveRideNavigationHelper.extractStopsFromRideJson(
+        RideService.lastCreatedRideData,
+      );
+      if (initialStops.isNotEmpty) {
+        _stops = initialStops;
+      } else {
+        final wsStops = ActiveRideNavigationHelper.extractStopsFromRideJson(
+          RealtimeService().lastRideStatusEvent?.raw,
+        );
+        if (wsStops.isNotEmpty) {
+          _stops = wsStops;
+        } else if (initialRideId.isNotEmpty) {
+          final cachedDetailStops =
+              ActiveRideNavigationHelper.extractStopsFromRideJson(
+            RideService.getCachedRideDetails(initialRideId),
+          );
+          if (cachedDetailStops.isNotEmpty) {
+            _stops = cachedDetailStops;
+          }
+        }
+      }
+    }
     // Résolution immédiate de la vraie photo et couleur depuis le cache pour éviter tout délai ou flash
     final cachedRaw = RealtimeService().lastRideStatusEvent?.raw ??
         RideService.lastCreatedRideData;
@@ -283,6 +363,9 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     if (effectiveRideId.isNotEmpty) {
       // 1. Appel REST initial pour obtenir l'état complet
       _fetchRideDetails(effectiveRideId);
+      if (_stops.isEmpty) {
+        _fetchCurrentRideStops();
+      }
 
       // 2. Connexion WebSocket unique et adhésion au canal ride:{id}
       RealtimeService().connect();
@@ -619,8 +702,9 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       }
     }
 
-    // Mise à jour de la polyline si renvoyée dans le statut
+    // Mise à jour de la polyline et des arrêts si renvoyés dans le statut
     final raw = event.raw;
+    _mergeStopsFromPayload(raw);
     final rideObj = raw['ride'] is Map<String, dynamic>
         ? raw['ride'] as Map<String, dynamic>
         : (raw['data'] is Map<String, dynamic>
@@ -645,6 +729,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     if (event.location.latitude == 0 && event.location.longitude == 0) return;
 
     _lastDriverLocationTime = DateTime.now();
+    _hasReceivedRealtimeGps = true;
     if (_isPositionUpdating) {
       setState(() {
         _isPositionUpdating = false;
@@ -653,27 +738,27 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
 
     final heading = event.heading ?? _currentCarHeading;
 
-    // 1. polyline : tracé restant, uniquement si aucun recalcul récent n'a eu lieu
-    // et que le paquet n'est pas obsolète (protection anti-clignotement)
-    final now = DateTime.now();
-    final isRecentReroute =
-        now.difference(_lastRouteUpdateTime).inSeconds < 8;
+    // 1. polyline : mise à jour temps réel immédiate (filtre uniquement les versions obsolètes)
     final isOlderVersion =
         event.version > 0 && event.version < _approachRouteVersion;
 
-    if (event.remainingPoints.length >= 2 &&
-        !isRecentReroute &&
-        !isOlderVersion) {
+    if (event.remainingPoints.length >= 2 && !isOlderVersion) {
       setState(() {
+        _hasBackendRemainingPoints = true;
+        _useExactRemainingHead = true;
         _approachRoutePoints = List<LatLng>.from(event.remainingPoints);
+        _currentApproachIndex = 0;
         if (event.traffic.isNotEmpty) {
           _approachTraffic = event.traffic;
         }
       });
-    } else if (event.traffic.isNotEmpty) {
-      setState(() {
-        _approachTraffic = event.traffic;
-      });
+    } else {
+      _useExactRemainingHead = false;
+      if (event.traffic.isNotEmpty) {
+        setState(() {
+          _approachTraffic = event.traffic;
+        });
+      }
     }
 
     // 2. remainingM, etaS : distance et temps restants, barre de progression, Live Activity
@@ -739,11 +824,13 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     // le modal ne doit afficher "Arrivé" qu'une fois que le chauffeur a cliqué sur "Je suis arrivé"
     // (statut officiel DRIVER_ARRIVED / ARRIVED reçu via WebSocket ou API).
 
-    // 4. animateMs, lat, lng, heading : animation fluide voiture et caméra
+    // 4. animateMs, lat, lng, heading : mise à jour voiture et caméra
+    final hasFreshRemaining = event.remainingPoints.length >= 2 && !isOlderVersion;
     updateDriverGpsLocation(
       event.location,
       heading: heading,
       animateMs: event.animateMs,
+      preserveRouteHead: hasFreshRemaining,
     );
   }
 
@@ -775,7 +862,9 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
             _tripTraffic = event.traffic;
           }
         } else {
+          _hasBackendRemainingPoints = true;
           _approachRoutePoints = event.points;
+          _currentApproachIndex = 0;
           if (event.traffic.isNotEmpty) {
             _approachTraffic = event.traffic;
           }
@@ -815,6 +904,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       status: _driverArrived ? 'ARRIVED' : 'EN_ROUTE',
       departure: widget.departure,
       destination: widget.destination,
+      stops: _effectiveStops,
       driver: _currentDriver,
       rideOption: widget.rideOption,
       departureCode: _departureCode,
@@ -995,6 +1085,8 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
   void _applyRideDetails(Map<String, dynamic> data) {
     if (!mounted) return;
 
+    _mergeStopsFromPayload(data);
+
     final rideObj = data['ride'] is Map<String, dynamic>
         ? data['ride'] as Map<String, dynamic>
         : data;
@@ -1085,10 +1177,14 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
             (arrivedAtStr.isNotEmpty && arrivedAtStr.toLowerCase() != 'null'));
     if (routeObj != null) {
       final polylineStr = routeObj['polyline'] as String?;
-      if (polylineStr != null && polylineStr.isNotEmpty) {
+      // Ne jamais écraser un tracé temps réel WebSocket avec un polyline REST potentiellement en cache
+      if (polylineStr != null &&
+          polylineStr.isNotEmpty &&
+          (!_hasBackendRemainingPoints || _approachRoutePoints.length < 2)) {
         final pts = RouteService.decodePolyline(polylineStr);
         if (pts.length >= 2) {
           _approachRoutePoints = pts;
+          _currentApproachIndex = 0;
         }
       }
       final durS = (routeObj['durationS'] as num?)?.toInt();
@@ -1100,7 +1196,8 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
         _totalApproachM = distM;
       }
       final rawTraffic = routeObj['traffic'] as List<dynamic>?;
-      if (rawTraffic != null) {
+      if (rawTraffic != null &&
+          (!_hasBackendRemainingPoints || _approachTraffic.isEmpty)) {
         _approachTraffic = rawTraffic
             .whereType<Map<String, dynamic>>()
             .map((item) => TrafficSegmentModel.fromJson(item))
@@ -1181,8 +1278,12 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       _syncLiveUpdate(etaMinutes: _remainingEtaMinutes);
     }
 
-    // Synchronisation de la position GPS en temps réel
-    if (updatedDriver.currentLocation.latitude != 0 &&
+    // Synchronisation de la position GPS REST uniquement si aucun signal WebSocket récent
+    // (évite que le polling REST en cache fasse sauter la voiture en arrière ou hors route).
+    final hasRecentRealtimeGps = _hasReceivedRealtimeGps &&
+        DateTime.now().difference(_lastDriverLocationTime).inSeconds < 15;
+    if (!hasRecentRealtimeGps &&
+        updatedDriver.currentLocation.latitude != 0 &&
         updatedDriver.currentLocation.longitude != 0 &&
         (updatedDriver.currentLocation.latitude !=
                 _currentCarPosition.latitude ||
@@ -1574,6 +1675,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     LatLng position, {
     double? heading,
     int? animateMs,
+    bool preserveRouteHead = false,
   }) {
     if (_isOffline) return;
     if (_approachController != null && _approachController!.isAnimating) {
@@ -1588,7 +1690,9 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       _currentCarPosition = position;
       _currentCarHeading = targetHeading;
     });
-    _updateEtaAndDistance(position);
+    if (!preserveRouteHead) {
+      _updateEtaAndDistance(position);
+    }
 
     final now = DateTime.now();
     if (now.difference(_lastLiveUpdateSync).inMilliseconds > 2000) {
@@ -1596,10 +1700,10 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       _syncLiveUpdate();
     }
 
-    // Animation de la caméra pour suivre la position du véhicule
+    // Animation de la caméra pour suivre la position effective (calée sur la route)
     if (_mapController != null) {
       _mapController?.animateCamera(
-        CameraUpdate.newLatLng(position),
+        CameraUpdate.newLatLng(_getEffectiveCarMarkerPosition()),
       );
     }
   }
@@ -1624,6 +1728,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
         page: ActiveRidePage(
           departure: widget.departure,
           destination: widget.destination,
+          stops: _effectiveStops,
           rideOption: effectiveTripOption,
           driver: _currentDriver.copyWith(
             currentLocation: _currentCarPosition,
@@ -1785,6 +1890,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
           driver: _currentDriver,
           rideId: widget.rideId,
           rideService: widget.rideService,
+          leaveRoomOnDispose: false,
         ),
       ),
     );
@@ -1939,12 +2045,13 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       );
     }
 
-    // 2. Approaching Car Marker with smooth heading rotation
+    // 2. Approaching Car Marker snapped cleanly to the active approach road polyline
+    final effectiveCarPos = _getEffectiveCarMarkerPosition();
     if (_carMarkerIcon != null) {
       markers.add(
         Marker(
           markerId: const MarkerId('approaching_car'),
-          position: _currentCarPosition,
+          position: effectiveCarPos,
           icon: _carMarkerIcon!,
           rotation: _getCarMarkerRotation(),
           anchor: const Offset(0.5, 0.5),
@@ -2001,22 +2108,99 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     return markers;
   }
 
+  /// Projette un point GPS brut sur le segment le plus proche de la polyline d'approche
+  /// afin que la voiture reste collée à la chaussée et ne se décale pas sur les bâtiments
+  /// lors d'une dérive GPS mineure (< 80 m).
+  ({LatLng point, int segmentIndex, double distanceMeters}) _projectOntoApproachRoute(
+    LatLng rawPos,
+  ) {
+    final startIdx =
+        (_currentApproachIndex > 0 ? _currentApproachIndex - 1 : 0)
+            .clamp(0, _approachRoutePoints.length - 2);
+    LatLng bestPoint = _approachRoutePoints[startIdx];
+    int bestSegIdx = startIdx;
+    double bestDistM = RideEtaCalculator.dist(rawPos, bestPoint);
+
+    for (int i = startIdx; i < _approachRoutePoints.length - 1; i++) {
+      final a = _approachRoutePoints[i];
+      final b = _approachRoutePoints[i + 1];
+      final abLat = b.latitude - a.latitude;
+      final abLng = b.longitude - a.longitude;
+      final abLenSq = abLat * abLat + abLng * abLng;
+      final LatLng candidate;
+      if (abLenSq <= 1e-12) {
+        candidate = a;
+      } else {
+        final t = (((rawPos.latitude - a.latitude) * abLat) +
+                ((rawPos.longitude - a.longitude) * abLng)) /
+            abLenSq;
+        final clampedT = t.clamp(0.0, 1.0);
+        candidate = LatLng(
+          a.latitude + abLat * clampedT,
+          a.longitude + abLng * clampedT,
+        );
+      }
+      final d = RideEtaCalculator.dist(rawPos, candidate);
+      if (d < bestDistM) {
+        bestDistM = d;
+        bestPoint = candidate;
+        bestSegIdx = i;
+      }
+    }
+    return (point: bestPoint, segmentIndex: bestSegIdx, distanceMeters: bestDistM);
+  }
+
+  /// Position effective du véhicule sur la carte :
+  /// Lorsque le tracé d'approche existe et que le GPS brut est à proximité de la route (< 80 m),
+  /// le marqueur est calé sur la chaussée (tête du tracé temps réel ou projection sur segment)
+  /// exactement comme dans ActiveRidePage.
+  LatLng _getEffectiveCarMarkerPosition() {
+    if (_approachRoutePoints.length >= 2) {
+      if (_useExactRemainingHead && _hasBackendRemainingPoints) {
+        final roadHead = _approachRoutePoints.first;
+        if (RideEtaCalculator.dist(_currentCarPosition, roadHead) < 80.0) {
+          return roadHead;
+        }
+      }
+      final projected = _projectOntoApproachRoute(_currentCarPosition);
+      if (projected.distanceMeters < 80.0) {
+        return projected.point;
+      }
+    }
+    return _currentCarPosition;
+  }
+
   double _getCarMarkerRotation() {
     if (_approachRoutePoints.length < 2) {
       return _currentCarHeading;
     }
 
-    LatLng nextPoint = _approachRoutePoints[1];
-    if (_approachRoutePoints.length > 2 &&
-        RideEtaCalculator.dist(_currentCarPosition, nextPoint) < 1.5) {
-      nextPoint = _approachRoutePoints[2];
+    final carPos = _getEffectiveCarMarkerPosition();
+    int segIdx = 0;
+    if (!_useExactRemainingHead ||
+        !_hasBackendRemainingPoints ||
+        RideEtaCalculator.dist(_currentCarPosition, _approachRoutePoints.first) >=
+            80.0) {
+      final projected = _projectOntoApproachRoute(_currentCarPosition);
+      if (projected.distanceMeters < 80.0) {
+        segIdx = projected.segmentIndex;
+      }
     }
 
-    // Le devant de la voiture est STRICTEMENT face à la polyline
-    return _calculateBearing(_currentCarPosition, nextPoint);
+    LatLng nextPoint = _approachRoutePoints[segIdx + 1];
+    for (int i = segIdx + 1; i < _approachRoutePoints.length; i++) {
+      if (RideEtaCalculator.dist(carPos, _approachRoutePoints[i]) >= 1.5) {
+        nextPoint = _approachRoutePoints[i];
+        break;
+      }
+    }
+
+    // Le devant de la voiture est STRICTEMENT aligné sur l'axe de la route
+    return _calculateBearing(carPos, nextPoint);
   }
 
   Set<Circle> _buildCircles() {
+    final effectiveCarPos = _getEffectiveCarMarkerPosition();
     return {
       // Orange glowing halo around pickup location
       Circle(
@@ -2030,7 +2214,7 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
       // Orange glowing halo around approaching vehicle
       Circle(
         circleId: const CircleId('car_halo'),
-        center: _currentCarPosition,
+        center: effectiveCarPos,
         radius: 35,
         fillColor: AppColors.primary.withAlpha(30),
         strokeColor: AppColors.primary.withAlpha(80),
@@ -2761,6 +2945,9 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
     if (effectiveRideId.isNotEmpty) {
       _fetchRideDetails(effectiveRideId);
     }
+    if (_effectiveStops.isEmpty) {
+      _fetchCurrentRideStops();
+    }
     final estTime = _formatEstimatedPickupTime();
     final paymentLabel = _getPaymentMethodDisplay();
     final priceText = '${widget.rideOption.price} F CFA';
@@ -3062,6 +3249,85 @@ class _DriverApproachingPageState extends State<DriverApproachingPage>
                                     ),
                                   ],
                                 ),
+                                // Arrêts intermédiaires (1..3) entre Prise en charge et Destination
+                                for (int i = 0; i < _effectiveStops.length; i++) ...[
+                                  Row(
+                                    key: Key('approaching_details_stop_$i'),
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.slateCharcoal,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          '${i + 1}',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Arrêt ${i + 1}',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.slateMuted,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              _effectiveStops[i].mainText.isNotEmpty
+                                                  ? _effectiveStops[i].mainText
+                                                  : _effectiveStops[i].fullAddress,
+                                              style: GoogleFonts.inter(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 34,
+                                        child: Center(
+                                          child: Container(
+                                            width: 2,
+                                            height: 24,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.grayBorderLight,
+                                              borderRadius:
+                                                  BorderRadius.circular(1),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      const Expanded(
+                                        child: Divider(
+                                          height: 1,
+                                          color: AppColors.subtleDivider,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                                 // Destination
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,

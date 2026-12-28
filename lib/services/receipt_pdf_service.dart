@@ -64,6 +64,7 @@ class ReceiptPdfService {
   static Future<Uint8List> generateReceiptPdfBytes({
     required String departureName,
     required String arrivalName,
+    List<String> stopNames = const [],
     required String departureTime,
     required String arrivalTime,
     required String distanceText,
@@ -283,7 +284,7 @@ class ReceiptPdfService {
                         children: [
                           pw.Container(
                             width: 2,
-                            height: 20,
+                            height: stopNames.isEmpty ? 20 : 14,
                             color: _pdfBorderMedium,
                           ),
                           pw.SizedBox(width: 16),
@@ -297,6 +298,51 @@ class ReceiptPdfService {
                         ],
                       ),
                     ),
+
+                    // Intermediate Stops (if any)
+                    for (int i = 0; i < stopNames.length; i++) ...[
+                      pw.Row(
+                        crossAxisAlignment: pw.CrossAxisAlignment.center,
+                        children: [
+                          pw.Container(
+                            width: 14,
+                            height: 14,
+                            decoration: const pw.BoxDecoration(
+                              color: _pdfDeparturePin,
+                              shape: pw.BoxShape.circle,
+                            ),
+                            alignment: pw.Alignment.center,
+                            child: pw.Text(
+                              '${i + 1}',
+                              style: pw.TextStyle(
+                                fontSize: 8,
+                                fontWeight: pw.FontWeight.bold,
+                                color: _pdfWhite,
+                              ),
+                            ),
+                          ),
+                          pw.SizedBox(width: 10),
+                          pw.Expanded(
+                            child: pw.Text(
+                              'Arret ${i + 1} - ${_cleanForPdf(stopNames[i])}',
+                              style: pw.TextStyle(
+                                fontSize: 12,
+                                fontWeight: pw.FontWeight.bold,
+                                color: _pdfSlateDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(left: 6, top: 4, bottom: 4),
+                        child: pw.Container(
+                          width: 2,
+                          height: 14,
+                          color: _pdfBorderMedium,
+                        ),
+                      ),
+                    ],
 
                     // Arrival Point (Different color: Orange Seddo)
                     pw.Row(
@@ -534,6 +580,7 @@ class ReceiptPdfService {
   static Future<ReceiptSaveResult> saveReceiptToDevice({
     required String departureName,
     required String arrivalName,
+    List<String> stopNames = const [],
     required String departureTime,
     required String arrivalTime,
     required String distanceText,
@@ -553,6 +600,7 @@ class ReceiptPdfService {
       final bytes = await generateReceiptPdfBytes(
         departureName: departureName,
         arrivalName: arrivalName,
+        stopNames: stopNames,
         departureTime: departureTime,
         arrivalTime: arrivalTime,
         distanceText: distanceText,

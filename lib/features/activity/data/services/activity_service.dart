@@ -273,7 +273,8 @@ class ActivityService {
   if (rides != null && rides.isNotEmpty) {
     final first = rides.first;
     final detailed = await getRideDetails(first.id);
-    if (detailed != null && detailed.polylinePoints.isNotEmpty) {
+    if (detailed != null &&
+        (detailed.polylinePoints.isNotEmpty || detailed.stops.isNotEmpty)) {
       return detailed;
     }
     return first;

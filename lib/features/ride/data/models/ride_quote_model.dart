@@ -13,6 +13,7 @@ class RideQuoteOptionModel {
   final num? airportFee;
   final num? bookingFee;
   final num? zoneFee;
+  final num? stopFee;
   final int? pickupEtaS;
 
   const RideQuoteOptionModel({
@@ -26,6 +27,7 @@ class RideQuoteOptionModel {
     this.airportFee,
     this.bookingFee,
     this.zoneFee,
+    this.stopFee,
     this.pickupEtaS,
   });
 
@@ -41,6 +43,7 @@ class RideQuoteOptionModel {
       airportFee: json['airportFee'] as num?,
       bookingFee: json['bookingFee'] as num?,
       zoneFee: json['zoneFee'] as num?,
+      stopFee: json['stopFee'] as num?,
       pickupEtaS: (json['pickupEtaS'] as num?)?.toInt(),
     );
   }
@@ -56,6 +59,7 @@ class RideQuoteOptionModel {
     'airportFee': airportFee,
     'bookingFee': bookingFee,
     'zoneFee': zoneFee,
+    if (stopFee != null) 'stopFee': stopFee,
     'pickupEtaS': pickupEtaS,
   };
 }
@@ -102,8 +106,35 @@ class TrafficSegmentModel {
   };
 }
 
+/// Arrêt intermédiaire renvoyé ou envoyé dans POST /v1/rides/quote
+class RideStopQuoteModel {
+  final double lat;
+  final double lng;
+  final String address;
+
+  const RideStopQuoteModel({
+    required this.lat,
+    required this.lng,
+    required this.address,
+  });
+
+  factory RideStopQuoteModel.fromJson(Map<String, dynamic> json) {
+    return RideStopQuoteModel(
+      lat: (json['lat'] as num?)?.toDouble() ?? 0.0,
+      lng: (json['lng'] as num?)?.toDouble() ?? 0.0,
+      address: json['address'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'lat': lat,
+    'lng': lng,
+    'address': address,
+  };
+}
+
 /// Data model representing the guaranteed quote response from POST /v1/rides/quote.
-/// Contains road distance, duration, encoded polyline for Dakar road network, traffic conditions, and options.
+/// Contains road distance, duration, encoded polyline for Dakar road network, traffic conditions, stops, and options.
 class RideQuoteModel {
   final int distanceM;
   final int durationS;
@@ -111,6 +142,7 @@ class RideQuoteModel {
   final int? trafficDelayS;
   final String polyline;
   final List<TrafficSegmentModel> traffic;
+  final List<RideStopQuoteModel> stops;
   final String? zone;
   final DateTime? expiresAt;
   final int? pickupEtaS;
@@ -124,6 +156,7 @@ class RideQuoteModel {
     this.trafficDelayS,
     required this.polyline,
     this.traffic = const [],
+    this.stops = const [],
     this.zone,
     this.expiresAt,
     this.pickupEtaS,
@@ -175,6 +208,7 @@ class RideQuoteModel {
   factory RideQuoteModel.fromJson(Map<String, dynamic> json) {
     final rawOptions = json['options'] as List<dynamic>? ?? [];
     final rawTraffic = json['traffic'] as List<dynamic>? ?? [];
+    final rawStops = json['stops'] as List<dynamic>? ?? [];
     return RideQuoteModel(
       distanceM: (json['distanceM'] as num?)?.toInt() ?? 0,
       durationS: (json['durationS'] as num?)?.toInt() ?? 0,
@@ -184,6 +218,10 @@ class RideQuoteModel {
       traffic: rawTraffic
           .whereType<Map<String, dynamic>>()
           .map((item) => TrafficSegmentModel.fromJson(item))
+          .toList(),
+      stops: rawStops
+          .whereType<Map<String, dynamic>>()
+          .map((item) => RideStopQuoteModel.fromJson(item))
           .toList(),
       zone: json['zone'] as String?,
       expiresAt: json['expiresAt'] != null
@@ -205,6 +243,7 @@ class RideQuoteModel {
     'trafficDelayS': trafficDelayS,
     'polyline': polyline,
     'traffic': traffic.map((e) => e.toJson()).toList(),
+    if (stops.isNotEmpty) 'stops': stops.map((e) => e.toJson()).toList(),
     'zone': zone,
     'expiresAt': expiresAt?.toIso8601String(),
     'pickupEtaS': pickupEtaS,

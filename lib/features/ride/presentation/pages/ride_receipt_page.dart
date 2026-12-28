@@ -17,6 +17,7 @@ import 'package:seddo/features/ride/data/models/ride_option_model.dart';
 import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 import 'package:seddo/features/ride/data/services/ride_eta_calculator.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
+import 'package:seddo/features/ride/presentation/utils/active_ride_navigation_helper.dart';
 import 'package:seddo/features/home/presentation/pages/place_search_page.dart';
 import 'package:seddo/features/ride/presentation/pages/ride_help_page.dart';
 import 'package:seddo/services/map_style_service.dart';
@@ -44,6 +45,7 @@ import 'package:url_launcher/url_launcher.dart';
 class RideReceiptPage extends StatefulWidget {
   final PlaceSearchResult? departure;
   final PlaceSearchResult? destination;
+  final List<PlaceSearchResult> stops;
   final DriverModel? driver;
   final RideOptionModel? rideOption;
   final String departureTime;
@@ -67,6 +69,7 @@ class RideReceiptPage extends StatefulWidget {
     super.key,
     this.departure,
     this.destination,
+    this.stops = const [],
     this.driver,
     this.rideOption,
     this.priceText,
@@ -98,9 +101,11 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
   List<TrafficSegmentModel> _trafficSegments = [];
   BitmapDescriptor? _departurePinMarker;
   BitmapDescriptor? _destinationPinMarker;
+  final Map<int, BitmapDescriptor> _stopMarkerIcons = {};
 
   PlaceSearchResult? _departure;
   PlaceSearchResult? _destination;
+  List<PlaceSearchResult> _stops = [];
   DriverModel? _driver;
   String? _priceText;
   String _statusText = 'Payé';
@@ -153,6 +158,7 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
     _rideService = widget.rideService ?? RideService();
     _departure = widget.departure;
     _destination = widget.destination;
+    _stops = List<PlaceSearchResult>.from(widget.stops);
     _driver = widget.driver;
     if (widget.driver != null &&
         (widget.driver!.name == 'Chauffeur Seddo' ||
@@ -216,10 +222,17 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
   Future<void> _loadCustomMarkers() async {
     final pickup = await MapMarkerHelper.getDeparturePinMarker();
     final dest = await MapMarkerHelper.getDestinationPinMarker();
+    final stopIcons = <int, BitmapDescriptor>{};
+    for (int i = 1; i <= AppConstants.maxRideStops; i++) {
+      stopIcons[i] = await MapMarkerHelper.getNumberedStopMarker(i);
+    }
     if (mounted) {
       setState(() {
         _departurePinMarker = pickup;
         _destinationPinMarker = dest;
+        _stopMarkerIcons
+          ..clear()
+          ..addAll(stopIcons);
       });
     }
   }
@@ -258,6 +271,39 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
     );
 
     try {
+      final waypoints = <LatLng>[
+        origin,
+        for (final stop in _stops)
+          if (stop.latitude != 0.0 || stop.longitude != 0.0)
+            LatLng(stop.latitude, stop.longitude),
+        destination,
+      ];
+      if (waypoints.length > 2) {
+        final routeSvc = RouteService();
+        final legFutures = <Future<RouteDetails>>[
+          for (int i = 0; i < waypoints.length - 1; i++)
+            routeSvc.getRoute(
+              origin: waypoints[i],
+              destination: waypoints[i + 1],
+            ),
+        ];
+        final legs = await Future.wait(legFutures);
+        final combined = <LatLng>[];
+        for (final leg in legs) {
+          for (int i = 0; i < leg.polylinePoints.length; i++) {
+            if (i == 0 && combined.isNotEmpty) continue;
+            combined.add(leg.polylinePoints[i]);
+          }
+        }
+        if (mounted && combined.length > 2) {
+          setState(() {
+            _polylinePoints = combined;
+          });
+          _fitBounds();
+        }
+        return;
+      }
+
       final routeDetails = await RouteService().getRoute(
         origin: origin,
         destination: destination,
@@ -333,6 +379,11 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
       latitude: dropoffLat,
       longitude: dropoffLng,
     );
+
+    final extractedStops = ActiveRideNavigationHelper.extractStopsFromRideJson(data);
+    if (extractedStops.isNotEmpty) {
+      _stops = extractedStops;
+    }
 
     // Polyline & Traffic condition segments (plannedTraffic or route.traffic)
     final polyStr = data['plannedPolyline'] as String? ??
@@ -507,14 +558,24 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
   }
 
   void _fitBounds() {
-    if (_mapController == null || _polylinePoints.isEmpty) return;
+    if (_mapController == null) return;
+    final allPoints = <LatLng>[
+      ..._polylinePoints,
+      if (_departure != null) LatLng(_departure!.latitude, _departure!.longitude),
+      for (final stop in _stops)
+        if (stop.latitude != 0.0 || stop.longitude != 0.0)
+          LatLng(stop.latitude, stop.longitude),
+      if (_destination != null)
+        LatLng(_destination!.latitude, _destination!.longitude),
+    ];
+    if (allPoints.isEmpty) return;
 
-    double minLat = _polylinePoints.first.latitude;
-    double maxLat = _polylinePoints.first.latitude;
-    double minLng = _polylinePoints.first.longitude;
-    double maxLng = _polylinePoints.first.longitude;
+    double minLat = allPoints.first.latitude;
+    double maxLat = allPoints.first.latitude;
+    double minLng = allPoints.first.longitude;
+    double maxLng = allPoints.first.longitude;
 
-    for (final point in _polylinePoints) {
+    for (final point in allPoints) {
       if (point.latitude < minLat) minLat = point.latitude;
       if (point.latitude > maxLat) maxLat = point.latitude;
       if (point.longitude < minLng) minLng = point.longitude;
@@ -580,6 +641,21 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
           title: _departure?.mainText ?? 'Sacré-Cœur 3',
         ),
       ),
+      for (int i = 0; i < _stops.length; i++)
+        if (_stops[i].latitude != 0.0 || _stops[i].longitude != 0.0)
+          Marker(
+            markerId: MarkerId('receipt_stop_${i + 1}'),
+            position: LatLng(_stops[i].latitude, _stops[i].longitude),
+            icon: _stopMarkerIcons[i + 1] ?? BitmapDescriptor.defaultMarker,
+            anchor: const Offset(0.5, 0.5),
+            zIndexInt: 12,
+            infoWindow: InfoWindow(
+              title: 'Arrêt ${i + 1}',
+              snippet: _stops[i].mainText.isNotEmpty
+                  ? _stops[i].mainText
+                  : _stops[i].fullAddress,
+            ),
+          ),
       Marker(
         markerId: const MarkerId('receipt_destination'),
         position: destination,
@@ -725,6 +801,9 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
         saveResult = await ReceiptPdfService.saveReceiptToDevice(
           departureName: departureName,
           arrivalName: arrivalName,
+          stopNames: _stops
+              .map((s) => s.mainText.isNotEmpty ? s.mainText : s.fullAddress)
+              .toList(),
           departureTime: _departureTime,
           arrivalTime: _arrivalTime,
           distanceText: _distanceText,
@@ -1193,13 +1272,132 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
           ),
 
           // 2. Dotted vertical route connection & distance/time
-          Padding(
-            padding: const EdgeInsets.only(left: 9, top: 4, bottom: 4),
-            child: Row(
-              children: [
-                Column(
+          if (_stops.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 9, top: 4, bottom: 4),
+              child: Row(
+                children: [
+                  Column(
+                    children: List.generate(
+                      3,
+                      (index) => Container(
+                        width: 2,
+                        height: 4,
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.grayBorderMedium,
+                          borderRadius: BorderRadius.circular(1),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spacingUnitLg),
+                  Text(
+                    [
+                      if (_distanceText.trim().isNotEmpty) _distanceText.trim(),
+                      if (_durationText.trim().isNotEmpty) _durationText.trim(),
+                    ].join(' · '),
+                    style: GoogleFonts.inter(
+                      fontSize: AppConstants.fontSm,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            // Connecteur vertical + stats entre Départ et Arrêt 1
+            Padding(
+              padding: const EdgeInsets.only(left: 9, top: 4, bottom: 4),
+              child: Row(
+                children: [
+                  Column(
+                    children: List.generate(
+                      2,
+                      (index) => Container(
+                        width: 2,
+                        height: 4,
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.grayBorderMedium,
+                          borderRadius: BorderRadius.circular(1),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spacingUnitLg),
+                  Text(
+                    [
+                      if (_distanceText.trim().isNotEmpty) _distanceText.trim(),
+                      if (_durationText.trim().isNotEmpty) _durationText.trim(),
+                    ].join(' · '),
+                    style: GoogleFonts.inter(
+                      fontSize: AppConstants.fontSm,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Arrêts intermédiaires numérotés (1..3) entre Départ et Arrivée
+            for (int i = 0; i < _stops.length; i++) ...[
+              Row(
+                key: Key('receipt_stop_$i'),
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: AppConstants.iconSizeMd,
+                    height: AppConstants.iconSizeMd,
+                    decoration: const BoxDecoration(
+                      color: AppColors.slateCharcoal,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${i + 1}',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.white,
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spacingUnit),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Arrêt ${i + 1}',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          _stops[i].mainText.isNotEmpty
+                              ? _stops[i].mainText
+                              : _stops[i].fullAddress,
+                          style: GoogleFonts.inter(
+                            fontSize: AppConstants.fontBase,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.slateDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 9, top: 4, bottom: 4),
+                child: Column(
                   children: List.generate(
-                    3,
+                    2,
                     (index) => Container(
                       width: 2,
                       height: 4,
@@ -1211,21 +1409,9 @@ class _RideReceiptPageState extends State<RideReceiptPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppConstants.spacingUnitLg),
-                Text(
-                  [
-                    if (_distanceText.trim().isNotEmpty) _distanceText.trim(),
-                    if (_durationText.trim().isNotEmpty) _durationText.trim(),
-                  ].join(' · '),
-                  style: GoogleFonts.inter(
-                    fontSize: AppConstants.fontSm,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+            ],
+          ],
 
           // 3. Arrival Point (Flag icon flag-svgrepo-com.svg - Orange Seddo)
           Row(

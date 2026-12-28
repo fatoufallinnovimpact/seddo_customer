@@ -4,6 +4,7 @@ import 'package:seddo/features/home/domain/models/place_search_result.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
 import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
+import 'package:seddo/features/ride/presentation/utils/active_ride_navigation_helper.dart';
 import 'package:seddo/services/places_service.dart';
 import 'package:seddo/services/route_service.dart';
 
@@ -32,6 +33,7 @@ class ActivityRideItem extends Equatable {
   final String distanceText;
   final PlaceSearchResult departure;
   final PlaceSearchResult destination;
+  final List<PlaceSearchResult> stops;
   final DriverModel? driver;
   final String? driverInitials;
   final String orangeRef;
@@ -65,6 +67,7 @@ class ActivityRideItem extends Equatable {
     required this.distanceText,
     required this.departure,
     required this.destination,
+    this.stops = const [],
     this.driver,
     this.driverInitials,
     required this.orangeRef,
@@ -408,6 +411,8 @@ class ActivityRideItem extends Equatable {
         ? '${created.add(Duration(minutes: approxMinutes)).hour.toString().padLeft(2, '0')}:${created.add(Duration(minutes: approxMinutes)).minute.toString().padLeft(2, '0')}'
         : timeStr;
 
+    final stops = ActiveRideNavigationHelper.extractStopsFromRideJson(json);
+
     return ActivityRideItem(
       id: id,
       title: dropoffMain.isNotEmpty ? dropoffMain : 'Course Seddo',
@@ -423,6 +428,7 @@ class ActivityRideItem extends Equatable {
       distanceText: distanceText,
       departure: departure,
       destination: destination,
+      stops: stops,
       driver: driver,
       driverInitials: driverInitials,
       orangeRef: ref,
@@ -666,6 +672,8 @@ class ActivityRideItem extends Equatable {
         ? '${created.add(Duration(minutes: durationMinutes)).hour.toString().padLeft(2, '0')}:${created.add(Duration(minutes: durationMinutes)).minute.toString().padLeft(2, '0')}'
         : timeStr;
 
+    final stops = ActiveRideNavigationHelper.extractStopsFromRideJson(json);
+
     return ActivityRideItem(
       id: id,
       title: dropoffMain.isNotEmpty ? dropoffMain : 'Almadies',
@@ -681,6 +689,7 @@ class ActivityRideItem extends Equatable {
       distanceText: distanceText,
       departure: departure,
       destination: destination,
+      stops: stops,
       driver: driver,
       driverInitials: driverInitials,
       orangeRef: ref,
@@ -716,6 +725,7 @@ class ActivityRideItem extends Equatable {
         distanceText,
         departure,
         destination,
+        stops,
         driver,
         driverInitials,
         orangeRef,
@@ -755,9 +765,14 @@ class ActivityRefundItem extends Equatable {
   final DateTime? createdAt;
   final DateTime? paidAt;
   final bool isDelivery;
+  final List<PlaceSearchResult> stops;
 
   /// Indique si ce remboursement concerne une livraison (moto ou voiture).
   bool get isDeliveryRefund => isDelivery || (associatedRide?.isDelivery ?? false);
+
+  /// Arrêts intermédiaires associés à la course remboursée (si présents).
+  List<PlaceSearchResult> get effectiveStops =>
+      stops.isNotEmpty ? stops : (associatedRide?.stops ?? const []);
 
   const ActivityRefundItem({
     required this.id,
@@ -776,6 +791,7 @@ class ActivityRefundItem extends Equatable {
     this.createdAt,
     this.paidAt,
     this.isDelivery = false,
+    this.stops = const [],
   });
 
   /// Factory constructor parsing response from GET /v1/users/me/refunds
@@ -905,6 +921,11 @@ class ActivityRefundItem extends Equatable {
         statusText = rawStatus;
     }
 
+    final extractedStops = ActiveRideNavigationHelper.extractStopsFromRideJson(json);
+    final refundStops = extractedStops.isNotEmpty
+        ? extractedStops
+        : (associatedRide?.stops ?? const <PlaceSearchResult>[]);
+
     return ActivityRefundItem(
       id: id,
       title: title,
@@ -922,6 +943,7 @@ class ActivityRefundItem extends Equatable {
       createdAt: created,
       paidAt: paid,
       isDelivery: isDelivery,
+      stops: refundStops,
     );
   }
 
@@ -943,6 +965,7 @@ class ActivityRefundItem extends Equatable {
         createdAt,
         paidAt,
         isDelivery,
+        stops,
       ];
 }
 
