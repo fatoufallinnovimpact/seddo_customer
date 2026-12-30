@@ -11,6 +11,7 @@ import 'package:seddo/features/ride/data/models/ride_option_model.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/auth/data/repositories/auth_repository.dart';
 import 'package:seddo/features/ride/presentation/widgets/offline_modal_sheet.dart';
+import 'package:seddo/services/deep_link_service.dart';
 import 'package:seddo/services/network_connectivity_service.dart';
 import 'package:seddo/services/realtime_service.dart';
 
@@ -176,6 +177,7 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
   StreamSubscription<void>? _wsReconnectSub;
   AppLinks? _appLinks;
   StreamSubscription<Uri>? _appLinksSub;
+  StreamSubscription<PaymentDeepLinkEvent>? _paymentDeepLinkSub;
   String? _activeRideId;
   late final RideService _rideService;
 
@@ -210,12 +212,24 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
 
   void _initDeepLinks() {
     try {
+      // Écoute via le service centralisé (App Links / Universal Links / démarrage à froid)
+      _paymentDeepLinkSub =
+          DeepLinkService().paymentReturnStream.listen((event) {
+        if (!mounted || !_isWaitingForSearching || _isCompleted) return;
+        debugPrint(
+          '[PaymentModal] 🔗 Deep link paiement reçu via DeepLinkService: '
+          '${event.uri} (status=${event.status}, rideId=${event.rideId})',
+        );
+        _triggerControlledStatusVerification(force: true);
+      });
+
       _appLinks = AppLinks();
       _appLinksSub = _appLinks?.uriLinkStream.listen((uri) {
         if (!mounted || !_isWaitingForSearching || _isCompleted) return;
         final uriStr = uri.toString().toLowerCase();
         debugPrint('[PaymentModal] 🔗 Deep link reçu dans PaymentSheet: $uri');
-        if (uriStr.contains('payment') ||
+        if (DeepLinkService.isPaymentReturnUri(uri) ||
+            uriStr.contains('payment') ||
             uriStr.contains('return') ||
             uriStr.contains('wave') ||
             uriStr.contains('seddo')) {
@@ -400,6 +414,7 @@ class _OrangeMoneyPaymentSheetState extends State<OrangeMoneyPaymentSheet>
     _wsPaymentSub?.cancel();
     _wsReconnectSub?.cancel();
     _appLinksSub?.cancel();
+    _paymentDeepLinkSub?.cancel();
   }
 
   @override

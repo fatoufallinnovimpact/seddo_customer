@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/app_colors.dart';
@@ -111,6 +112,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
   final Set<Polyline> _polylines = {};
 
   BitmapDescriptor? _pickupMarkerIcon;
+  BitmapDescriptor? _destinationFlagIcon;
   final Map<int, BitmapDescriptor> _stopMarkerIcons = {};
   int _routeSeq = 0;
 
@@ -149,13 +151,22 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         const [];
 
     _loadMarkerIcons();
+    _updateMapData();
   }
 
   Future<void> _loadMarkerIcons() async {
     try {
       final pickupIcon = await MapMarkerHelper.getDeliveryRoutePickupMarker();
+      BitmapDescriptor? flagIcon;
+      try {
+        flagIcon = await MapMarkerHelper.getSvgDestinationFlagMarker();
+      } catch (_) {
+        try {
+          flagIcon = await MapMarkerHelper.getDestinationPinMarker();
+        } catch (_) {}
+      }
       final stopIcons = <int, BitmapDescriptor>{};
-      for (int i = 1; i <= AppConstants.maxDeliveryStops; i++) {
+      for (int i = 1; i <= AppConstants.maxDeliveryIntermediateStops; i++) {
         stopIcons[i] =
             await MapMarkerHelper.getDeliveryRouteDestinationMarker(stopNumber: i);
       }
@@ -163,6 +174,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
       if (mounted) {
         setState(() {
           _pickupMarkerIcon = pickupIcon;
+          if (flagIcon != null) _destinationFlagIcon = flagIcon;
           _stopMarkerIcons
             ..clear()
             ..addAll(stopIcons);
@@ -176,7 +188,8 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         if (mounted) {
           setState(() {
             _pickupMarkerIcon = fallbackPickup;
-            for (int i = 1; i <= AppConstants.maxDeliveryStops; i++) {
+            _destinationFlagIcon = fallbackDest;
+            for (int i = 1; i <= AppConstants.maxDeliveryIntermediateStops; i++) {
               _stopMarkerIcons[i] = fallbackDest;
             }
           });
@@ -205,47 +218,73 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
       ),
     );
 
-    // Marqueurs numérotés 1, 2, 3 pour chaque arrêt/destination
+    // Marqueurs numérotés (1, 2, 3) pour les arrêts intermédiaires + drapeau pour la destination finale
     for (int i = 0; i < _stops.length; i++) {
       final stop = _stops[i];
-      final number = i + 1;
-      markers.add(
-        Marker(
-          markerId: MarkerId('itinerary_stop_marker_$number'),
-          position: stop.location,
-          icon: _stopMarkerIcons[number] ??
-              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-          anchor: const Offset(0.5, 0.95),
-          zIndexInt: 12,
-          infoWindow: InfoWindow(
-            title: _stops.length > 1 ? 'Arrêt $number' : 'Vers',
-            snippet: stop.address,
+      final isFinalDest = i == _stops.length - 1;
+      if (isFinalDest) {
+        markers.add(
+          Marker(
+            markerId: const MarkerId('itinerary_destination_marker'),
+            position: stop.location,
+            icon: _destinationFlagIcon ??
+                BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            anchor: const Offset(0.5, 1.0),
+            zIndexInt: 12,
+            infoWindow: InfoWindow(
+              title: 'Destination',
+              snippet: stop.address,
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        final number = i + 1;
+        markers.add(
+          Marker(
+            markerId: MarkerId('itinerary_stop_marker_$number'),
+            position: stop.location,
+            icon: _stopMarkerIcons[number] ??
+                BitmapDescriptor.defaultMarkerWithHue(
+                  BitmapDescriptor.hueOrange,
+                ),
+            anchor: const Offset(0.5, 0.95),
+            zIndexInt: 12,
+            infoWindow: InfoWindow(
+              title: 'Arrêt $number',
+              snippet: stop.address,
+            ),
+          ),
+        );
+      }
     }
 
     List<LatLng> routePoints = [];
     List<TrafficSegmentModel> traffic = [];
 
-    if (_stops.length == 1) {
-      // Mono-destination : priorité absolue au polyline + trafic du backend
-      final dest = _stops.first;
-      routePoints = _backendPolylinePoints.length >= 2
-          ? List<LatLng>.from(_backendPolylinePoints)
-          : <LatLng>[_pickupLocation, dest.location];
-      traffic = List<TrafficSegmentModel>.from(_backendTraffic);
+    if (_stops.isNotEmpty) {
+      // Priorité absolue au tracé officiel du backend (POST /v1/deliveries/quote)
+      // aussi bien pour 1 destination que pour plusieurs arrêts (stops[] + dropoff).
+      final primary = _stops.last;
+      final intermediateStops = _stops.length > 1
+          ? _stops.sublist(0, _stops.length - 1)
+          : const <DeliveryStopPoint>[];
 
-      if (_backendPolylinePoints.length < 2) {
+      if (_backendPolylinePoints.length >= 2) {
+        routePoints = List<LatLng>.from(_backendPolylinePoints);
+        traffic = List<TrafficSegmentModel>.from(_backendTraffic);
+      } else {
         final bloc = widget.deliveryBloc;
         if (bloc != null) {
           try {
             final quote = await bloc.repository.getQuote(
               pickup: _pickupLocation,
-              dropoff: dest.location,
-              dropoffAddress: dest.address,
+              dropoff: primary.location,
+              pickupAddress: _pickupAddress,
+              dropoffAddress: primary.address,
               pickupNote: bloc.state.pickupNote,
+              stops: intermediateStops,
             );
+            if (!mounted || seq != _routeSeq) return;
             if (quote.polylinePoints.length >= 2) {
               routePoints = quote.polylinePoints;
               traffic = quote.traffic;
@@ -255,44 +294,34 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
           } catch (_) {}
         }
 
-        if (routePoints.length <= 2) {
-          try {
-            final routeResult = await _routeService.getRoute(
-              origin: _pickupLocation,
-              destination: dest.location,
+        // Fallback local uniquement si le backend n'a pas renvoyé de polyline
+        if (routePoints.length < 2) {
+          final waypoints = <LatLng>[
+            _pickupLocation,
+            ..._stops.map((s) => s.location),
+          ];
+          final legFutures = <Future<RouteDetails>>[];
+          for (int i = 0; i < waypoints.length - 1; i++) {
+            legFutures.add(
+              _routeService.getRoute(
+                origin: waypoints[i],
+                destination: waypoints[i + 1],
+              ),
             );
-            if (routeResult.polylinePoints.isNotEmpty) {
-              routePoints = routeResult.polylinePoints;
+          }
+          try {
+            final legs = await Future.wait(legFutures);
+            for (final leg in legs) {
+              for (int idx = 0; idx < leg.polylinePoints.length; idx++) {
+                if (idx == 0 && routePoints.isNotEmpty) continue;
+                routePoints.add(leg.polylinePoints[idx]);
+              }
             }
           } catch (_) {}
-        }
-      }
-    } else if (_stops.length > 1) {
-      // Multi-arrêts : tracé routier segment par segment (Départ -> 1 -> 2 -> 3)
-      final waypoints = <LatLng>[
-        _pickupLocation,
-        ..._stops.map((s) => s.location),
-      ];
-      final legFutures = <Future<RouteDetails>>[];
-      for (int i = 0; i < waypoints.length - 1; i++) {
-        legFutures.add(
-          _routeService.getRoute(
-            origin: waypoints[i],
-            destination: waypoints[i + 1],
-          ),
-        );
-      }
-      try {
-        final legs = await Future.wait(legFutures);
-        for (final leg in legs) {
-          for (int idx = 0; idx < leg.polylinePoints.length; idx++) {
-            if (idx == 0 && routePoints.isNotEmpty) continue;
-            routePoints.add(leg.polylinePoints[idx]);
+          if (routePoints.length < 2) {
+            routePoints = waypoints;
           }
         }
-      } catch (_) {}
-      if (routePoints.length < 2) {
-        routePoints = waypoints;
       }
     }
 
@@ -368,6 +397,24 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
     );
   }
 
+  List<DeliveryStopPoint> get _intermediateStops => _stops.length > 1
+      ? _stops.sublist(0, _stops.length - 1)
+      : const <DeliveryStopPoint>[];
+
+  void _requestBackendQuoteForStops() {
+    if (_stops.isEmpty) return;
+    final primary = _stops.last;
+    widget.deliveryBloc?.add(
+      DeliveryQuoteRequested(
+        pickup: _pickupLocation,
+        dropoff: primary.location,
+        pickupAddress: _pickupAddress,
+        dropoffAddress: primary.address,
+        stops: _intermediateStops,
+      ),
+    );
+  }
+
   Future<void> _editPickupAddress() async {
     final result = await DeliveryDestinationSearchModal.show(
       context,
@@ -386,14 +433,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         _backendPolylinePoints = const [];
         _backendTraffic = const [];
       });
-      final primary = _stops.last;
-      widget.deliveryBloc?.add(
-        DeliveryQuoteRequested(
-          pickup: _pickupLocation,
-          dropoff: primary.location,
-          dropoffAddress: primary.address,
-        ),
-      );
+      _requestBackendQuoteForStops();
       _updateMapData();
     }
   }
@@ -428,14 +468,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
         _backendTraffic = const [];
       });
       widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
-      final primary = _stops.last;
-      widget.deliveryBloc?.add(
-        DeliveryQuoteRequested(
-          pickup: _pickupLocation,
-          dropoff: primary.location,
-          dropoffAddress: primary.address,
-        ),
-      );
+      _requestBackendQuoteForStops();
       _updateMapData();
     }
   }
@@ -455,17 +488,22 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
           ? result.mainText
           : result.fullAddress;
       setState(() {
-        _stops.add(
-          DeliveryStopPoint(
-            id: 'delivery_stop_${DateTime.now().microsecondsSinceEpoch}',
-            address: newAddr,
-            location: newLoc,
-          ),
+        final newStop = DeliveryStopPoint(
+          id: 'delivery_stop_${DateTime.now().microsecondsSinceEpoch}',
+          address: newAddr,
+          location: newLoc,
         );
+        if (_stops.isNotEmpty) {
+          // Insérer l'arrêt intermédiaire AVANT la destination finale (comme en VTC)
+          _stops.insert(_stops.length - 1, newStop);
+        } else {
+          _stops.add(newStop);
+        }
         _backendPolylinePoints = const [];
         _backendTraffic = const [];
       });
       widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
+      _requestBackendQuoteForStops();
       _updateMapData();
     }
   }
@@ -478,14 +516,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
       _backendTraffic = const [];
     });
     widget.deliveryBloc?.add(DeliveryStopsSynced(_stops));
-    final primary = _stops.last;
-    widget.deliveryBloc?.add(
-      DeliveryQuoteRequested(
-        pickup: _pickupLocation,
-        dropoff: primary.location,
-        dropoffAddress: primary.address,
-      ),
-    );
+    _requestBackendQuoteForStops();
     _updateMapData();
   }
 
@@ -764,6 +795,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
 
   Widget _buildStopRow(int index) {
     final stop = _stops[index];
+    final isFinalDest = index == _stops.length - 1;
     final number = index + 1;
     final canDelete = _stops.length > 1;
 
@@ -783,14 +815,24 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                 borderRadius: BorderRadius.circular(10),
               ),
               alignment: Alignment.center,
-              child: Text(
-                '$number',
-                style: GoogleFonts.inter(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.slateDark,
-                ),
-              ),
+              child: isFinalDest
+                  ? SvgPicture.asset(
+                      AppConstants.assetFlagIcon,
+                      width: 20,
+                      height: 20,
+                      colorFilter: const ColorFilter.mode(
+                        AppColors.slateDark,
+                        BlendMode.srcIn,
+                      ),
+                    )
+                  : Text(
+                      '$number',
+                      style: GoogleFonts.inter(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.slateDark,
+                      ),
+                    ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -798,7 +840,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Vers',
+                    isFinalDest ? 'Destination' : 'Arrêt $number',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -876,7 +918,7 @@ class _DeliveryItineraryPageState extends State<DeliveryItineraryPage> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Maximum ${AppConstants.maxDeliveryStops} adresses atteint',
+                'Maximum ${AppConstants.maxDeliveryIntermediateStops} arrêts atteint',
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,

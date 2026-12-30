@@ -16,6 +16,7 @@ import 'package:seddo/services/fcm_service.dart';
 import 'package:seddo/services/map_style_service.dart';
 import 'package:seddo/services/notification_service.dart';
 import 'package:seddo/services/app_params_service.dart';
+import 'package:seddo/services/deep_link_service.dart';
 import 'package:seddo/core/maps/seddo_maps.dart';
 import 'package:seddo/features/home/data/services/user_location_storage.dart';
 
@@ -121,6 +122,9 @@ void _initServicesInBackground() {
       UserLocationStorage.loadCachedLocation().catchError((Object e) {
         debugPrint('[ServicesInit] UserLocationStorage: $e');
         return null;
+      }),
+      DeepLinkService().init().catchError((Object e) {
+        debugPrint('[ServicesInit] DeepLinkService: $e');
       }),
     ]);
 

@@ -9,6 +9,7 @@ import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_model.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 import 'package:seddo/features/ride/data/models/ride_share_result_model.dart';
 import 'package:seddo/features/ride/presentation/widgets/driver_avatar_widget.dart';
 
@@ -41,13 +42,27 @@ class DeliveryService {
   DeliveryService({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
   /// POST /v1/deliveries/quote
+  /// Supporte jusqu'à 5 arrêts intermédiaires ordonnés (`stops`) entre `pickup` et `dropoff`.
   Future<DeliveryQuoteModel> requestQuote({
     required LatLng pickup,
     required LatLng dropoff,
     String? pickupAddress,
     String? dropoffAddress,
     String? pickupNote,
+    List<DeliveryStopPoint> stops = const [],
   }) async {
+    final serializedStops = stops
+        .take(5)
+        .where((s) => s.location.latitude != 0 || s.location.longitude != 0)
+        .map(
+          (s) => <String, dynamic>{
+            'lat': s.location.latitude,
+            'lng': s.location.longitude,
+            if (s.address.trim().isNotEmpty) 'address': s.address.trim(),
+          },
+        )
+        .toList();
+
     final body = <String, dynamic>{
       'pickup': {
         'lat': pickup.latitude,
@@ -63,6 +78,7 @@ class DeliveryService {
       },
       if (pickupNote != null && pickupNote.trim().isNotEmpty)
         'pickupNote': pickupNote.trim(),
+      if (serializedStops.isNotEmpty) 'stops': serializedStops,
     };
 
     try {
@@ -183,7 +199,8 @@ class DeliveryService {
             }
             debugPrint(
               '[DeliveryService] ✅ Livraison en cours restaurée: '
-              'id=${order.id}, ref=${order.ref}, status=${order.status}, code=${order.code}',
+              'id=${order.id}, ref=${order.ref}, status=${order.status}, code=${order.code}, '
+              'stops=${order.stops.length}, polylinePts=${order.plannedPolylinePoints.length}',
             );
             return order;
           }

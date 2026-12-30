@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
+import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 
 /// Modal affichant les détails de la commande en cours dans des tons noir / blanc / gris épurés.
 class DeliveryOrderSummaryModal extends StatelessWidget {
@@ -12,6 +13,9 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
   final String serviceClass;
   final DateTime orderDate;
   final DeliveryOrderModel? order;
+  final List<RideStopQuoteModel> stops;
+  final String? pickupAddress;
+  final String? destinationAddress;
 
   const DeliveryOrderSummaryModal({
     super.key,
@@ -20,6 +24,9 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
     this.serviceClass = 'Express Moto',
     required this.orderDate,
     this.order,
+    this.stops = const [],
+    this.pickupAddress,
+    this.destinationAddress,
   });
 
   static Future<void> show(
@@ -29,6 +36,9 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
     String serviceClass = 'Express Moto',
     DateTime? orderDate,
     DeliveryOrderModel? order,
+    List<RideStopQuoteModel> stops = const [],
+    String? pickupAddress,
+    String? destinationAddress,
   }) {
     final effectivePrice = (order?.price ?? 0) > 0 ? order!.price : price;
     return showModalBottomSheet<void>(
@@ -42,6 +52,9 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
         serviceClass: serviceClass,
         orderDate: orderDate ?? order?.createdAt?.toLocal() ?? DateTime.now(),
         order: order,
+        stops: stops,
+        pickupAddress: pickupAddress,
+        destinationAddress: destinationAddress,
       ),
     );
   }
@@ -152,6 +165,15 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
     final paymentMsg = order?.payment.message?.trim() ?? '';
     final pickupBy = order?.pickupBy;
     final deliverBy = order?.deliverBy;
+    final effectiveStops =
+        (order?.stops.isNotEmpty == true) ? order!.stops : stops;
+    final effectivePickupAddr = (order?.pickupAddress?.trim().isNotEmpty == true)
+        ? order!.pickupAddress!.trim()
+        : (pickupAddress?.trim() ?? '');
+    final effectiveDropoffAddr =
+        (order?.dropoffAddress?.trim().isNotEmpty == true)
+            ? order!.dropoffAddress!.trim()
+            : (destinationAddress?.trim() ?? '');
 
     return Container(
       decoration: const BoxDecoration(
@@ -563,6 +585,138 @@ class DeliveryOrderSummaryModal extends StatelessWidget {
                               ],
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Divider(
+                        height: 1,
+                        thickness: 0.8,
+                        color: AppColors.slateBorder,
+                      ),
+                    ),
+                  ],
+
+                  // 1c. Itinéraire avec arrêts intermédiaires (Expéditeur -> Arrêts 1..N -> Destinataire)
+                  if (effectiveStops.isNotEmpty) ...[
+                    Padding(
+                      key: const Key('delivery_summary_stops_section'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Itinéraire',
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.neutralIconGrey,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          if (effectivePickupAddr.isNotEmpty) ...[
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.hail_rounded,
+                                  size: 18,
+                                  color: AppColors.slateDark,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    effectivePickupAddr,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.slateDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          for (int i = 0; i < effectiveStops.length; i++) ...[
+                            Row(
+                              key: Key('delivery_summary_stop_$i'),
+                              children: [
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.slateCharcoal,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.white,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Arrêt ${i + 1}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.neutralIconGrey,
+                                        ),
+                                      ),
+                                      Text(
+                                        effectiveStops[i]
+                                                .address
+                                                .trim()
+                                                .isNotEmpty
+                                            ? effectiveStops[i].address.trim()
+                                            : 'Arrêt ${i + 1}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.slateDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          if (effectiveDropoffAddr.isNotEmpty)
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.flag_rounded,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    effectiveDropoffAddr,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.slateDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
                     ),

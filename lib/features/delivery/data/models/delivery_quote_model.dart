@@ -251,6 +251,7 @@ class DeliveryQuoteModel extends Equatable {
   final LatLng? pickup;
   final LatLng? dropoff;
   final String? dropoffAddress;
+  final List<RideStopQuoteModel> stops;
   final DeliveryZoneModel? pickupZone;
   final DeliveryZoneModel? dropoffZone;
   final DateTime? expiresAt;
@@ -266,6 +267,7 @@ class DeliveryQuoteModel extends Equatable {
     this.pickup,
     this.dropoff,
     this.dropoffAddress,
+    this.stops = const [],
     this.pickupZone,
     this.dropoffZone,
     this.expiresAt,
@@ -306,6 +308,12 @@ class DeliveryQuoteModel extends Equatable {
         ? Map<String, dynamic>.from(json['dropoff'] as Map)
         : null;
 
+    final rawStops = json['stops'] as List<dynamic>? ?? const [];
+    final stops = rawStops
+        .whereType<Map>()
+        .map((e) => RideStopQuoteModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
     return DeliveryQuoteModel(
       distanceM: (json['distanceM'] as num?)?.round() ?? 0,
       durationS: (json['durationS'] as num?)?.round() ?? 0,
@@ -315,6 +323,7 @@ class DeliveryQuoteModel extends Equatable {
       pickup: parseLatLng(json['pickup']),
       dropoff: parseLatLng(json['dropoff']),
       dropoffAddress: dropoffMap?['address'] as String?,
+      stops: stops,
       pickupZone: json['pickupZone'] is Map
           ? DeliveryZoneModel.fromJson(
               Map<String, dynamic>.from(json['pickupZone'] as Map),
@@ -377,6 +386,7 @@ class DeliveryQuoteModel extends Equatable {
         pickup,
         dropoff,
         dropoffAddress,
+        stops,
         pickupZone,
         dropoffZone,
         expiresAt,

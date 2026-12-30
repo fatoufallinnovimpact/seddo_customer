@@ -20,6 +20,7 @@ class DeliveryQuoteRequested extends DeliveryEvent {
   final String? pickupAddress;
   final String? dropoffAddress;
   final String? pickupNote;
+  final List<DeliveryStopPoint> stops;
 
   const DeliveryQuoteRequested({
     required this.pickup,
@@ -27,6 +28,7 @@ class DeliveryQuoteRequested extends DeliveryEvent {
     this.pickupAddress,
     this.dropoffAddress,
     this.pickupNote,
+    this.stops = const [],
   });
 
   @override
@@ -36,6 +38,7 @@ class DeliveryQuoteRequested extends DeliveryEvent {
         pickupAddress,
         dropoffAddress,
         pickupNote,
+        stops,
       ];
 }
 

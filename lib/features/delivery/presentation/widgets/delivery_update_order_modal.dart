@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:seddo/core/utils/app_colors.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_address_details_modal.dart';
 import 'package:seddo/features/delivery/presentation/widgets/delivery_contact_picker_modal.dart';
+import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 
 class DeliveryUpdatedOrderResult {
@@ -26,6 +27,7 @@ class DeliveryUpdatedOrderResult {
 class DeliveryUpdateOrderModal extends StatefulWidget {
   final String pickupAddress;
   final String destinationAddress;
+  final List<RideStopQuoteModel> stops;
   final DeliveryAddressDetails? initialPickupDetails;
   final DeliveryAddressDetails? initialDestinationDetails;
   final void Function(
@@ -37,6 +39,7 @@ class DeliveryUpdateOrderModal extends StatefulWidget {
     super.key,
     required this.pickupAddress,
     required this.destinationAddress,
+    this.stops = const [],
     this.initialPickupDetails,
     this.initialDestinationDetails,
     this.onSave,
@@ -46,6 +49,7 @@ class DeliveryUpdateOrderModal extends StatefulWidget {
     BuildContext context, {
     required String pickupAddress,
     required String destinationAddress,
+    List<RideStopQuoteModel> stops = const [],
     DeliveryAddressDetails? initialPickupDetails,
     DeliveryAddressDetails? initialDestinationDetails,
     void Function(
@@ -60,6 +64,7 @@ class DeliveryUpdateOrderModal extends StatefulWidget {
       builder: (_) => DeliveryUpdateOrderModal(
         pickupAddress: pickupAddress,
         destinationAddress: destinationAddress,
+        stops: stops,
         initialPickupDetails: initialPickupDetails,
         initialDestinationDetails: initialDestinationDetails,
         onSave: onSave,
@@ -241,6 +246,11 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
                   // Carte 1 : Titre + Sous-titre + Section Expéditeur (De)
                   _buildPickupCard(),
 
+                  if (widget.stops.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _buildIntermediateStopsCard(),
+                  ],
+
                   const SizedBox(height: 12), // Séparation montrant le fond grisé
 
                   // Carte 2 : Section Destinataire (Vers) avec icône flag SVG
@@ -275,6 +285,106 @@ class _DeliveryUpdateOrderModalState extends State<DeliveryUpdateOrderModal> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // --- CARTE ARRÊTS INTERMÉDIAIRES (1..5) ---
+  Widget _buildIntermediateStopsCard() {
+    return Container(
+      key: const Key('delivery_update_stops_card'),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.pureBlack.withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.stops.length > 1
+                ? 'Arrêts intermédiaires'
+                : 'Arrêt intermédiaire',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.neutralIconGrey,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < widget.stops.length; i++) ...[
+            Row(
+              key: Key('delivery_update_stop_$i'),
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppColors.slateCharcoal,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${i + 1}',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Arrêt ${i + 1}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.neutralIconGrey,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.stops[i].address.trim().isNotEmpty
+                            ? widget.stops[i].address.trim()
+                            : 'Arrêt ${i + 1}',
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.slateDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  color: AppColors.neutralPlaceholder,
+                  size: 18,
+                ),
+              ],
+            ),
+            if (i < widget.stops.length - 1)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Divider(
+                  height: 1,
+                  thickness: 0.8,
+                  color: AppColors.slateLightBg,
+                ),
+              ),
+          ],
         ],
       ),
     );

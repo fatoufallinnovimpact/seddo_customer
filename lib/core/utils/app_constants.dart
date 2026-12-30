@@ -225,7 +225,12 @@ abstract class AppConstants {
   static const double ridePaymentQuickIconSize = 36.0;
   static const double rideOrderBtnRadius = 16.0;
   static const int maxRideStops = 3;
-  static const int maxDeliveryStops = 3;
+
+  /// Nombre max d'arrêts intermédiaires entre départ et arrivée en livraison (comme VTC).
+  static const int maxDeliveryIntermediateStops = 3;
+
+  /// Nombre max total de points de destination (3 arrêts intermédiaires + 1 destination finale).
+  static const int maxDeliveryStops = maxDeliveryIntermediateStops + 1;
 
   // Shared Icon & Image Assets (Centralized)
   static const String assetRideAddStopRouteIcon =

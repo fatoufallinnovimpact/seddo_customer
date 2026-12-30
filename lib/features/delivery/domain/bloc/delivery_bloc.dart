@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:seddo/core/utils/api_error_localizer.dart';
 import 'package:seddo/core/utils/app_constants.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
@@ -8,6 +9,7 @@ import 'package:seddo/features/delivery/domain/bloc/delivery_event.dart';
 import 'package:seddo/features/delivery/domain/bloc/delivery_state.dart';
 import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
+import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 
 /// BLoC central de la livraison Express Seddo :
 /// - Gère le devis dynamique (`POST /v1/deliveries/quote`) avec polyline, trafic, créneaux et suppléments.
@@ -84,12 +86,18 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     );
 
     try {
+      final effectiveStops = event.stops.isNotEmpty
+          ? event.stops
+          : (state.stops.length > 1
+              ? state.stops.sublist(0, state.stops.length - 1)
+              : const <DeliveryStopPoint>[]);
       final quote = await _repository.getQuote(
         pickup: event.pickup,
         dropoff: event.dropoff,
         pickupAddress: event.pickupAddress,
         dropoffAddress: event.dropoffAddress,
         pickupNote: effectiveNote,
+        stops: effectiveStops,
       );
 
       // Ignore une réponse obsolète si une requête plus récente a été lancée
@@ -179,10 +187,42 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
 
     try {
       final order = await _repository.createDelivery(event.request);
+      final fallbackStops = state.quote != null && state.quote!.stops.isNotEmpty
+          ? state.quote!.stops
+          : (state.stops.length > 1
+              ? state.stops
+                  .sublist(0, state.stops.length - 1)
+                  .map(
+                    (s) => RideStopQuoteModel(
+                      lat: s.location.latitude,
+                      lng: s.location.longitude,
+                      address: s.address,
+                    ),
+                  )
+                  .toList()
+              : const <RideStopQuoteModel>[]);
+      final fallbackPolylinePoints =
+          state.quote != null && state.quote!.polylinePoints.length >= 2
+              ? state.quote!.polylinePoints
+              : const <LatLng>[];
+      final fallbackTraffic = state.quote?.traffic ?? const <TrafficSegmentModel>[];
+      final enrichedOrder = order.copyWith(
+        stops: order.stops.isNotEmpty ? order.stops : fallbackStops,
+        plannedPolyline: order.plannedPolyline.isNotEmpty
+            ? order.plannedPolyline
+            : (state.quote?.polyline ?? ''),
+        plannedPolylinePoints: order.plannedPolylinePoints.length >= 2
+            ? order.plannedPolylinePoints
+            : fallbackPolylinePoints,
+        plannedTraffic: order.plannedTraffic.isNotEmpty
+            ? order.plannedTraffic
+            : fallbackTraffic,
+      );
+      DeliveryService.lastCreatedOrder = enrichedOrder;
       emit(
         state.copyWith(
           isSubmittingOrder: false,
-          createdOrder: order,
+          createdOrder: enrichedOrder,
           clearOrderError: true,
         ),
       );
@@ -234,11 +274,36 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     emit(state.copyWith(isLoadingCurrentDelivery: true));
     try {
       final current = await _repository.getCurrentDelivery();
+      if (current == null) {
+        emit(
+          state.copyWith(
+            isLoadingCurrentDelivery: false,
+            clearCreatedOrder: true,
+          ),
+        );
+        return;
+      }
+      final existing = state.createdOrder;
+      final isSameOrder = existing != null && existing.id == current.id;
+      final merged = isSameOrder
+          ? current.copyWith(
+              plannedPolyline: current.plannedPolyline.isNotEmpty
+                  ? current.plannedPolyline
+                  : existing.plannedPolyline,
+              plannedPolylinePoints: current.plannedPolylinePoints.length >= 2
+                  ? current.plannedPolylinePoints
+                  : existing.plannedPolylinePoints,
+              plannedTraffic: current.plannedTraffic.isNotEmpty
+                  ? current.plannedTraffic
+                  : existing.plannedTraffic,
+              stops: current.stops.isNotEmpty ? current.stops : existing.stops,
+            )
+          : current;
+      DeliveryService.lastCreatedOrder = merged;
       emit(
         state.copyWith(
           isLoadingCurrentDelivery: false,
-          createdOrder: current,
-          clearCreatedOrder: current == null,
+          createdOrder: merged,
         ),
       );
     } catch (_) {
@@ -289,6 +354,7 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
         plannedTraffic: details.plannedTraffic.isNotEmpty
             ? details.plannedTraffic
             : existing?.plannedTraffic,
+        stops: details.stops.isNotEmpty ? details.stops : existing?.stops,
       );
       DeliveryService.lastCreatedOrder = merged;
       emit(
@@ -429,12 +495,35 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     emit(state.copyWith(createdOrder: updated));
   }
 
+  static bool _didStopsRouteChange(
+    List<DeliveryStopPoint> previous,
+    List<DeliveryStopPoint> next,
+  ) {
+    if (previous.length != next.length) return true;
+    for (int i = 0; i < previous.length; i++) {
+      if ((previous[i].location.latitude - next[i].location.latitude).abs() >
+              0.0001 ||
+          (previous[i].location.longitude - next[i].location.longitude).abs() >
+              0.0001 ||
+          previous[i].address.trim() != next[i].address.trim()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void _onStopsSynced(
     DeliveryStopsSynced event,
     Emitter<DeliveryState> emit,
   ) {
     final capped = event.stops.take(AppConstants.maxDeliveryStops).toList();
-    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(capped)));
+    final routeChanged = _didStopsRouteChange(state.stops, capped);
+    emit(
+      state.copyWith(
+        stops: List<DeliveryStopPoint>.unmodifiable(capped),
+        clearQuote: routeChanged,
+      ),
+    );
   }
 
   void _onStopAdded(
@@ -443,7 +532,12 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
   ) {
     if (!state.canAddMoreStops) return;
     final next = List<DeliveryStopPoint>.from(state.stops)..add(event.stop);
-    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(next)));
+    emit(
+      state.copyWith(
+        stops: List<DeliveryStopPoint>.unmodifiable(next),
+        clearQuote: true,
+      ),
+    );
   }
 
   void _onStopReplaced(
@@ -453,7 +547,13 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     if (event.index < 0 || event.index >= state.stops.length) return;
     final next = List<DeliveryStopPoint>.from(state.stops);
     next[event.index] = event.stop;
-    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(next)));
+    final routeChanged = _didStopsRouteChange(state.stops, next);
+    emit(
+      state.copyWith(
+        stops: List<DeliveryStopPoint>.unmodifiable(next),
+        clearQuote: routeChanged,
+      ),
+    );
   }
 
   void _onStopRemoved(
@@ -463,7 +563,12 @@ class DeliveryBloc extends Bloc<DeliveryEvent, DeliveryState> {
     if (event.index < 0 || event.index >= state.stops.length) return;
     final next = List<DeliveryStopPoint>.from(state.stops)
       ..removeAt(event.index);
-    emit(state.copyWith(stops: List<DeliveryStopPoint>.unmodifiable(next)));
+    emit(
+      state.copyWith(
+        stops: List<DeliveryStopPoint>.unmodifiable(next),
+        clearQuote: true,
+      ),
+    );
   }
 
   void _onStopDetailsUpdated(

@@ -3,6 +3,7 @@ import 'package:seddo/features/delivery/data/models/delivery_order_model.dart';
 import 'package:seddo/features/delivery/data/models/delivery_quote_model.dart';
 import 'package:seddo/features/delivery/data/models/nearby_delivery_drivers_model.dart';
 import 'package:seddo/features/delivery/data/services/delivery_service.dart';
+import 'package:seddo/features/delivery/domain/models/delivery_stop_point.dart';
 import 'package:seddo/features/ride/data/models/ride_share_result_model.dart';
 
 /// Repository métier de la fonctionnalité Livraison Express.
@@ -19,6 +20,7 @@ class DeliveryRepository {
     String? pickupAddress,
     String? dropoffAddress,
     String? pickupNote,
+    List<DeliveryStopPoint> stops = const [],
   }) {
     return _service.requestQuote(
       pickup: pickup,
@@ -26,6 +28,7 @@ class DeliveryRepository {
       pickupAddress: pickupAddress,
       dropoffAddress: dropoffAddress,
       pickupNote: pickupNote,
+      stops: stops,
     );
   }
 

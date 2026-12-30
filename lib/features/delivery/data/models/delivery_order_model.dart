@@ -268,6 +268,7 @@ class DeliveryOrderModel extends Equatable {
   final String? pickupNote;
   final LatLng? dropoffLocation;
   final String? dropoffAddress;
+  final List<RideStopQuoteModel> stops;
   final DeliveryPartyPayload? sender;
   final DeliveryPartyPayload? recipient;
   final DriverModel? driver;
@@ -314,6 +315,7 @@ class DeliveryOrderModel extends Equatable {
     this.pickupNote,
     this.dropoffLocation,
     this.dropoffAddress,
+    this.stops = const [],
     this.sender,
     this.recipient,
     this.driver,
@@ -332,22 +334,39 @@ class DeliveryOrderModel extends Equatable {
 
     final routeObj = root['route'] is Map
         ? Map<String, dynamic>.from(root['route'] as Map)
-        : null;
+        : (delivery['route'] is Map
+            ? Map<String, dynamic>.from(delivery['route'] as Map)
+            : null);
 
-    final routePolyline = (routeObj?['polyline'] as String?) ?? '';
+    final routePolyline =
+        ((routeObj?['polyline'] ?? routeObj?['encodedPolyline']) as String?)
+                ?.trim() ??
+            '';
     final hasLiveRoute = routePolyline.isNotEmpty;
-    final encodedPoly = (hasLiveRoute
-            ? routePolyline
-            : (root['plannedPolyline'] ?? json['plannedPolyline'] ?? ''))
-        as String;
+    final quoteObj = root['quote'] is Map
+        ? Map<String, dynamic>.from(root['quote'] as Map)
+        : null;
+    final fallbackPoly = (root['plannedPolyline'] ??
+            delivery['plannedPolyline'] ??
+            root['polyline'] ??
+            delivery['polyline'] ??
+            quoteObj?['polyline'] ??
+            json['plannedPolyline'] ??
+            json['polyline'] ??
+            '')
+        .toString()
+        .trim();
+    final encodedPoly = hasLiveRoute ? routePolyline : fallbackPoly;
     final decodedPoints = encodedPoly.isNotEmpty
         ? RouteService.decodePolyline(encodedPoly)
         : <LatLng>[];
 
     final rawTraffic = (routeObj?['traffic'] ??
             root['plannedTraffic'] ??
+            delivery['plannedTraffic'] ??
             json['plannedTraffic'] ??
-            root['traffic']) as List<dynamic>? ??
+            root['traffic'] ??
+            delivery['traffic']) as List<dynamic>? ??
         const [];
     final traffic = rawTraffic
         .whereType<Map>()
@@ -435,6 +454,7 @@ class DeliveryOrderModel extends Equatable {
       pickupNote: pickupMap?['note']?.toString(),
       dropoffLocation: parseLatLng(dropoffMap),
       dropoffAddress: dropoffMap?['address']?.toString(),
+      stops: _parseStops(root, json, delivery),
       sender: delivery['sender'] is Map
           ? DeliveryPartyPayload.fromJson(
               Map<String, dynamic>.from(delivery['sender'] as Map),
@@ -454,6 +474,30 @@ class DeliveryOrderModel extends Equatable {
       payment: DeliveryPaymentModel.fromJson(rawPayment),
       raw: json,
     );
+  }
+
+  static List<RideStopQuoteModel> _parseStops(
+    Map<String, dynamic> root,
+    Map<String, dynamic> json,
+    Map<String, dynamic> delivery,
+  ) {
+    final candidates = <dynamic>[
+      root['stops'],
+      delivery['stops'],
+      json['stops'],
+      root['quote'] is Map ? (root['quote'] as Map)['stops'] : null,
+      root['waypoints'],
+    ];
+    for (final candidate in candidates) {
+      if (candidate is List && candidate.isNotEmpty) {
+        return candidate
+            .whereType<Map>()
+            .map((e) =>
+                RideStopQuoteModel.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+    }
+    return const [];
   }
 
   bool get isNoDriver => status.toUpperCase() == 'NO_DRIVER';
@@ -527,6 +571,7 @@ class DeliveryOrderModel extends Equatable {
     String? status,
     DriverModel? driver,
     bool clearDriver = false,
+    String? plannedPolyline,
     List<LatLng>? plannedPolylinePoints,
     List<TrafficSegmentModel>? plannedTraffic,
     bool? hasLiveRoute,
@@ -534,6 +579,7 @@ class DeliveryOrderModel extends Equatable {
     String? cancelReason,
     Map<String, dynamic>? refund,
     DateTime? cancelledAt,
+    List<RideStopQuoteModel>? stops,
   }) {
     return DeliveryOrderModel(
       id: id,
@@ -542,7 +588,7 @@ class DeliveryOrderModel extends Equatable {
       category: category,
       categoryName: categoryName,
       service: service,
-      plannedPolyline: plannedPolyline,
+      plannedPolyline: plannedPolyline ?? this.plannedPolyline,
       plannedPolylinePoints:
           plannedPolylinePoints ?? this.plannedPolylinePoints,
       plannedTraffic: plannedTraffic ?? this.plannedTraffic,
@@ -575,6 +621,7 @@ class DeliveryOrderModel extends Equatable {
       pickupNote: pickupNote,
       dropoffLocation: dropoffLocation,
       dropoffAddress: dropoffAddress,
+      stops: stops ?? this.stops,
       sender: sender,
       recipient: recipient,
       driver: clearDriver ? null : (driver ?? this.driver),
@@ -624,6 +671,7 @@ class DeliveryOrderModel extends Equatable {
         pickupNote,
         dropoffLocation,
         dropoffAddress,
+        stops,
         sender,
         recipient,
         driver,

@@ -48,11 +48,17 @@ class ActiveRideNavigationHelper {
         : (ride['route'] is Map
             ? Map<String, dynamic>.from(ride['route'] as Map)
             : null);
+    final deliveryObj = rideObj['delivery'] is Map
+        ? Map<String, dynamic>.from(rideObj['delivery'] as Map)
+        : (ride['delivery'] is Map
+            ? Map<String, dynamic>.from(ride['delivery'] as Map)
+            : null);
 
     List<dynamic>? rawList;
     final candidates = <dynamic>[
       rideObj['stops'],
       ride['stops'],
+      deliveryObj?['stops'],
       quoteObj?['stops'],
       routeObj?['stops'],
       rideObj['rideStops'],

@@ -25,6 +25,7 @@ import 'package:seddo/features/delivery/presentation/widgets/delivery_scheduled_
 import 'package:seddo/features/payment/data/services/payment_methods_service.dart';
 import 'package:seddo/features/payment/presentation/widgets/payment_method_modal.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
+import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 import 'package:seddo/features/ride/presentation/widgets/orange_money_payment_sheet.dart';
 import 'package:seddo/services/places_service.dart';
 import 'package:seddo/core/utils/app_constants.dart';
@@ -519,17 +520,49 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
     );
   }
 
+  List<DeliveryStopPoint> get _currentIntermediateStops {
+    if (_stopEntries.length <= 1) return const [];
+    return _stopEntries
+        .sublist(0, _stopEntries.length - 1)
+        .map((e) => e.toStopPoint())
+        .toList();
+  }
+
+  bool _quoteMatchesCurrentStops(DeliveryQuoteModel? quote) {
+    if (quote == null || quote.isExpired) return false;
+    final expected = _currentIntermediateStops;
+    if (quote.stops.length != expected.length) return false;
+    for (int i = 0; i < expected.length; i++) {
+      final qs = quote.stops[i];
+      final es = expected[i];
+      if ((qs.lat - es.location.latitude).abs() > 0.0008 ||
+          (qs.lng - es.location.longitude).abs() > 0.0008) {
+        return false;
+      }
+    }
+    if (quote.dropoff != null) {
+      if ((quote.dropoff!.latitude - _destinationLocation.latitude).abs() >
+              0.0008 ||
+          (quote.dropoff!.longitude - _destinationLocation.longitude).abs() >
+              0.0008) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   Future<String?> _ensureFreshQuoteId() async {
     final existingId = _activeOption?.quoteId;
     if (existingId != null &&
         existingId.isNotEmpty &&
-        !(_currentQuote?.isExpired ?? false)) {
+        _quoteMatchesCurrentStops(_currentQuote)) {
       return existingId;
     }
 
     final bloc = widget.deliveryBloc;
     if (bloc == null) return existingId;
 
+    final intermediateStops = _currentIntermediateStops;
     try {
       final refreshed = await bloc.repository.getQuote(
         pickup: _pickupLocation,
@@ -537,6 +570,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
         pickupAddress: _pickupAddress,
         dropoffAddress: _destinationAddress,
         pickupNote: widget.courierNote,
+        stops: intermediateStops,
       );
       if (mounted) {
         setState(() {
@@ -694,6 +728,7 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
               pickupAddress: _pickupAddress,
               dropoffAddress: _destinationAddress,
               pickupNote: widget.courierNote,
+              stops: _currentIntermediateStops,
             ),
           );
         }
@@ -766,9 +801,21 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
           final order = widget.deliveryBloc != null
               ? await widget.deliveryBloc!.repository.createDelivery(req)
               : await DeliveryService().createDelivery(req);
-          DeliveryService.lastCreatedOrder = order;
-          widget.deliveryBloc?.add(DeliveryActiveOrderSeeded(order));
-          return order.raw;
+          final fallbackStops = _currentIntermediateStops
+              .map(
+                (s) => RideStopQuoteModel(
+                  lat: s.location.latitude,
+                  lng: s.location.longitude,
+                  address: s.address,
+                ),
+              )
+              .toList();
+          final enrichedOrder = order.stops.isEmpty && fallbackStops.isNotEmpty
+              ? order.copyWith(stops: fallbackStops)
+              : order;
+          DeliveryService.lastCreatedOrder = enrichedOrder;
+          widget.deliveryBloc?.add(DeliveryActiveOrderSeeded(enrichedOrder));
+          return enrichedOrder.raw;
         } on DeliveryApiException catch (e) {
           DeliveryService.lastCreateError = {
             'code': e.code,
@@ -1246,8 +1293,8 @@ class _DeliveryOrderDetailsPageState extends State<DeliveryOrderDetailsPage> {
 
   Widget _buildDestinationStopSection({required int index}) {
     final entry = _stopEntries[index];
-    final hasMultiple = _stopEntries.length > 1;
-    final stopNumber = hasMultiple ? index + 1 : null;
+    final isFinalDestination = index == _stopEntries.length - 1;
+    final stopNumber = !isFinalDestination ? index + 1 : null;
 
     return Padding(
       key: Key('delivery_details_stop_section_$index'),

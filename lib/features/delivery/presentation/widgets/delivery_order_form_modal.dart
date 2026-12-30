@@ -1026,7 +1026,7 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Maximum ${AppConstants.maxDeliveryStops} adresses de livraison atteint.',
+            'Maximum ${AppConstants.maxDeliveryIntermediateStops} arrêts intermédiaires atteint.',
             style: GoogleFonts.inter(fontWeight: FontWeight.w600),
           ),
           behavior: SnackBarBehavior.floating,
@@ -1049,13 +1049,17 @@ class _DeliveryOrderFormModalState extends State<DeliveryOrderFormModal> {
           ? result.mainText
           : result.fullAddress;
       setState(() {
-        _stops.add(
-          DeliveryStopPoint(
-            id: 'delivery_stop_${DateTime.now().microsecondsSinceEpoch}',
-            address: newAddr,
-            location: newLoc,
-          ),
+        final newStop = DeliveryStopPoint(
+          id: 'delivery_stop_${DateTime.now().microsecondsSinceEpoch}',
+          address: newAddr,
+          location: newLoc,
         );
+        if (_stops.isNotEmpty) {
+          // Insérer l'arrêt intermédiaire AVANT la destination finale (entre départ et arrivée)
+          _stops.insert(_stops.length - 1, newStop);
+        } else {
+          _stops.add(newStop);
+        }
         _destinationAddress = _stops.last.address;
         _destinationLocation = _stops.last.location;
       });
@@ -1860,7 +1864,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                         ),
                       ),
 
-                      // Destinations / Arrêts numérotés (1, 2, 3) ou Destination unique (drapeau)
+                      // Arrêts intermédiaires numérotés (1, 2, 3) + Destination finale (drapeau)
                       for (int i = 0; i < stops.length; i++) ...[
                         const Divider(
                           height: 1,
@@ -1879,7 +1883,7 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                             ),
                             child: Row(
                               children: [
-                                if (hasMultipleStops)
+                                if (hasMultipleStops && i < stops.length - 1)
                                   Container(
                                     width: 36,
                                     height: 36,
@@ -1920,7 +1924,10 @@ class _AddressCardHeaderDelegate extends SliverPersistentHeaderDelegate {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Destination',
+                                        (hasMultipleStops &&
+                                                i < stops.length - 1)
+                                            ? 'Arrêt ${i + 1}'
+                                            : 'Destination',
                                         style: GoogleFonts.inter(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w500,

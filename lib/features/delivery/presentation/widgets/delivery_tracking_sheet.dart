@@ -22,6 +22,7 @@ import 'package:seddo/features/delivery/presentation/widgets/delivery_update_ord
 import 'package:seddo/features/home/domain/models/place_search_result.dart';
 import 'package:seddo/features/ride/data/models/driver_model.dart';
 import 'package:seddo/features/ride/data/models/ride_option_model.dart';
+import 'package:seddo/features/ride/data/models/ride_quote_model.dart';
 import 'package:seddo/features/ride/data/models/ride_share_result_model.dart';
 import 'package:seddo/features/ride/data/services/ride_service.dart';
 import 'package:seddo/features/ride/presentation/pages/driver_chat_page.dart';
@@ -35,6 +36,7 @@ import 'package:seddo/core/utils/app_constants.dart';
 class DeliveryTrackingSheet extends StatefulWidget {
   final String pickupAddress;
   final String destinationAddress;
+  final List<RideStopQuoteModel> stops;
   final String pickupPhone;
   final String destinationPhone;
   final DeliveryAddressDetails? pickupDetails;
@@ -69,6 +71,7 @@ class DeliveryTrackingSheet extends StatefulWidget {
     super.key,
     required this.pickupAddress,
     required this.destinationAddress,
+    this.stops = const [],
     required this.pickupPhone,
     required this.destinationPhone,
     this.pickupDetails,
@@ -451,6 +454,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet>
     }
   }
 
+  List<RideStopQuoteModel> get _effectiveStops {
+    if (widget.order != null && widget.order!.stops.isNotEmpty) {
+      return widget.order!.stops;
+    }
+    return widget.stops;
+  }
+
   void _openOrderSummary() {
     widget.onOpenOrderDetails?.call();
     DeliveryOrderSummaryModal.show(
@@ -460,6 +470,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet>
       serviceClass: _effectiveServiceClass,
       orderDate: widget.order?.createdAt?.toLocal() ?? DateTime.now(),
       order: widget.order,
+      stops: _effectiveStops,
+      pickupAddress: _currentPickupDetails.address.isNotEmpty
+          ? _currentPickupDetails.address
+          : widget.pickupAddress,
+      destinationAddress: _currentDestinationDetails.address.isNotEmpty
+          ? _currentDestinationDetails.address
+          : widget.destinationAddress,
     );
   }
 
@@ -469,6 +486,7 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet>
       context,
       pickupAddress: widget.pickupAddress,
       destinationAddress: widget.destinationAddress,
+      stops: _effectiveStops,
       initialPickupDetails: _currentPickupDetails,
       initialDestinationDetails: _currentDestinationDetails,
     );
@@ -1162,6 +1180,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet>
                       : widget.pickupAddress,
                   isPickup: true,
                 ),
+
+                // Arrêts intermédiaires (entre Expéditeur et Destinataire)
+                if (_effectiveStops.isNotEmpty)
+                  _buildIntermediateStopsSection(
+                    stops: _effectiveStops,
+                    keyPrefix: 'delivery_tracking_stop',
+                  ),
 
                 // Section Destinataire
                 _buildAddressSection(
@@ -2009,6 +2034,94 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet>
   }
 
   // --- SECTION EXPÉDITEUR / DESTINATAIRE ---
+  /// Section affichant les arrêts intermédiaires ordonnés (1..5) entre Expéditeur et Destinataire.
+  Widget _buildIntermediateStopsSection({
+    required List<RideStopQuoteModel> stops,
+    required String keyPrefix,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+          color: AppColors.neutralInputBg,
+          child: Text(
+            stops.length > 1 ? 'Arrêts intermédiaires' : 'Arrêt intermédiaire',
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.neutralIconGrey,
+            ),
+          ),
+        ),
+        for (int i = 0; i < stops.length; i++) ...[
+          Padding(
+            key: Key('${keyPrefix}_$i'),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: const BoxDecoration(
+                    color: AppColors.slateCharcoal,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${i + 1}',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Arrêt ${i + 1}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.neutralIconGrey,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        stops[i].address.trim().isNotEmpty
+                            ? stops[i].address.trim()
+                            : 'Arrêt ${i + 1}',
+                        style: GoogleFonts.inter(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.slateDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (i < stops.length - 1)
+            const Padding(
+              padding: EdgeInsets.only(left: 56, right: 20),
+              child: Divider(
+                height: 1,
+                thickness: 0.8,
+                color: AppColors.slateLightBg,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildAddressSection({
     required String sectionTitle,
     required String phone,
@@ -2490,6 +2603,14 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet>
                 serviceClass: _effectiveServiceClass,
                 orderDate: widget.order?.createdAt?.toLocal() ?? DateTime.now(),
                 order: widget.order,
+                stops: _effectiveStops,
+                pickupAddress: _currentPickupDetails.address.isNotEmpty
+                    ? _currentPickupDetails.address
+                    : widget.pickupAddress,
+                destinationAddress:
+                    _currentDestinationDetails.address.isNotEmpty
+                        ? _currentDestinationDetails.address
+                        : widget.destinationAddress,
               );
             },
             child: Padding(
@@ -2548,6 +2669,13 @@ class _DeliveryTrackingSheetState extends State<DeliveryTrackingSheet>
             isPickup: true,
             isClickable: false,
           ),
+
+          // Arrêts intermédiaires (entre Expéditeur et Destinataire)
+          if (_effectiveStops.isNotEmpty)
+            _buildIntermediateStopsSection(
+              stops: _effectiveStops,
+              keyPrefix: 'delivery_cancelled_stop',
+            ),
 
           // Section Destinataire (non cliquable lors de l'annulation)
           _buildAddressSection(

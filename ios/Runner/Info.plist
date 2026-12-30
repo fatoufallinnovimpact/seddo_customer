@@ -24,6 +24,8 @@
 		<string>????</string>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>FlutterDeepLinkingEnabled</key>
+		<false/>
 		<key>CFBundleURLTypes</key>
 		<array>
 			<dict>
@@ -45,6 +47,10 @@
 			<string>tel</string>
 			<string>telprompt</string>
 			<string>sms</string>
+			<string>https</string>
+			<string>wave</string>
+			<string>orangemoney</string>
+			<string>maxit</string>
 		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>Seddo a besoin de votre position pour vous localiser sur la carte et vous guider en temps réel.</string>
